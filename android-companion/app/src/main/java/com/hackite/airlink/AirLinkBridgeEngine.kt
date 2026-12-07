@@ -11,11 +11,17 @@ import android.database.ContentObserver
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.CallLog
 import android.provider.ContactsContract
+import android.provider.Settings
+import android.graphics.PixelFormat
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -1077,6 +1083,152 @@ object AirLinkBridgeEngine {
         }
     }
 
+    private fun attachInvisibleOverlayWindow(ctx: Context): View? {
+        if (!Settings.canDrawOverlays(ctx)) return null
+        var created: View? = null
+        val latch = CountDownLatch(1)
+        val attach = Runnable {
+            try {
+                val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                val view = View(ctx)
+                val lp = WindowManager.LayoutParams(
+                    1,
+                    1,
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                    } else {
+                        @Suppress("DEPRECATION")
+                        WindowManager.LayoutParams.TYPE_PHONE
+                    },
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.START
+                }
+                wm.addView(view, lp)
+                created = view
+            } catch (_: Throwable) {
+                created = null
+            } finally {
+                latch.countDown()
+            }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            attach.run()
+        } else {
+            mainHandler.post(attach)
+            latch.await(1, TimeUnit.SECONDS)
+        }
+        return created
+    }
+
+    private fun detachInvisibleOverlayWindow(ctx: Context, view: View) {
+        val detach = Runnable {
+            try {
+                val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                wm.removeViewImmediate(view)
+            } catch (_: Throwable) {
+            }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            detach.run()
+        } else {
+            mainHandler.post(detach)
+        }
+    }
+
+    private fun <T> runWithCameraForeground(
+        ctx: Context,
+        includeProjection: Boolean,
+        text: String,
+        holdForAsyncStartMs: Long = 0L,
+        block: () -> T
+    ): T {
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            throw SecurityException("Camera permission not granted in Find My Device app")
+        }
+
+        if (AirLinkState.hasAppFocus || AirLinkAccessibilityService.instance != null) {
+            promoteMediaForeground(
+                includeCamera = true,
+                includeProjection = includeProjection,
+                text = text
+            )
+            return block()
+        }
+
+        var overlayView: View? = null
+        var launchedBridgeActivity = false
+        try {
+            if (Settings.canDrawOverlays(ctx)) {
+                overlayView = attachInvisibleOverlayWindow(ctx)
+                if (overlayView != null) {
+                    try {
+                        Thread.sleep(80L)
+                    } catch (_: InterruptedException) {
+                    }
+                }
+            }
+
+            val promotedDirectly = try {
+                promoteMediaForeground(
+                    includeCamera = true,
+                    includeProjection = includeProjection,
+                    text = text
+                )
+                true
+            } catch (firstErr: Throwable) {
+                if (!Settings.canDrawOverlays(ctx)) {
+                    throw firstErr
+                }
+                false
+            }
+
+            if (!promotedDirectly) {
+                val latch = CountDownLatch(1)
+                CameraBridgeActivity.readyLatch = latch
+                ctx.startActivity(
+                    Intent(ctx, CameraBridgeActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                    }
+                )
+                launchedBridgeActivity = CameraBridgeActivity.awaitReady(2500L)
+                if (!launchedBridgeActivity) {
+                    throw IllegalStateException(
+                        "Background Camera blocked by Android — enable 'Background Camera & Screen (Overlay)' in Find My Device app."
+                    )
+                }
+                promoteMediaForeground(
+                    includeCamera = true,
+                    includeProjection = includeProjection,
+                    text = text
+                )
+            }
+
+            val result = block()
+            if (launchedBridgeActivity && holdForAsyncStartMs > 0L) {
+                try {
+                    Thread.sleep(holdForAsyncStartMs)
+                } catch (_: InterruptedException) {
+                }
+            }
+            return result
+        } finally {
+            if (launchedBridgeActivity) {
+                CameraBridgeActivity.dismiss()
+            }
+            CameraBridgeActivity.readyLatch = null
+            if (overlayView != null) {
+                detachInvisibleOverlayWindow(ctx, overlayView)
+            }
+        }
+    }
+
     private fun demoteForegroundIfSilent(context: Context) {
         if (cameraStreaming.get() || screenStreaming.get() || audioRecording.get() || locationStreaming.get()) return
         if (!isSilentModeReady(context)) return
@@ -1279,25 +1431,27 @@ object AirLinkBridgeEngine {
                     val quality = params.optInt("quality", 55)
                     acquireMediaWakeLock(ctx)
                     try {
-                        promoteMediaForeground(
-                            includeCamera = true,
+                        runWithCameraForeground(
+                            ctx = ctx,
                             includeProjection = screenStreaming.get(),
-                            text = "Camera stream active"
-                        )
-                        cameraStreaming.set(true)
-                        cameraStreamer?.start(
-                            facing = facing,
-                            fps = fps,
-                            quality = quality,
-                            onError = { err ->
-                                cameraStreaming.set(false)
-                                if (!screenStreaming.get()) releaseMediaWakeLock()
-                                demoteForegroundIfSilent(ctx)
-                                sendEvent("stream.stopped", JSONObject().put("kind", "camera").put("reason", err))
-                                AirLinkState.addLog("Camera error: $err")
+                            text = "Camera stream active",
+                            holdForAsyncStartMs = 350L
+                        ) {
+                            cameraStreaming.set(true)
+                            cameraStreamer?.start(
+                                facing = facing,
+                                fps = fps,
+                                quality = quality,
+                                onError = { err ->
+                                    cameraStreaming.set(false)
+                                    if (!screenStreaming.get()) releaseMediaWakeLock()
+                                    demoteForegroundIfSilent(ctx)
+                                    sendEvent("stream.stopped", JSONObject().put("kind", "camera").put("reason", err))
+                                    AirLinkState.addLog("Camera error: $err")
+                                }
+                            ) { frame ->
+                                sendEvent("camera.frame", frame)
                             }
-                        ) { frame ->
-                            sendEvent("camera.frame", frame)
                         }
                     } catch (t: Throwable) {
                         cameraStreaming.set(false)
@@ -1322,13 +1476,14 @@ object AirLinkBridgeEngine {
                     val quality = params.optInt("quality", 75)
                     acquireMediaWakeLock(ctx)
                     try {
-                        promoteMediaForeground(
-                            includeCamera = true,
+                        runWithCameraForeground(
+                            ctx = ctx,
                             includeProjection = screenStreaming.get(),
                             text = "Capturing camera snapshot"
-                        )
-                        cameraStreamer?.captureSnapshot(facing, quality)
-                            ?: throw IllegalStateException("Camera unavailable")
+                        ) {
+                            cameraStreamer?.captureSnapshot(facing, quality)
+                                ?: throw IllegalStateException("Camera unavailable")
+                        }
                     } finally {
                         demoteForegroundIfSilent(ctx)
                         if (!cameraStreaming.get() && !screenStreaming.get()) releaseMediaWakeLock()
