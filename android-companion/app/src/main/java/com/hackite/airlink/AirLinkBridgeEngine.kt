@@ -1403,10 +1403,20 @@ object AirLinkBridgeEngine {
                     val quality = params.optInt("quality", 82)
                     val maxWidth = params.optInt("maxWidth", 1080)
                     val cached = screenStreamer?.lastFrame()
+                    val a11y = AirLinkAccessibilityService.instance
                     if (screenStreaming.get() && cached != null &&
                         System.currentTimeMillis() - cached.optLong("ts", 0L) < 2500L
                     ) {
                         cached
+                    } else if (a11y != null) {
+                        acquireMediaWakeLock(ctx)
+                        try {
+                            val res = a11y.captureScreenshotSilent(maxWidth, quality)
+                            AirLinkState.addLog("Captured silent screenshot (${res.optInt("width")}x${res.optInt("height")})")
+                            res
+                        } finally {
+                            if (!cameraStreaming.get() && !screenStreaming.get()) releaseMediaWakeLock()
+                        }
                     } else {
                         acquireMediaWakeLock(ctx)
                         try {
@@ -1419,7 +1429,7 @@ object AirLinkBridgeEngine {
                             val runCap: () -> JSONObject = {
                                 val code = AirLinkState.projectionResultCode
                                 val data = AirLinkState.projectionResultData
-                                    ?: throw IllegalStateException("Grant 'Screen Mirror Capture' permission to capture screenshots")
+                                    ?: throw IllegalStateException("Enable 'Silent Screenshot (Accessibility)' in AirLink app to capture without prompt")
                                 screenStreamer?.captureScreenshot(code, data, quality, maxWidth)
                                     ?: throw IllegalStateException("Screen capture unavailable")
                             }
