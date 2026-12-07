@@ -40,12 +40,18 @@ export function detectLanIps(): string[] {
   return candidates.map((c) => c.address);
 }
 
+export function getRelayOperatorHeaders(): Record<string, string> {
+  const opKey = process.env.AIRLINK_OPERATOR_KEY?.trim();
+  return opKey ? { 'X-AirLink-Operator-Key': opKey } : {};
+}
+
 export async function fetchRelayHealth(timeoutMs = 1200): Promise<Record<string, unknown> | null> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const res = await fetch(`${RELAY_BASE_URL}/health`, {
       signal: controller.signal,
+      headers: getRelayOperatorHeaders(),
       cache: 'no-store',
     });
     clearTimeout(timer);
@@ -84,7 +90,10 @@ export async function revokeDeviceOnRelay(deviceId: string): Promise<void> {
   try {
     await fetch(`${RELAY_BASE_URL}/devices/revoke`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...getRelayOperatorHeaders(),
+      },
       body: JSON.stringify({ deviceId }),
       cache: 'no-store',
     });
@@ -122,7 +131,9 @@ export async function buildRelayInfo() {
   const tunnelError =
     relayStats && typeof relayStats.tunnelError === 'string' ? relayStats.tunnelError : null;
   const operatorKey =
-    relayStats && typeof relayStats.operatorKey === 'string' ? relayStats.operatorKey : null;
+    (relayStats && typeof relayStats.operatorKey === 'string' ? relayStats.operatorKey : null) ||
+    process.env.AIRLINK_OPERATOR_KEY?.trim() ||
+    null;
   const enrollKey = await getRelayEnrollKey(relayStats);
   const mongoConnected = Boolean(
     relayStats ? relayStats.mongoConnected : Boolean(process.env.MONGODB_URI?.trim())
@@ -187,6 +198,7 @@ export async function fetchLiveDevicesFromRelay(timeoutMs = 1200): Promise<Recor
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const res = await fetch(`${RELAY_BASE_URL}/devices/live`, {
       signal: controller.signal,
+      headers: getRelayOperatorHeaders(),
       cache: 'no-store',
     });
     clearTimeout(timer);

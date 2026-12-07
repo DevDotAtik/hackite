@@ -183,6 +183,15 @@ function isAuthorizedOperator(ws, msg) {
   return false;
 }
 
+function isAuthorizedHttpOperator(req) {
+  if (isLoopbackRequest(req)) return true;
+  const headerKey = req.headers['x-airlink-operator-key'];
+  if (typeof headerKey === 'string' && safeEqualHex(headerKey.trim(), OPERATOR_KEY)) {
+    return true;
+  }
+  return false;
+}
+
 function isRateLimited(ip) {
   const now = Date.now();
   const entry = joinRateLimits.get(ip);
@@ -1225,7 +1234,7 @@ function registerPersistentAndroid(ws, deviceId, device) {
 const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-AirLink-Operator-Key');
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
@@ -1235,11 +1244,11 @@ const server = http.createServer(async (req, res) => {
 
   const reqUrl = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
   const reqPath = reqUrl.pathname;
-  const loopback = isLoopbackRequest(req);
+  const authorizedOperator = isAuthorizedHttpOperator(req);
 
   if (req.method === 'GET' && (reqPath === '/health' || reqPath === '/')) {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(getHealthPayload(loopback)));
+    res.end(JSON.stringify(getHealthPayload(authorizedOperator)));
     return;
   }
 
@@ -1269,9 +1278,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && reqPath === '/devices/live') {
-    if (!loopback) {
+    if (!authorizedOperator) {
       res.writeHead(403, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Relay control is restricted to localhost' }));
+      res.end(JSON.stringify({ error: 'Relay control requires operator authorization' }));
       return;
     }
     const devices = [];
@@ -1320,9 +1329,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && (reqPath === '/tunnel/start' || reqPath === '/tunnel/stop' || reqPath === '/devices/revoke')) {
-    if (!loopback) {
+    if (!authorizedOperator) {
       res.writeHead(403, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Relay control is restricted to localhost' }));
+      res.end(JSON.stringify({ error: 'Relay control requires operator authorization' }));
       return;
     }
 
