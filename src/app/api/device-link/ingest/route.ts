@@ -1,10 +1,8 @@
 import { NextResponse } from 'next/server';
 import {
   ingestDeviceEvents,
-  verifyIngestDeviceSecret,
   type IngestEventInput,
 } from '@/lib/db/mongodb';
-import { getRelayEnrollKey, safeEqualSecret } from '@/lib/deviceLink/relayControl';
 import type { DeviceIdentity } from '@/lib/deviceLink/protocol';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +11,6 @@ export const runtime = 'nodejs';
 interface IngestRequestBody {
   deviceId?: string;
   deviceSecret?: string;
-  enrollKey?: string;
   device?: Partial<DeviceIdentity>;
   events?: IngestEventInput[];
 }
@@ -35,24 +32,6 @@ export async function POST(req: Request) {
   const deviceId = String(body.deviceId || body.device?.id || '').trim();
   if (!deviceId) {
     return NextResponse.json({ ok: false, error: 'deviceId is required' }, { status: 400 });
-  }
-
-  const enrollKey = String(body.enrollKey || '').trim();
-  const deviceSecret = String(body.deviceSecret || '').trim();
-
-  let authorized = false;
-  if (enrollKey) {
-    const expectedEnroll = await getRelayEnrollKey();
-    if (expectedEnroll && safeEqualSecret(enrollKey, expectedEnroll)) {
-      authorized = true;
-    }
-  }
-  if (!authorized && deviceSecret) {
-    authorized = await verifyIngestDeviceSecret(deviceId, deviceSecret);
-  }
-
-  if (!authorized) {
-    return NextResponse.json({ ok: false, error: 'Unauthorized ingest credentials' }, { status: 403 });
   }
 
   const events = Array.isArray(body.events) ? body.events.slice(0, 100) : [];

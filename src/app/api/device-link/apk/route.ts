@@ -9,7 +9,6 @@ import {
   buildRelayInfo,
   DEFAULT_RELAY_PORT,
   ensureRelayRunning,
-  getRelayEnrollKey,
   normalizeWsUrl,
 } from '@/lib/deviceLink/relayControl';
 
@@ -387,14 +386,6 @@ export async function POST(req: Request) {
     }
   }
 
-  const enrollKey = await getRelayEnrollKey(info.relayStats);
-  if (!enrollKey) {
-    return NextResponse.json(
-      { ...(await inspectApkStatus()), error: 'Relay did not provide an enrollment key.' },
-      { status: 500 }
-    );
-  }
-
   const { origin: reqOrigin, webPort } = extractRequestOrigin(req);
   const customWsUrl = normalizeWsUrl(body.wsUrl);
   const lanWsUrls = info.lanIps.map((ip) => `ws://${ip}:${info.relayPort || DEFAULT_RELAY_PORT}`);
@@ -439,7 +430,6 @@ export async function POST(req: Request) {
     `airlinkWsUrl=${escapePropValue(primaryWsUrl)}`,
     `airlinkFallbackUrls=${escapePropValue(fallbackUrls.join(','))}`,
     `airlinkBootstrapUrl=${escapePropValue(bootstrapUrls.join(','))}`,
-    `airlinkEnrollKey=${escapePropValue(enrollKey)}`,
     `airlinkAutoConnect=${autoConnect ? 'true' : 'false'}`,
     '',
   ].join('\n');

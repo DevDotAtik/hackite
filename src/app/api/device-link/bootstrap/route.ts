@@ -1,29 +1,14 @@
 import { NextResponse } from 'next/server';
-import {
-  buildRelayInfo,
-  ensureRelayRunning,
-  getRelayEnrollKey,
-  safeEqualSecret,
-} from '@/lib/deviceLink/relayControl';
+import { buildRelayInfo, ensureRelayRunning } from '@/lib/deviceLink/relayControl';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * Allows an already-installed companion APK (authenticated by its baked-in
- * enrollKey) to rediscover the current live WebSocket endpoints (`publicWsUrl`,
- * LAN IPs) if the relay or Cloudflare Quick Tunnel restarted.
+ * Allows an already-installed companion APK to rediscover the current live
+ * WebSocket endpoints (`publicWsUrl`, LAN IPs) if the relay or tunnel restarted.
  */
-export async function GET(req: Request) {
-  const url = new URL(req.url);
-  const key = (url.searchParams.get('k') || '').trim();
-
+export async function GET() {
   await ensureRelayRunning().catch(() => false);
-  const enrollKey = await getRelayEnrollKey();
-
-  if (!enrollKey || !safeEqualSecret(key, enrollKey)) {
-    return NextResponse.json({ ok: false, error: 'Invalid enrollment key' }, { status: 403 });
-  }
-
   const info = await buildRelayInfo();
   const lanUrls = info.lanIps.map((ip) => `ws://${ip}:${info.relayPort}`);
 

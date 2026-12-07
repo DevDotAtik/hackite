@@ -350,8 +350,8 @@ export type RelayInboundMessage =
   | { type: 'create_room'; pin?: string }
   | { type: 'join_room'; pin: string; token?: string; device: DeviceIdentity; relayUrl?: string }
   | { type: 'connect_saved'; deviceId: string; deviceSecret: string; device: DeviceIdentity; relayUrl?: string }
-  | { type: 'watch_devices'; operatorKey?: string }
-  | { type: 'attach_device'; deviceId: string; operatorKey?: string }
+  | { type: 'watch_devices' }
+  | { type: 'attach_device'; deviceId: string }
   | { type: 'detach_device' }
   | { type: 'ping' }
   | RpcRequestEnvelope

@@ -3,7 +3,6 @@ import { requireAdminApiAuth } from '@/lib/auth/adminAuth';
 import {
   buildRelayInfo,
   ensureRelayRunning,
-  getRelayOperatorHeaders,
   RELAY_BASE_URL,
 } from '@/lib/deviceLink/relayControl';
 
@@ -44,7 +43,6 @@ export async function POST(req: Request) {
       try {
         await fetch(`${RELAY_BASE_URL}/tunnel/start`, {
           method: 'POST',
-          headers: getRelayOperatorHeaders(),
           cache: 'no-store',
         });
       } catch {
@@ -55,7 +53,6 @@ export async function POST(req: Request) {
     try {
       await fetch(`${RELAY_BASE_URL}/tunnel/stop`, {
         method: 'POST',
-        headers: getRelayOperatorHeaders(),
         cache: 'no-store',
       });
     } catch {

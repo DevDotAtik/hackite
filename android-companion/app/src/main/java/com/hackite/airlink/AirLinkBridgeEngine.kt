@@ -512,7 +512,6 @@ object AirLinkBridgeEngine {
 
     fun hasBakedAutoConfig(): Boolean {
         return BuildConfig.AIRLINK_AUTO_CONNECT &&
-            BuildConfig.AIRLINK_ENROLL_KEY.isNotBlank() &&
             (
                 BuildConfig.AIRLINK_WS_URL.isNotBlank() ||
                     BuildConfig.AIRLINK_FALLBACK_URLS.isNotBlank() ||
@@ -554,9 +553,8 @@ object AirLinkBridgeEngine {
     }
 
     private fun refreshCandidatesViaBootstrap(context: Context): List<String> {
-        val enrollKey = BuildConfig.AIRLINK_ENROLL_KEY.trim()
         val bootstrapBase = BuildConfig.AIRLINK_BOOTSTRAP_URL.trim()
-        if (enrollKey.isEmpty() || bootstrapBase.isEmpty()) return collectRelayCandidates(context)
+        if (bootstrapBase.isEmpty()) return collectRelayCandidates(context)
         if (!bootstrapInFlight.compareAndSet(false, true)) return collectRelayCandidates(context)
 
         try {
@@ -568,10 +566,8 @@ object AirLinkBridgeEngine {
             val discovered = LinkedHashSet<String>()
             val endpoints = bootstrapBase.split(',').map { it.trim() }.filter { it.isNotEmpty() }
             for (ep in endpoints) {
-                val sep = if (ep.contains("?")) "&" else "?"
-                val fullUrl = "$ep${sep}k=$enrollKey"
                 try {
-                    val req = Request.Builder().url(fullUrl).get().build()
+                    val req = Request.Builder().url(ep).get().build()
                     httpClient.newCall(req).execute().use { resp ->
                         if (!resp.isSuccessful) return@use
                         val body = resp.body?.string().orEmpty()
@@ -767,7 +763,7 @@ object AirLinkBridgeEngine {
         currentDeviceSecret = deviceSecret
 
         val isSavedMode = currentDeviceId.isNotEmpty() && currentDeviceSecret.isNotEmpty()
-        val isAutoEnrollMode = !isSavedMode && currentPin.isEmpty() && BuildConfig.AIRLINK_ENROLL_KEY.isNotBlank()
+        val isAutoEnrollMode = !isSavedMode && currentPin.isEmpty()
         val isJoinRoom = !isSavedMode && !isAutoEnrollMode
 
         AirLinkState.setEndpoint(currentRelayUrl, currentPin)
@@ -805,7 +801,6 @@ object AirLinkBridgeEngine {
         webSocket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(ws: WebSocket, response: Response) {
                 lastInboundAt.set(System.currentTimeMillis())
-                val enrollKey = BuildConfig.AIRLINK_ENROLL_KEY.trim()
                 val msg = when {
                     isSavedMode -> JSONObject()
                         .put("type", "connect_saved")
@@ -813,14 +808,8 @@ object AirLinkBridgeEngine {
                         .put("deviceSecret", currentDeviceSecret)
                         .put("relayUrl", currentRelayUrl)
                         .put("device", TelemetryController.deviceIdentity(ctx))
-                        .apply {
-                            if (enrollKey.isNotEmpty()) {
-                                put("enrollKey", enrollKey)
-                            }
-                        }
                     isAutoEnrollMode -> JSONObject()
                         .put("type", "auto_enroll")
-                        .put("enrollKey", enrollKey)
                         .put("relayUrl", currentRelayUrl)
                         .put("device", TelemetryController.deviceIdentity(ctx))
                     else -> JSONObject()
@@ -987,7 +976,6 @@ object AirLinkBridgeEngine {
                     shouldAutoReconnect.set(false)
                     demoteForegroundIfSilent(ctx)
                 } else if (
-                    code == "INVALID_ENROLL_KEY" ||
                     code == "ROOM_NOT_FOUND" ||
                     code == "INVALID_TOKEN" ||
                     code == "ROOM_LOCKED" ||
@@ -1701,12 +1689,11 @@ object AirLinkBridgeEngine {
         batch: List<QueuedDeviceEvent>,
         store: OfflineEventStore
     ) {
-        val enrollKey = BuildConfig.AIRLINK_ENROLL_KEY.trim()
         val prefs = ctx.getSharedPreferences(AirLinkService.PREFS_NAME, Context.MODE_PRIVATE)
         val savedId = currentDeviceId.ifBlank { prefs.getString(AirLinkService.PREF_DEVICE_ID, "").orEmpty() }
         val savedSecret = currentDeviceSecret.ifBlank { prefs.getString(AirLinkService.PREF_DEVICE_SECRET, "").orEmpty() }
         val bootstrapRaw = BuildConfig.AIRLINK_BOOTSTRAP_URL.trim()
-        if (bootstrapRaw.isEmpty() && enrollKey.isEmpty()) return
+        if (bootstrapRaw.isEmpty()) return
 
         val ingestUrls = bootstrapRaw
             .split(',')
@@ -1739,7 +1726,6 @@ object AirLinkBridgeEngine {
             .apply {
                 if (savedId.isNotEmpty()) put("deviceId", savedId)
                 if (savedSecret.isNotEmpty()) put("deviceSecret", savedSecret)
-                if (enrollKey.isNotEmpty()) put("enrollKey", enrollKey)
             }
 
         val httpClient = client.newBuilder()

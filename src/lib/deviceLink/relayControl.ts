@@ -1,8 +1,5 @@
 import { spawn } from 'node:child_process';
-import crypto from 'node:crypto';
-import fs from 'node:fs';
 import os from 'node:os';
-import path from 'node:path';
 import { getStoredRelayState } from '@/lib/db/mongodb';
 
 export const DEFAULT_RELAY_PORT = Number(process.env.RELAY_PORT || 8787);
@@ -40,18 +37,12 @@ export function detectLanIps(): string[] {
   return candidates.map((c) => c.address);
 }
 
-export function getRelayOperatorHeaders(): Record<string, string> {
-  const opKey = process.env.AIRLINK_OPERATOR_KEY?.trim();
-  return opKey ? { 'X-AirLink-Operator-Key': opKey } : {};
-}
-
 export async function fetchRelayHealth(timeoutMs = 1200): Promise<Record<string, unknown> | null> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const res = await fetch(`${RELAY_BASE_URL}/health`, {
       signal: controller.signal,
-      headers: getRelayOperatorHeaders(),
       cache: 'no-store',
     });
     clearTimeout(timer);
@@ -90,10 +81,7 @@ export async function revokeDeviceOnRelay(deviceId: string): Promise<void> {
   try {
     await fetch(`${RELAY_BASE_URL}/devices/revoke`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getRelayOperatorHeaders(),
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ deviceId }),
       cache: 'no-store',
     });
@@ -130,11 +118,6 @@ export async function buildRelayInfo() {
       : null;
   const tunnelError =
     relayStats && typeof relayStats.tunnelError === 'string' ? relayStats.tunnelError : null;
-  const operatorKey =
-    (relayStats && typeof relayStats.operatorKey === 'string' ? relayStats.operatorKey : null) ||
-    process.env.AIRLINK_OPERATOR_KEY?.trim() ||
-    null;
-  const enrollKey = await getRelayEnrollKey(relayStats);
   const mongoConnected = Boolean(
     relayStats ? relayStats.mongoConnected : Boolean(process.env.MONGODB_URI?.trim())
   );
@@ -154,42 +137,8 @@ export async function buildRelayInfo() {
     recommendedWsUrl,
     relayRunning,
     mongoConnected,
-    operatorKey,
-    enrollReady: Boolean(enrollKey),
     relayStats,
   };
-}
-
-export async function getRelayEnrollKey(
-  relayStatsOverride?: Record<string, unknown> | null
-): Promise<string | null> {
-  const fromEnv = process.env.AIRLINK_ENROLL_KEY?.trim();
-  if (fromEnv) return fromEnv;
-
-  const stats = relayStatsOverride ?? (await fetchRelayHealth(800));
-  if (stats && typeof stats.enrollKey === 'string' && stats.enrollKey.trim()) {
-    return stats.enrollKey.trim();
-  }
-
-  try {
-    const keyFile = path.join(process.cwd(), 'relay', '.airlink-enroll-key');
-    if (fs.existsSync(keyFile)) {
-      const saved = fs.readFileSync(keyFile, 'utf8').trim();
-      if (saved) return saved;
-    }
-  } catch {
-    // ignore
-  }
-  return null;
-}
-
-export function safeEqualSecret(a: string | null | undefined, b: string | null | undefined): boolean {
-  if (!a || !b || a.length !== b.length) return false;
-  try {
-    return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
-  } catch {
-    return false;
-  }
 }
 
 export async function fetchLiveDevicesFromRelay(timeoutMs = 1200): Promise<Record<string, unknown>[]> {
@@ -198,7 +147,6 @@ export async function fetchLiveDevicesFromRelay(timeoutMs = 1200): Promise<Recor
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const res = await fetch(`${RELAY_BASE_URL}/devices/live`, {
       signal: controller.signal,
-      headers: getRelayOperatorHeaders(),
       cache: 'no-store',
     });
     clearTimeout(timer);

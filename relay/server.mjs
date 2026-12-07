@@ -45,32 +45,6 @@ const TUNNEL_MODE = (
 const MONGODB_URI = (process.env.MONGODB_URI || '').trim();
 const MONGODB_DB = (process.env.MONGODB_DB || 'airlink').trim();
 
-// Shared per-relay operator & enrollment keys (never sent to non-loopback /health callers)
-const OPERATOR_KEY = process.env.AIRLINK_OPERATOR_KEY?.trim() || crypto.randomBytes(16).toString('hex');
-const ENROLL_KEY_FILE = path.join(process.cwd(), 'relay', '.airlink-enroll-key');
-
-function loadOrCreateEnrollKey() {
-  const fromEnv = process.env.AIRLINK_ENROLL_KEY?.trim();
-  if (fromEnv) return fromEnv;
-  try {
-    if (fs.existsSync(ENROLL_KEY_FILE)) {
-      const saved = fs.readFileSync(ENROLL_KEY_FILE, 'utf8').trim();
-      if (saved.length >= 16) return saved;
-    }
-  } catch {
-    // ignore read failure and regenerate
-  }
-  const generated = crypto.randomBytes(24).toString('hex');
-  try {
-    fs.writeFileSync(ENROLL_KEY_FILE, generated, { mode: 0o600 });
-  } catch {
-    // ignore write failure in read-only env
-  }
-  return generated;
-}
-
-const ENROLL_KEY = loadOrCreateEnrollKey();
-
 /** @typedef {{ pin: string; token: string; webWs: import('ws').WebSocket | null; androidWs: import('ws').WebSocket | null; device: Record<string, unknown> | null; createdAt: number; lastActivity: number; failedAttempts: number }} Room */
 /** @typedef {{ deviceId: string; device: Record<string, unknown>; androidWs: import('ws').WebSocket; webClients: Set<import('ws').WebSocket>; lastTelemetryAt: number; connectedAt: number }} PersistentSession */
 
@@ -165,31 +139,6 @@ function getClientIp(req) {
     return xff.split(',')[0].trim();
   }
   return req.socket?.remoteAddress || 'unknown';
-}
-
-function isLoopbackRequest(req) {
-  if (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']) {
-    return false;
-  }
-  const addr = req.socket?.remoteAddress || '';
-  return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
-}
-
-function isAuthorizedOperator(ws, msg) {
-  if (ws.isLoopback) return true;
-  if (typeof msg?.operatorKey === 'string' && safeEqualHex(msg.operatorKey, OPERATOR_KEY)) {
-    return true;
-  }
-  return false;
-}
-
-function isAuthorizedHttpOperator(req) {
-  if (isLoopbackRequest(req)) return true;
-  const headerKey = req.headers['x-airlink-operator-key'];
-  if (typeof headerKey === 'string' && safeEqualHex(headerKey.trim(), OPERATOR_KEY)) {
-    return true;
-  }
-  return false;
 }
 
 function isRateLimited(ip) {
@@ -1102,7 +1051,7 @@ function stopPublicTunnel() {
   }
 }
 
-function getHealthPayload(includeInternalSecrets = false) {
+function getHealthPayload() {
   const activePersistent = Array.from(persistentDevices.values()).filter(
     (s) => s.androidWs?.readyState === 1
   ).length;
@@ -1124,7 +1073,6 @@ function getHealthPayload(includeInternalSecrets = false) {
     tunnelProvider,
     tunnelError,
     uptimeSec: Math.round(process.uptime()),
-    ...(includeInternalSecrets ? { operatorKey: OPERATOR_KEY, enrollKey: ENROLL_KEY } : {}),
   };
 }
 
@@ -1244,21 +1192,14 @@ const server = http.createServer(async (req, res) => {
 
   const reqUrl = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
   const reqPath = reqUrl.pathname;
-  const authorizedOperator = isAuthorizedHttpOperator(req);
 
   if (req.method === 'GET' && (reqPath === '/health' || reqPath === '/')) {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(getHealthPayload(authorizedOperator)));
+    res.end(JSON.stringify(getHealthPayload()));
     return;
   }
 
   if (req.method === 'GET' && reqPath === '/bootstrap') {
-    const key = (reqUrl.searchParams.get('k') || '').trim();
-    if (!safeEqualHex(key, ENROLL_KEY)) {
-      res.writeHead(403, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ok: false, error: 'Invalid enrollment key' }));
-      return;
-    }
     const ips = getLanIpv4Addresses();
     const lanUrls = ips.map((ip) => `ws://${ip}:${PORT}`);
     const recommendedWsUrl = publicWsUrl || lanUrls[0] || `ws://127.0.0.1:${PORT}`;
@@ -1278,11 +1219,6 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && reqPath === '/devices/live') {
-    if (!authorizedOperator) {
-      res.writeHead(403, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Relay control requires operator authorization' }));
-      return;
-    }
     const devices = [];
     const seen = new Set();
     for (const session of persistentDevices.values()) {
@@ -1329,12 +1265,6 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && (reqPath === '/tunnel/start' || reqPath === '/tunnel/stop' || reqPath === '/devices/revoke')) {
-    if (!authorizedOperator) {
-      res.writeHead(403, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Relay control requires operator authorization' }));
-      return;
-    }
-
     if (reqPath === '/tunnel/start') {
       const health = await startPublicTunnel();
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -1407,7 +1337,6 @@ wss.on('connection', (ws, req) => {
   ws.deviceId = null;
   ws.attachedDeviceId = null;
   ws.clientIp = getClientIp(req);
-  ws.isLoopback = isLoopbackRequest(req);
 
   ws.on('pong', () => {
     ws.isAlive = true;
@@ -1434,14 +1363,6 @@ wss.on('connection', (ws, req) => {
     }
 
     if (msg.type === 'watch_devices') {
-      if (!isAuthorizedOperator(ws, msg)) {
-        safeSend(ws, {
-          type: 'relay_error',
-          code: 'UNAUTHORIZED',
-          message: 'Operator authorization required to watch saved devices',
-        });
-        return;
-      }
       ws.role = 'web';
       webWatchers.add(ws);
       const devices = await getSavedDevicesSnapshot();
@@ -1450,14 +1371,6 @@ wss.on('connection', (ws, req) => {
     }
 
     if (msg.type === 'attach_device') {
-      if (!isAuthorizedOperator(ws, msg)) {
-        safeSend(ws, {
-          type: 'relay_error',
-          code: 'UNAUTHORIZED',
-          message: 'Operator authorization required to attach to saved device',
-        });
-        return;
-      }
       const deviceId = typeof msg.deviceId === 'string' ? msg.deviceId.trim() : '';
       if (!deviceId) {
         safeSend(ws, {
@@ -1617,17 +1530,6 @@ wss.on('connection', (ws, req) => {
         return;
       }
 
-      const enrollKey = typeof msg.enrollKey === 'string' ? msg.enrollKey.trim() : '';
-      if (!safeEqualHex(enrollKey, ENROLL_KEY)) {
-        recordJoinFailure(ws.clientIp);
-        safeSend(ws, {
-          type: 'relay_error',
-          code: 'INVALID_ENROLL_KEY',
-          message: 'APK auto-enroll key does not match this relay. Rebuild the APK from the website.',
-        });
-        return;
-      }
-
       const rawDevice = msg.device && typeof msg.device === 'object' ? msg.device : {};
       const resolvedId =
         typeof rawDevice.id === 'string' && rawDevice.id.trim()
@@ -1691,9 +1593,8 @@ wss.on('connection', (ws, req) => {
       const relayUrlUsed = typeof msg.relayUrl === 'string' ? normalizeWsUrl(msg.relayUrl) : publicWsUrl;
       let verified = await verifySavedDeviceInDb(deviceId, deviceSecret, device, relayUrlUsed);
 
-      // If relay restarted without DB persistence, allow seamless re-enrollment when valid APK enrollKey is provided
-      const enrollKey = typeof msg.enrollKey === 'string' ? msg.enrollKey.trim() : '';
-      if (!verified && enrollKey && safeEqualHex(enrollKey, ENROLL_KEY)) {
+      // If relay restarted without DB persistence, allow seamless re-enrollment in single-user mode
+      if (!verified && !mongoDb) {
         const upserted = await upsertPairedDeviceInDb({ ...device, id: deviceId }, relayUrlUsed);
         verified = { ...device, deviceSecret: upserted.deviceSecret };
       }

@@ -47,8 +47,6 @@ export interface RelayInfoResponse {
   recommendedWsUrl: string;
   relayRunning: boolean;
   mongoConnected?: boolean;
-  operatorKey?: string | null;
-  enrollReady?: boolean;
 }
 
 export interface ApkBuildStatusResponse {
@@ -645,7 +643,6 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       client.connect(browserUrl, {
         watchDevices: true,
-        operatorKey: info.operatorKey ?? undefined,
         attachDeviceId: preferredAttachId || undefined,
       });
     },
@@ -773,7 +770,7 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
             : null;
           const firstOnline = onlinePreferred || devices.find((d) => d.online);
           if (firstOnline) {
-            client.attachDevice(firstOnline.deviceId, relayInfoRef.current?.operatorKey ?? undefined);
+            client.attachDevice(firstOnline.deviceId);
           }
         }
       },
@@ -809,7 +806,7 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
           const preferredId =
             typeof window !== 'undefined' ? window.localStorage.getItem(ACTIVE_DEVICE_STORAGE_KEY) : null;
           if (!preferredId || preferredId === update.deviceId) {
-            client.attachDevice(update.deviceId, relayInfoRef.current?.operatorKey ?? undefined);
+            client.attachDevice(update.deviceId);
           }
         }
       },
@@ -1091,7 +1088,7 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (client.isSocketOpen()) {
         client.probeConnection();
         if (connStateRef.current === 'ready') {
-          client.watchDevices(info.operatorKey ?? undefined);
+          client.watchDevices();
         }
       } else {
         ensureSocketWatch(info);
@@ -1168,7 +1165,6 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
       client.connect(browserUrl, {
         createRoomOnOpen: true,
         watchDevices: true,
-        operatorKey: currentInfo?.operatorKey ?? undefined,
       });
     }
   }, [handleRelayAction, resolveBrowserSocketUrl, wsUrl]);
@@ -1187,7 +1183,7 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const client = clientRef.current;
       if (!client || !currentInfo) return;
       if (client.isSocketOpen()) {
-        client.attachDevice(deviceId, currentInfo.operatorKey ?? undefined);
+        client.attachDevice(deviceId);
       } else {
         ensureSocketWatch(currentInfo, deviceId);
       }

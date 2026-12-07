@@ -36,7 +36,6 @@ export interface ConnectOptions {
   createRoomOnOpen?: boolean;
   watchDevices?: boolean;
   attachDeviceId?: string;
-  operatorKey?: string;
 }
 
 interface PendingRpc {
@@ -96,10 +95,10 @@ export class DeviceLinkClient {
     // Reuse existing open socket if pointing to the same relay URL
     if (this.ws && this.ws.readyState === WebSocket.OPEN && this.activeUrl === trimmed) {
       if (options.watchDevices) {
-        this.watchDevices(options.operatorKey);
+        this.watchDevices();
       }
       if (options.attachDeviceId) {
-        this.attachDevice(options.attachDeviceId, options.operatorKey);
+        this.attachDevice(options.attachDeviceId);
       }
       if (options.createRoomOnOpen) {
         this.createRoom(options.preferredPin);
@@ -125,10 +124,10 @@ export class DeviceLinkClient {
       if (this.ws !== socket) return;
       this.updateState('ready');
       if (options.watchDevices) {
-        this.watchDevices(options.operatorKey);
+        this.watchDevices();
       }
       if (options.attachDeviceId) {
-        this.attachDevice(options.attachDeviceId, options.operatorKey);
+        this.attachDevice(options.attachDeviceId);
       }
       if (options.createRoomOnOpen) {
         this.createRoom(options.preferredPin);
@@ -227,14 +226,14 @@ export class DeviceLinkClient {
     this.ws.send(JSON.stringify({ type: 'create_room', pin: preferredPin }));
   }
 
-  watchDevices(operatorKey?: string) {
+  watchDevices() {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-    this.ws.send(JSON.stringify({ type: 'watch_devices', operatorKey }));
+    this.ws.send(JSON.stringify({ type: 'watch_devices' }));
   }
 
-  attachDevice(deviceId: string, operatorKey?: string) {
+  attachDevice(deviceId: string) {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-    this.ws.send(JSON.stringify({ type: 'attach_device', deviceId, operatorKey }));
+    this.ws.send(JSON.stringify({ type: 'attach_device', deviceId }));
   }
 
   detachDevice() {

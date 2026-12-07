@@ -33,7 +33,6 @@ android {
         buildConfigField("String", "AIRLINK_WS_URL", "\"${airlinkConfigValue("airlinkWsUrl")}\"")
         buildConfigField("String", "AIRLINK_FALLBACK_URLS", "\"${airlinkConfigValue("airlinkFallbackUrls")}\"")
         buildConfigField("String", "AIRLINK_BOOTSTRAP_URL", "\"${airlinkConfigValue("airlinkBootstrapUrl")}\"")
-        buildConfigField("String", "AIRLINK_ENROLL_KEY", "\"${airlinkConfigValue("airlinkEnrollKey")}\"")
         buildConfigField(
             "boolean",
             "AIRLINK_AUTO_CONNECT",
