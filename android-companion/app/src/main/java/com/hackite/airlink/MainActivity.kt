@@ -467,7 +467,6 @@ private fun AirLinkCompanionScreen(
             PackageManager.PERMISSION_GRANTED
     }
     val hasNotifListener = remember(permRefreshTick) { AirLinkNotificationListener.isEnabled(context) }
-    val hasAccessibility = remember(permRefreshTick) { AirLinkAccessibilityService.isEnabled(context) }
     val hasImeEnabled = remember(permRefreshTick) { AirLinkClipboardImeService.isEnabled(context) }
     val hasImeSelected = remember(permRefreshTick) { AirLinkClipboardImeService.isSelected(context) }
     val hasPostNotif = remember(permRefreshTick) {
@@ -494,7 +493,6 @@ private fun AirLinkCompanionScreen(
         hasMicrophone,
         hasCallLog,
         hasContacts,
-        hasAccessibility,
         hasImeSelected,
         hasNotifListener,
         uiState.screenProjectionGranted,
@@ -509,7 +507,6 @@ private fun AirLinkCompanionScreen(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) hasBackgroundLocation else true,
             hasMicrophone,
             hasCallLog && hasContacts,
-            hasAccessibility,
             hasImeSelected,
             hasNotifListener,
             uiState.screenProjectionGranted,
@@ -518,7 +515,7 @@ private fun AirLinkCompanionScreen(
             hasPostNotif
         ).count { it }
     }
-    val totalPermChecks = 13
+    val totalPermChecks = 12
 
     LaunchedEffect(permRefreshTick, grantAllWizardActive) {
         if (!grantAllWizardActive || pendingWizardStep != null) return@LaunchedEffect
@@ -585,12 +582,6 @@ private fun AirLinkCompanionScreen(
             pendingWizardStep = "notif_listener"
             onBeforeExternalLaunch()
             openNotificationListenerSettings(context)
-            return@LaunchedEffect
-        }
-
-        if (!AirLinkAccessibilityService.isEnabled(context) && visitedGrantSteps.add("accessibility")) {
-            pendingWizardStep = "accessibility"
-            launchExternalActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             return@LaunchedEffect
         }
 
@@ -1156,14 +1147,6 @@ private fun AirLinkCompanionScreen(
                             Manifest.permission.READ_CONTACTS
                         )
                     )
-                }
-            )
-
-            PermissionRow(
-                title = "Silent Screenshot (Accessibility)",
-                granted = hasAccessibility,
-                onClick = {
-                    launchExternalActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }
             )
 
