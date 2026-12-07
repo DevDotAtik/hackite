@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.PowerManager
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
@@ -394,6 +395,40 @@ private fun AirLinkCompanionScreen(
         runtimePermLauncher.launch(perms)
     }
 
+    val safTreeLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri != null) {
+            val rwFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            try {
+                context.contentResolver.takePersistableUriPermission(treeUri, rwFlags)
+            } catch (_: Throwable) {
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        treeUri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (_: Throwable) {
+                }
+            }
+            AirLinkState.addLog("Granted folder access: ${treeUri.lastPathSegment}")
+            permRefreshTick++
+        }
+    }
+
+    val launchSafPicker: (String) -> Unit = { relPath ->
+        onBeforeExternalLaunch()
+        val initialUri = try {
+            DocumentsContract.buildDocumentUri(
+                "com.android.externalstorage.documents",
+                "primary:${relPath.trim('/')}"
+            )
+        } catch (_: Throwable) {
+            null
+        }
+        safTreeLauncher.launch(initialUri)
+    }
+
     val collectMissingRuntimePerms: () -> List<String> = {
         val req = mutableListOf<String>()
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
@@ -485,6 +520,15 @@ private fun AirLinkCompanionScreen(
     val hasOverlay = remember(permRefreshTick) {
         Settings.canDrawOverlays(context)
     }
+    val hasAndroidDataSaf = remember(permRefreshTick) {
+        FileController.hasSafAccess(context, "Android/data") ||
+            FileController.countSafSubgrants(context, "Android/data") > 0
+    }
+    val hasAndroidObbSaf = remember(permRefreshTick) {
+        FileController.hasSafAccess(context, "Android/obb") ||
+            FileController.countSafSubgrants(context, "Android/obb") > 0
+    }
+    var safSubfolderPkg by remember { mutableStateOf("") }
 
     val grantedCount = remember(
         hasStorage,
@@ -1080,6 +1124,69 @@ private fun AirLinkCompanionScreen(
                     }
                 }
             )
+
+            PermissionRow(
+                title = "Android/data Folder (SAF)",
+                granted = hasAndroidDataSaf,
+                onClick = { launchSafPicker("Android/data") }
+            )
+
+            PermissionRow(
+                title = "Android/obb Folder (SAF)",
+                granted = hasAndroidObbSaf,
+                onClick = { launchSafPicker("Android/obb") }
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, BorderCol, RoundedCornerShape(4.dp))
+                    .background(BgSub, RoundedCornerShape(4.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "Android 13+ App Subfolder (if root Android/data is blocked by Files UI)",
+                    color = TextMuted,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = safSubfolderPkg,
+                        onValueChange = { safSubfolderPkg = it.trim() },
+                        placeholder = { Text("com.whatsapp", fontSize = 11.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Cyan,
+                            unfocusedBorderColor = BorderCol,
+                            focusedTextColor = TextMain,
+                            unfocusedTextColor = TextMain,
+                        )
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val sub = safSubfolderPkg.trim()
+                            launchSafPicker(if (sub.isNotEmpty()) "Android/data/$sub" else "Android/data")
+                        },
+                        border = BorderStroke(1.dp, Cyan.copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(3.dp)
+                    ) {
+                        Text(
+                            text = "GRANT",
+                            color = Cyan,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
 
             PermissionRow(
                 title = "Camera Access",

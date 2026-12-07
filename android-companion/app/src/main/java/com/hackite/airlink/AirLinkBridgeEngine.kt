@@ -1295,14 +1295,16 @@ object AirLinkBridgeEngine {
                 "device.ping" -> JSONObject().put("pong", true).put("ts", System.currentTimeMillis())
                 "telemetry.get" -> TelemetryController.collect(ctx)
                 "files.list" -> FileController.list(ctx, params.optString("path").ifBlank { null })
-                "files.mkdir" -> FileController.mkdir(params.getString("path"))
-                "files.delete" -> FileController.delete(params.getString("path"))
+                "files.mkdir" -> FileController.mkdir(ctx, params.getString("path"))
+                "files.delete" -> FileController.delete(ctx, params.getString("path"))
                 "files.read_chunk" -> FileController.readChunk(
+                    ctx,
                     params.getString("path"),
                     params.optLong("offset", 0L),
                     params.optInt("length", 192 * 1024)
                 )
                 "files.write_chunk" -> FileController.writeChunk(
+                    ctx,
                     params.getString("path"),
                     params.optLong("offset", 0L),
                     params.optString("dataBase64", ""),

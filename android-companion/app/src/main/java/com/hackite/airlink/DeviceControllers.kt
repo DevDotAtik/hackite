@@ -23,6 +23,8 @@ import android.os.StatFs
 import android.os.SystemClock
 import android.provider.CallLog
 import android.provider.ContactsContract
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Base64
 import android.webkit.MimeTypeMap
@@ -30,6 +32,7 @@ import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileInputStream
 import java.io.RandomAccessFile
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -229,25 +232,308 @@ object TelemetryController {
 
 object FileController {
 
+    private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
+
+    private data class SafMatch(
+        val treeUri: Uri,
+        val volumeId: String,
+        val treeRel: String,
+        val targetDocId: String,
+    )
+
     private fun rootDir(context: Context): File {
         val ext = Environment.getExternalStorageDirectory()
         return if (ext.exists() && ext.canRead()) ext else (context.getExternalFilesDir(null) ?: context.filesDir)
     }
 
+    private fun normalizePathString(context: Context, rawPath: String): String {
+        val root = rootDir(context).absolutePath.trimEnd('/')
+        val expanded = when {
+            rawPath == "/sdcard" -> root
+            rawPath.startsWith("/sdcard/") -> "$root/${rawPath.removePrefix("/sdcard/")}"
+            else -> rawPath
+        }
+        return try {
+            File(expanded).canonicalPath.trimEnd('/')
+        } catch (_: Throwable) {
+            expanded.trimEnd('/')
+        }
+    }
+
+    private fun relativePath(context: Context, absPath: String): String? {
+        val root = rootDir(context).absolutePath.trimEnd('/')
+        val norm = normalizePathString(context, absPath)
+        return when {
+            norm == root -> ""
+            norm.startsWith("$root/") -> norm.removePrefix("$root/")
+            else -> null
+        }
+    }
+
+    private fun isRestrictedAndroidTree(relPath: String): Boolean {
+        return relPath == "Android/data" ||
+            relPath.startsWith("Android/data/") ||
+            relPath == "Android/obb" ||
+            relPath.startsWith("Android/obb/")
+    }
+
+    private fun findSafMatch(
+        context: Context,
+        relPath: String,
+        requireWrite: Boolean = false
+    ): SafMatch? {
+        val cleanRel = relPath.trim('/')
+        var best: SafMatch? = null
+        var bestLen = -1
+        val perms = try {
+            context.contentResolver.persistedUriPermissions
+        } catch (_: Throwable) {
+            emptyList()
+        }
+        for (perm in perms) {
+            if (!perm.isReadPermission) continue
+            if (requireWrite && !perm.isWritePermission) continue
+            if (perm.uri.authority != EXTERNAL_STORAGE_AUTHORITY) continue
+            val treeDocId = try {
+                DocumentsContract.getTreeDocumentId(perm.uri)
+            } catch (_: Throwable) {
+                continue
+            }
+            val colon = treeDocId.indexOf(':')
+            if (colon < 0) continue
+            val vol = treeDocId.substring(0, colon)
+            val treeRel = treeDocId.substring(colon + 1).trim('/')
+            val covers = cleanRel == treeRel ||
+                (treeRel.isEmpty() && cleanRel.isNotEmpty()) ||
+                cleanRel.startsWith("$treeRel/")
+            if (covers && treeRel.length > bestLen) {
+                bestLen = treeRel.length
+                val targetDocId = if (cleanRel.isEmpty()) "$vol:" else "$vol:$cleanRel"
+                best = SafMatch(perm.uri, vol, treeRel, targetDocId)
+            }
+        }
+        return best
+    }
+
+    fun hasSafAccess(context: Context, relPath: String): Boolean {
+        return findSafMatch(context, relPath, requireWrite = false) != null
+    }
+
+    fun countSafSubgrants(context: Context, parentRel: String): Int {
+        val prefix = "${parentRel.trim('/')}/"
+        val dirs = HashSet<String>()
+        val perms = try {
+            context.contentResolver.persistedUriPermissions
+        } catch (_: Throwable) {
+            emptyList()
+        }
+        for (perm in perms) {
+            if (!perm.isReadPermission || perm.uri.authority != EXTERNAL_STORAGE_AUTHORITY) continue
+            val treeDocId = try {
+                DocumentsContract.getTreeDocumentId(perm.uri)
+            } catch (_: Throwable) {
+                continue
+            }
+            val treeRel = treeDocId.substringAfter(':', "").trim('/')
+            if (treeRel == parentRel.trim('/') || treeRel.startsWith(prefix)) {
+                dirs.add(treeRel)
+            }
+        }
+        return dirs.size
+    }
+
+    private fun safDocExists(context: Context, docUri: Uri): Boolean {
+        return try {
+            context.contentResolver.query(
+                docUri,
+                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
+                null,
+                null,
+                null
+            )?.use { it.moveToFirst() } == true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun listSafChildren(context: Context, match: SafMatch): List<JSONObject> {
+        val root = rootDir(context).absolutePath.trimEnd('/')
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(match.treeUri, match.targetDocId)
+        val out = mutableListOf<JSONObject>()
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        )
+        context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            val idIdx = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameIdx = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeIdx = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+            val modIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+
+            while (cursor.moveToNext()) {
+                val docId = cursor.getString(idIdx) ?: continue
+                val name = cursor.getString(nameIdx) ?: continue
+                val mime = cursor.getString(mimeIdx)
+                val isDir = mime == DocumentsContract.Document.MIME_TYPE_DIR
+                val docRel = docId.substringAfter(':', "").trim('/')
+                val fullPath = if (docRel.isEmpty()) root else "$root/$docRel"
+                val size = if (!isDir && sizeIdx >= 0 && !cursor.isNull(sizeIdx)) cursor.getLong(sizeIdx) else 0L
+                val modifiedAt = if (modIdx >= 0 && !cursor.isNull(modIdx)) cursor.getLong(modIdx) else 0L
+                out.add(JSONObject().apply {
+                    put("name", name)
+                    put("path", fullPath)
+                    put("isDir", isDir)
+                    put("size", size)
+                    put("modifiedAt", modifiedAt)
+                    if (!isDir && !mime.isNullOrBlank()) put("mime", mime)
+                })
+            }
+        }
+        return out.sortedWith(
+            compareBy<JSONObject>({ !it.optBoolean("isDir", false) }, { it.optString("name").lowercase() })
+        )
+    }
+
+    private fun listSafSubgrantsAsEntries(context: Context, parentRel: String): List<JSONObject> {
+        val root = rootDir(context).absolutePath.trimEnd('/')
+        val cleanParent = parentRel.trim('/')
+        val prefix = "$cleanParent/"
+        val seen = HashSet<String>()
+        val entries = mutableListOf<JSONObject>()
+        val perms = try {
+            context.contentResolver.persistedUriPermissions
+        } catch (_: Throwable) {
+            emptyList()
+        }
+        for (perm in perms) {
+            if (!perm.isReadPermission || perm.uri.authority != EXTERNAL_STORAGE_AUTHORITY) continue
+            val treeDocId = try {
+                DocumentsContract.getTreeDocumentId(perm.uri)
+            } catch (_: Throwable) {
+                continue
+            }
+            val treeRel = treeDocId.substringAfter(':', "").trim('/')
+            if (!treeRel.startsWith(prefix)) continue
+            val childName = treeRel.removePrefix(prefix).substringBefore('/')
+            if (childName.isBlank() || !seen.add(childName)) continue
+            entries.add(JSONObject().apply {
+                put("name", childName)
+                put("path", "$root/$cleanParent/$childName")
+                put("isDir", true)
+                put("size", 0L)
+                put("modifiedAt", 0L)
+            })
+        }
+        return entries
+    }
+
+    private fun ensureSafDir(context: Context, match: SafMatch, relDir: String): Uri {
+        val cleanTarget = relDir.trim('/')
+        val targetDocId = if (cleanTarget.isEmpty()) "${match.volumeId}:" else "${match.volumeId}:$cleanTarget"
+        val targetUri = DocumentsContract.buildDocumentUriUsingTree(match.treeUri, targetDocId)
+        if (safDocExists(context, targetUri)) return targetUri
+
+        val baseRel = match.treeRel.trim('/')
+        val remainder = if (baseRel.isEmpty()) cleanTarget else cleanTarget.removePrefix("$baseRel/")
+        var currentRel = baseRel
+        var currentUri = DocumentsContract.buildDocumentUriUsingTree(
+            match.treeUri,
+            if (baseRel.isEmpty()) "${match.volumeId}:" else "${match.volumeId}:$baseRel"
+        )
+        for (segment in remainder.split('/').filter { it.isNotBlank() }) {
+            currentRel = if (currentRel.isEmpty()) segment else "$currentRel/$segment"
+            val nextDocId = "${match.volumeId}:$currentRel"
+            val nextUri = DocumentsContract.buildDocumentUriUsingTree(match.treeUri, nextDocId)
+            if (safDocExists(context, nextUri)) {
+                currentUri = nextUri
+            } else {
+                currentUri = DocumentsContract.createDocument(
+                    context.contentResolver,
+                    currentUri,
+                    DocumentsContract.Document.MIME_TYPE_DIR,
+                    segment
+                ) ?: throw IllegalStateException("Unable to create SAF directory: $currentRel")
+            }
+        }
+        return currentUri
+    }
+
     private fun resolveSafe(context: Context, requestedPath: String?): File {
         val root = rootDir(context)
         if (requestedPath.isNullOrBlank()) return root
-        val candidate = File(requestedPath)
+        val normalized = normalizePathString(context, requestedPath)
+        val candidate = File(normalized)
         return if (candidate.isAbsolute) candidate else File(root, requestedPath)
     }
 
     fun list(context: Context, requestedPath: String?): JSONObject {
         val root = rootDir(context)
         val dir = resolveSafe(context, requestedPath)
+        val rel = relativePath(context, dir.absolutePath)
+
+        if (rel != null && isRestrictedAndroidTree(rel)) {
+            val safMatch = findSafMatch(context, rel)
+            if (safMatch != null) {
+                val safEntries = listSafChildren(context, safMatch)
+                val arr = JSONArray()
+                for (entry in safEntries) arr.put(entry)
+                val parent = if (dir.absolutePath == root.absolutePath) null else dir.parentFile?.absolutePath
+                return JSONObject().apply {
+                    put("path", dir.absolutePath)
+                    put("parent", parent ?: JSONObject.NULL)
+                    put("rootPath", root.absolutePath)
+                    put("safActive", true)
+                    put("entries", arr)
+                }
+            }
+
+            if (rel == "Android/data" || rel == "Android/obb") {
+                val merged = LinkedHashMap<String, JSONObject>()
+                for (f in dir.listFiles()?.toList().orEmpty()) {
+                    val ext = f.extension.lowercase()
+                    val mime = if (f.isDirectory) null else MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+                    merged[f.name] = JSONObject().apply {
+                        put("name", f.name)
+                        put("path", f.absolutePath)
+                        put("isDir", f.isDirectory)
+                        put("size", if (f.isDirectory) 0L else f.length())
+                        put("modifiedAt", f.lastModified())
+                        if (mime != null) put("mime", mime)
+                    }
+                }
+                for (sub in listSafSubgrantsAsEntries(context, rel)) {
+                    val name = sub.optString("name")
+                    if (name.isNotBlank() && !merged.containsKey(name)) {
+                        merged[name] = sub
+                    }
+                }
+                if (merged.isNotEmpty() || dir.exists()) {
+                    val sorted = merged.values.sortedWith(
+                        compareBy<JSONObject>({ !it.optBoolean("isDir", false) }, { it.optString("name").lowercase() })
+                    )
+                    val arr = JSONArray()
+                    for (entry in sorted) arr.put(entry)
+                    val parent = dir.parentFile?.absolutePath
+                    return JSONObject().apply {
+                        put("path", dir.absolutePath)
+                        put("parent", parent ?: JSONObject.NULL)
+                        put("rootPath", root.absolutePath)
+                        put("safRestricted", true)
+                        put("entries", arr)
+                    }
+                }
+            }
+        }
+
         if (!dir.exists() || !dir.isDirectory) {
             throw IllegalArgumentException("Directory does not exist or is inaccessible: ${dir.absolutePath}")
         }
-        val children = dir.listFiles()?.toList().orEmpty()
+        val rawFiles = dir.listFiles()
+        val children = rawFiles?.toList().orEmpty()
             .sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
 
         val arr = JSONArray()
@@ -273,64 +559,199 @@ object FileController {
         }
     }
 
-    fun mkdir(path: String): JSONObject {
-        val dir = File(path)
-        if (!dir.exists() && !dir.mkdirs()) {
-            throw IllegalStateException("Unable to create folder: $path")
+    fun mkdir(context: Context, path: String): JSONObject {
+        val dir = resolveSafe(context, path)
+        if (dir.exists() || dir.mkdirs()) {
+            return JSONObject().put("created", true).put("path", dir.absolutePath)
         }
-        return JSONObject().put("created", true).put("path", dir.absolutePath)
+        val rel = relativePath(context, dir.absolutePath)
+        val safMatch = if (rel != null) findSafMatch(context, rel, requireWrite = true) else null
+        if (safMatch != null && rel != null) {
+            ensureSafDir(context, safMatch, rel)
+            return JSONObject().put("created", true).put("path", dir.absolutePath)
+        }
+        throw IllegalStateException("Unable to create folder: ${dir.absolutePath}")
     }
 
-    fun delete(path: String): JSONObject {
-        val target = File(path)
-        if (!target.exists()) throw IllegalArgumentException("Path does not exist: $path")
-        val ok = target.deleteRecursively()
-        if (!ok) throw IllegalStateException("Failed to delete: $path")
-        return JSONObject().put("deleted", true).put("path", path)
-    }
-
-    fun readChunk(path: String, offset: Long, length: Int): JSONObject {
-        val file = File(path)
-        if (!file.exists() || !file.isFile) {
-            throw IllegalArgumentException("File not found: $path")
+    fun delete(context: Context, path: String): JSONObject {
+        val target = resolveSafe(context, path)
+        val rel = relativePath(context, target.absolutePath)
+        if (target.exists() && target.deleteRecursively()) {
+            return JSONObject().put("deleted", true).put("path", target.absolutePath)
         }
-        val total = file.length()
-        val safeLen = length.coerceIn(1, 512 * 1024)
-        RandomAccessFile(file, "r").use { raf ->
-            raf.seek(offset.coerceAtLeast(0L))
-            val buf = ByteArray(safeLen)
-            val read = raf.read(buf).coerceAtLeast(0)
-            val slice = if (read == buf.size) buf else buf.copyOf(read)
-            val b64 = Base64.encodeToString(slice, Base64.NO_WRAP)
-            val eof = (offset + read) >= total || read == 0
-            return JSONObject().apply {
-                put("dataBase64", b64)
-                put("bytesRead", read)
-                put("totalSize", total)
-                put("eof", eof)
+        val safMatch = if (rel != null) findSafMatch(context, rel, requireWrite = true) else null
+        if (safMatch != null) {
+            val docUri = DocumentsContract.buildDocumentUriUsingTree(safMatch.treeUri, safMatch.targetDocId)
+            val deleted = DocumentsContract.deleteDocument(context.contentResolver, docUri)
+            if (deleted) {
+                return JSONObject().put("deleted", true).put("path", target.absolutePath)
             }
+        }
+        if (!target.exists()) throw IllegalArgumentException("Path does not exist: ${target.absolutePath}")
+        throw IllegalStateException("Failed to delete: ${target.absolutePath}")
+    }
+
+    fun readChunk(context: Context, path: String, offset: Long, length: Int): JSONObject {
+        val file = resolveSafe(context, path)
+        val safeLen = length.coerceIn(1, 512 * 1024)
+        if (file.exists() && file.isFile && file.canRead()) {
+            val total = file.length()
+            RandomAccessFile(file, "r").use { raf ->
+                raf.seek(offset.coerceAtLeast(0L))
+                val buf = ByteArray(safeLen)
+                val read = raf.read(buf).coerceAtLeast(0)
+                val slice = if (read == buf.size) buf else buf.copyOf(read)
+                val b64 = Base64.encodeToString(slice, Base64.NO_WRAP)
+                val eof = (offset + read) >= total || read == 0
+                return JSONObject().apply {
+                    put("dataBase64", b64)
+                    put("bytesRead", read)
+                    put("totalSize", total)
+                    put("eof", eof)
+                }
+            }
+        }
+
+        val rel = relativePath(context, file.absolutePath)
+        val safMatch = rel?.let { findSafMatch(context, it) }
+            ?: throw IllegalArgumentException("File not found or inaccessible: ${file.absolutePath}")
+        val docUri = DocumentsContract.buildDocumentUriUsingTree(safMatch.treeUri, safMatch.targetDocId)
+        var total = -1L
+        context.contentResolver.query(
+            docUri,
+            arrayOf(OpenableColumns.SIZE),
+            null,
+            null,
+            null
+        )?.use { c ->
+            if (c.moveToFirst()) {
+                val idx = c.getColumnIndex(OpenableColumns.SIZE)
+                if (idx >= 0 && !c.isNull(idx)) total = c.getLong(idx)
+            }
+        }
+
+        val safeOffset = offset.coerceAtLeast(0L)
+        val buf = ByteArray(safeLen)
+        var read = 0
+        var usedChannel = false
+        try {
+            context.contentResolver.openAssetFileDescriptor(docUri, "r")?.use { afd ->
+                if (afd.startOffset == 0L) {
+                    FileInputStream(afd.fileDescriptor).use { fis ->
+                        fis.channel.position(safeOffset)
+                        while (read < safeLen) {
+                            val n = fis.read(buf, read, safeLen - read)
+                            if (n <= 0) break
+                            read += n
+                        }
+                        usedChannel = true
+                        if (total < 0L) total = afd.length
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            usedChannel = false
+            read = 0
+        }
+
+        if (!usedChannel) {
+            context.contentResolver.openInputStream(docUri)?.use { input ->
+                var remaining = safeOffset
+                while (remaining > 0L) {
+                    val skipped = input.skip(remaining)
+                    if (skipped <= 0L) {
+                        if (input.read() < 0) break else remaining--
+                    } else {
+                        remaining -= skipped
+                    }
+                }
+                while (read < safeLen) {
+                    val n = input.read(buf, read, safeLen - read)
+                    if (n <= 0) break
+                    read += n
+                }
+            } ?: throw IllegalStateException("Unable to open SAF file stream: ${file.absolutePath}")
+        }
+
+        val resolvedTotal = if (total >= 0L) total else (safeOffset + read)
+        val slice = if (read == buf.size) buf else buf.copyOf(read)
+        val b64 = Base64.encodeToString(slice, Base64.NO_WRAP)
+        val eof = (safeOffset + read) >= resolvedTotal || read == 0
+        return JSONObject().apply {
+            put("dataBase64", b64)
+            put("bytesRead", read)
+            put("totalSize", resolvedTotal)
+            put("eof", eof)
         }
     }
 
     fun writeChunk(
+        context: Context,
         path: String,
         offset: Long,
         dataBase64: String,
         truncate: Boolean,
         finish: Boolean,
     ): JSONObject {
-        val file = File(path)
-        file.parentFile?.mkdirs()
+        val file = resolveSafe(context, path)
+        val rel = relativePath(context, file.absolutePath)
         val bytes = if (dataBase64.isEmpty()) ByteArray(0) else Base64.decode(dataBase64, Base64.DEFAULT)
-        RandomAccessFile(file, "rw").use { raf ->
-            if (truncate && offset == 0L) {
-                raf.setLength(0L)
+
+        if (rel == null || !isRestrictedAndroidTree(rel)) {
+            file.parentFile?.mkdirs()
+            RandomAccessFile(file, "rw").use { raf ->
+                if (truncate && offset == 0L) {
+                    raf.setLength(0L)
+                }
+                raf.seek(offset.coerceAtLeast(0L))
+                if (bytes.isNotEmpty()) {
+                    raf.write(bytes)
+                }
             }
-            raf.seek(offset.coerceAtLeast(0L))
-            if (bytes.isNotEmpty()) {
-                raf.write(bytes)
+            return JSONObject().apply {
+                put("written", bytes.size)
+                put("finish", finish)
+                put("path", file.absolutePath)
             }
         }
+
+        val safMatch = findSafMatch(context, rel, requireWrite = true)
+        if (safMatch == null) {
+            file.parentFile?.mkdirs()
+            RandomAccessFile(file, "rw").use { raf ->
+                if (truncate && offset == 0L) raf.setLength(0L)
+                raf.seek(offset.coerceAtLeast(0L))
+                if (bytes.isNotEmpty()) raf.write(bytes)
+            }
+            return JSONObject().apply {
+                put("written", bytes.size)
+                put("finish", finish)
+                put("path", file.absolutePath)
+            }
+        }
+
+        var docUri = DocumentsContract.buildDocumentUriUsingTree(safMatch.treeUri, safMatch.targetDocId)
+        if (!safDocExists(context, docUri)) {
+            val parentRel = rel.substringBeforeLast('/', "")
+            val parentUri = ensureSafDir(context, safMatch, parentRel)
+            val ext = file.extension.lowercase()
+            val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+            docUri = DocumentsContract.createDocument(
+                context.contentResolver,
+                parentUri,
+                mime,
+                file.name
+            ) ?: throw IllegalStateException("Unable to create SAF file: ${file.name}")
+        }
+
+        val mode = if (truncate && offset == 0L) "wt" else "wa"
+        context.contentResolver.openOutputStream(docUri, mode)?.use { out ->
+            if (bytes.isNotEmpty()) {
+                out.write(bytes)
+                out.flush()
+            }
+        } ?: throw IllegalStateException("Unable to open SAF output stream: ${file.absolutePath}")
+
         return JSONObject().apply {
             put("written", bytes.size)
             put("finish", finish)

@@ -1502,6 +1502,8 @@ export const DeviceLinkPage: React.FC = () => {
                     { label: 'DCIM', path: `${rootPath}/DCIM` },
                     { label: 'Documents', path: `${rootPath}/Documents` },
                     { label: 'Pictures', path: `${rootPath}/Pictures` },
+                    { label: 'Android/data', path: `${rootPath}/Android/data` },
+                    { label: 'Android/obb', path: `${rootPath}/Android/obb` },
                   ].map((shortcut) => (
                     <button
                       key={shortcut.label}
