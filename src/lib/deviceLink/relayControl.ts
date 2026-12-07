@@ -58,6 +58,9 @@ export async function fetchRelayHealth(timeoutMs = 1200): Promise<Record<string,
 
 export async function ensureRelayRunning(): Promise<boolean> {
   if (await fetchRelayHealth(800)) return true;
+  if (process.env.VERCEL === '1' || process.env.AIRLINK_AUTO_START === 'false') {
+    return false;
+  }
 
   const child = spawn(process.execPath, ['relay/server.mjs'], {
     cwd: process.cwd(),

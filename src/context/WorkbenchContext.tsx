@@ -4,7 +4,13 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { usePathname, useRouter } from 'next/navigation';
 import { getToolById } from '@/config/tools';
 import { INITIAL_ACTIVITY, INITIAL_INVESTIGATIONS, INITIAL_NOTIFICATIONS } from '@/data/samples';
-import { type OperatorSession, clearSession, persistSession, readSession } from '@/lib/auth/session';
+import {
+  type OperatorSession,
+  clearSession,
+  fetchServerSession,
+  logoutAdmin,
+  persistSession,
+} from '@/lib/auth/session';
 import { ROUTES, isWorkspacePath, toolIdFromPath, toolPath } from '@/routes/paths';
 import type {
   AccessIntent,
@@ -43,7 +49,7 @@ const DEFAULT_FAVORITES: ToolId[] = [
 const DEFAULT_SEARCHES = ['port scanner', 'dns', 'sha256', 'url analyzer'];
 
 const DEFAULT_SETTINGS: WorkspaceSettings = {
-  operatorHandle: 'Operator',
+  operatorHandle: 'atikkhanxyz',
   compactMode: false,
   terminalScanlines: true,
   terminalFontSize: 12,
@@ -175,6 +181,7 @@ export const WorkbenchProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   pathnameRef.current = pathname;
 
   const [hydrated, setHydrated] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
   const [session, setSession] = useState<OperatorSession | null>(null);
   const [favorites, setFavorites] = useState<ToolId[]>(DEFAULT_FAVORITES);
   const [activity, setActivity] = useState<ActivityEntry[]>(INITIAL_ACTIVITY);
@@ -192,9 +199,8 @@ export const WorkbenchProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const pendingOpenSearchRef = useRef(false);
   const [pendingOpenSearch, setPendingOpenSearch] = useState(false);
 
-  // Hydrate persisted client state after mount so SSR and initial client render match.
+  // Hydrate persisted client state after mount and verify server admin session.
   useEffect(() => {
-    setSession(readSession());
     setFavorites(readStorage(STORAGE_KEYS.favorites, DEFAULT_FAVORITES));
     setActivity(readStorage(STORAGE_KEYS.activity, INITIAL_ACTIVITY));
     setInvestigations(readStorage(STORAGE_KEYS.investigations, INITIAL_INVESTIGATIONS));
@@ -205,6 +211,25 @@ export const WorkbenchProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
     setSidebarCollapsed(readStorage(STORAGE_KEYS.sidebarCollapsed, false));
     setHydrated(true);
+
+    let active = true;
+    void fetchServerSession().then((serverSession) => {
+      if (!active) return;
+      if (serverSession) {
+        setSession(serverSession);
+        setSettings((prev) => ({
+          ...prev,
+          operatorHandle: serverSession.handle,
+        }));
+      } else {
+        clearSession();
+        setSession(null);
+      }
+      setSessionReady(true);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -377,21 +402,18 @@ export const WorkbenchProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       persistSession(next, remember);
       setSettings((prev) => ({
         ...prev,
-        operatorHandle: next.method === 'guest' ? 'Guest' : next.handle,
+        operatorHandle: next.handle,
       }));
       // RedirectIfSignedIn routes to the intended destination once session is set.
       setSession(next);
-      pushToast(
-        next.method === 'guest' ? 'Guest session started' : `Access granted · ${next.handle}`,
-        'success',
-        next.method === 'guest' ? 'Sandbox access, not saved' : 'Session established'
-      );
+      pushToast(`Access granted · ${next.handle}`, 'success', 'Admin session established');
     },
     [pushToast]
   );
 
   const endSession = useCallback(() => {
     clearSession();
+    void logoutAdmin();
     setSession(null);
     setRedirectTarget(null);
     setPaletteOpen(false);
@@ -575,7 +597,7 @@ export const WorkbenchProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         openTool,
         consumePivot,
         session,
-        sessionReady: hydrated,
+        sessionReady,
         establishSession,
         endSession,
         favorites,

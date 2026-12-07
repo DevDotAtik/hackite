@@ -150,7 +150,7 @@ export const HeroSection: React.FC = () => {
                   <span className="ml-0.5">quick jump to any tool</span>
                 </button>
                 <span className="hidden sm:inline text-[#1F2A23]">•</span>
-                <span>Local-only sign-in · guest access</span>
+                <span>Single-admin authenticated workspace</span>
               </motion.div>
             </div>
 

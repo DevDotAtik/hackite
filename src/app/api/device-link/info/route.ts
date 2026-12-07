@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApiAuth } from '@/lib/auth/adminAuth';
 import {
   buildRelayInfo,
   ensureRelayRunning,
@@ -8,11 +9,16 @@ import {
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  const auth = await requireAdminApiAuth();
+  if (!auth.ok) return auth.response;
+
   const info = await buildRelayInfo();
   return NextResponse.json(info);
 }
 
 export async function POST(req: Request) {
+  const auth = await requireAdminApiAuth();
+  if (!auth.ok) return auth.response;
   let body: { action?: string } = {};
   try {
     body = (await req.json()) as { action?: string };

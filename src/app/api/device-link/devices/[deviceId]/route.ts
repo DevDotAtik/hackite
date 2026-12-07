@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApiAuth } from '@/lib/auth/adminAuth';
 import { deleteSavedDevice, getSavedDevice, updateSavedDevice } from '@/lib/db/mongodb';
 import { revokeDeviceOnRelay } from '@/lib/deviceLink/relayControl';
 
@@ -8,6 +9,9 @@ export async function GET(
   _req: Request,
   { params }: { params: Promise<{ deviceId: string }> }
 ) {
+  const auth = await requireAdminApiAuth();
+  if (!auth.ok) return auth.response;
+
   const { deviceId } = await params;
   const decodedId = decodeURIComponent(deviceId);
   try {
@@ -28,6 +32,9 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ deviceId: string }> }
 ) {
+  const auth = await requireAdminApiAuth();
+  if (!auth.ok) return auth.response;
+
   const { deviceId } = await params;
   const decodedId = decodeURIComponent(deviceId);
   let body: { alias?: string | null; autoConnect?: boolean } = {};
@@ -58,6 +65,9 @@ export async function DELETE(
   _req: Request,
   { params }: { params: Promise<{ deviceId: string }> }
 ) {
+  const auth = await requireAdminApiAuth();
+  if (!auth.ok) return auth.response;
+
   const { deviceId } = await params;
   const decodedId = decodeURIComponent(deviceId);
   try {

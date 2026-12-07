@@ -1,9 +1,6 @@
-// Local-only operator authentication. No backend: profiles are provisioned and
-// verified in the browser, passphrases are stored as salted SHA-256 digests.
+// Single-admin session client helpers backed by server-verified HTTP-only cookies.
 
-import { sha256Hex } from '@/lib/security/sha256';
-
-export type AuthMethod = 'passphrase' | 'guest';
+export type AuthMethod = 'passphrase';
 
 export interface OperatorSession {
   handle: string;
@@ -13,133 +10,80 @@ export interface OperatorSession {
   issuedAt: string;
 }
 
-export interface StoredProfile {
-  handle: string;
-  salt: string;
-  hash: string;
-  createdAt: string;
+export interface LoginResult {
+  ok: boolean;
+  session?: OperatorSession;
+  error?: string;
 }
 
-export type ProvisionResult =
-  | { ok: true }
-  | { ok: false; error: string; field: 'handle' | 'passphrase' | 'confirm' };
+const SESSION_CACHE_KEY = 'hackite_admin_session_cache_v1';
 
-const PROFILES_KEY = 'blackops_local_profiles_v1';
-const SESSION_KEY = 'blackops_session_v1';
-
-export const DEMO_CREDENTIALS = { handle: 'operator', passphrase: 'hackite' } as const;
-
-const keyOf = (handle: string) => handle.trim().toLowerCase();
-
-export function randomSalt(): string {
-  const bytes = new Uint8Array(16);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < bytes.length; i++) {
-      bytes[i] = Math.floor(Math.random() * 256);
+export async function loginAdmin(
+  username: string,
+  password: string,
+  remember: boolean
+): Promise<LoginResult> {
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password, remember }),
+      cache: 'no-store',
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      session?: OperatorSession;
+      error?: string;
+    };
+    if (!res.ok || !data.ok || !data.session) {
+      return {
+        ok: false,
+        error: data.error || 'Access denied. Invalid admin credentials.',
+      };
     }
-  }
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-export function loadProfiles(): Record<string, StoredProfile> {
-  try {
-    const raw = localStorage.getItem(PROFILES_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, StoredProfile>) : {};
+    return { ok: true, session: data.session };
   } catch {
-    return {};
+    return {
+      ok: false,
+      error: 'Unable to reach authentication service.',
+    };
   }
 }
 
-function saveProfiles(profiles: Record<string, StoredProfile>) {
+export async function fetchServerSession(): Promise<OperatorSession | null> {
   try {
-    localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+    const res = await fetch('/api/auth/session', { cache: 'no-store' });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      authenticated?: boolean;
+      session?: OperatorSession | null;
+    };
+    return data.authenticated && data.session ? data.session : null;
   } catch {
-    // Storage unavailable (private mode / quota) — the session still works for this visit.
+    return null;
   }
 }
 
-const digestPassphrase = (salt: string, passphrase: string) =>
-  sha256Hex(`blackops:${salt}:${passphrase}`);
-
-export async function provisionProfile(
-  handle: string,
-  passphrase: string,
-  confirm: string
-): Promise<ProvisionResult> {
-  const clean = handle.trim();
-  if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(clean)) {
-    return {
-      ok: false,
-      field: 'handle',
-      error: 'Handle must be 3–24 characters: letters, numbers, dot, dash or underscore.',
-    };
+export async function logoutAdmin(): Promise<void> {
+  try {
+    await fetch('/api/auth/logout', { method: 'POST', cache: 'no-store' });
+  } catch {
+    // Ignore network error on sign-out
   }
-  if (keyOf(clean) === DEMO_CREDENTIALS.handle) {
-    return {
-      ok: false,
-      field: 'handle',
-      error: '"operator" is reserved for the built-in demo profile. Choose another handle.',
-    };
-  }
-  if (passphrase.length < 8) {
-    return { ok: false, field: 'passphrase', error: 'Passphrase must be at least 8 characters.' };
-  }
-  if (passphrase !== confirm) {
-    return { ok: false, field: 'confirm', error: 'Passphrases do not match.' };
-  }
-  const profiles = loadProfiles();
-  if (profiles[keyOf(clean)]) {
-    return {
-      ok: false,
-      field: 'handle',
-      error: 'A local profile with this handle already exists. Switch to Sign in.',
-    };
-  }
-
-  const salt = randomSalt();
-  const hash = await digestPassphrase(salt, passphrase);
-  profiles[keyOf(clean)] = { handle: clean, salt, hash, createdAt: new Date().toISOString() };
-  saveProfiles(profiles);
-  return { ok: true };
-}
-
-export async function verifyCredentials(handle: string, passphrase: string): Promise<boolean> {
-  const key = keyOf(handle);
-  if (!key || !passphrase) return false;
-  if (key === DEMO_CREDENTIALS.handle) {
-    return passphrase === DEMO_CREDENTIALS.passphrase;
-  }
-  const profile = loadProfiles()[key];
-  if (!profile) return false;
-  return (await digestPassphrase(profile.salt, passphrase)) === profile.hash;
-}
-
-export function createGuestSession(): OperatorSession {
-  return {
-    handle: 'guest',
-    role: 'Guest Analyst',
-    clearance: 'LEVEL 1 · SANDBOX',
-    method: 'guest',
-    issuedAt: new Date().toISOString(),
-  };
 }
 
 export function persistSession(session: OperatorSession, remember: boolean) {
   clearSession();
   try {
-    (remember ? localStorage : sessionStorage).setItem(SESSION_KEY, JSON.stringify(session));
+    (remember ? localStorage : sessionStorage).setItem(SESSION_CACHE_KEY, JSON.stringify(session));
   } catch {
-    // Ignore storage failures — the session still lives in memory for this visit.
+    // Ignore storage failures — HTTP-only cookie remains authoritative.
   }
 }
 
 export function readSession(): OperatorSession | null {
   try {
-    const raw = sessionStorage.getItem(SESSION_KEY) ?? localStorage.getItem(SESSION_KEY);
+    const raw = sessionStorage.getItem(SESSION_CACHE_KEY) ?? localStorage.getItem(SESSION_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<OperatorSession> | null;
     if (parsed && typeof parsed.handle === 'string' && parsed.handle) {
@@ -153,8 +97,12 @@ export function readSession(): OperatorSession | null {
 
 export function clearSession() {
   try {
-    localStorage.removeItem(SESSION_KEY);
-    sessionStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_CACHE_KEY);
+    sessionStorage.removeItem(SESSION_CACHE_KEY);
+    // Clean up any legacy multi-user local profile/session keys
+    localStorage.removeItem('blackops_local_profiles_v1');
+    localStorage.removeItem('blackops_session_v1');
+    sessionStorage.removeItem('blackops_session_v1');
   } catch {
     // Ignore storage failures.
   }

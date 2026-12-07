@@ -345,7 +345,7 @@ export const Header: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-[#A3FF6F] mt-1">
                   <Shield className="w-3.5 h-3.5" />
-                  <span>{session?.method === 'guest' ? 'GUEST SANDBOX' : 'OPERATOR SESSION'}</span>
+                  <span>{session ? 'ADMIN SESSION' : 'OPERATOR SESSION'}</span>
                 </div>
               </div>
               <div className="p-1.5 space-y-0.5">

@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { NextResponse } from 'next/server';
+import { requireAdminApiAuth } from '@/lib/auth/adminAuth';
 import {
   buildRelayInfo,
   DEFAULT_RELAY_PORT,
@@ -326,10 +327,16 @@ export async function GET(req: Request) {
     }
   }
 
+  const auth = await requireAdminApiAuth();
+  if (!auth.ok) return auth.response;
+
   return NextResponse.json(await inspectApkStatus());
 }
 
 export async function POST(req: Request) {
+  const auth = await requireAdminApiAuth();
+  if (!auth.ok) return auth.response;
+
   let body: { wsUrl?: string; autoConnect?: boolean } = {};
   try {
     body = (await req.json()) as { wsUrl?: string; autoConnect?: boolean };

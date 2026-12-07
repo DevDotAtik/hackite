@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApiAuth } from '@/lib/auth/adminAuth';
 import {
   clearDeviceHistory,
   getDeviceHistory,
@@ -13,6 +14,9 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ deviceId: string }> }
 ) {
+  const auth = await requireAdminApiAuth();
+  if (!auth.ok) return auth.response;
+
   const { deviceId } = await params;
   const decodedId = decodeURIComponent(deviceId);
   const url = new URL(req.url);
@@ -35,6 +39,9 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ deviceId: string }> }
 ) {
+  const auth = await requireAdminApiAuth();
+  if (!auth.ok) return auth.response;
+
   const { deviceId } = await params;
   const decodedId = decodeURIComponent(deviceId);
   try {
@@ -63,6 +70,9 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ deviceId: string }> }
 ) {
+  const auth = await requireAdminApiAuth();
+  if (!auth.ok) return auth.response;
+
   const { deviceId } = await params;
   const decodedId = decodeURIComponent(deviceId);
   const url = new URL(req.url);

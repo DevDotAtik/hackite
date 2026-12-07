@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -15,20 +15,12 @@ import {
   LockOpen,
   ShieldAlert,
   User,
-  UserPlus,
 } from 'lucide-react';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { useWorkbench } from '@/context/WorkbenchContext';
 import { ACTIVE_TOOLS, getToolById } from '@/config/tools';
-import {
-  DEMO_CREDENTIALS,
-  createGuestSession,
-  provisionProfile,
-  verifyCredentials,
-} from '@/lib/auth/session';
-import { analyzePassword } from '@/lib/security/analyzers';
+import { loginAdmin } from '@/lib/auth/session';
 
-type Mode = 'signin' | 'provision';
 type Phase = 'idle' | 'verifying' | 'granted' | 'denied';
 type LineTone = 'cmd' | 'ok' | 'info' | 'err' | 'muted';
 type StepStatus = 'OK' | 'FAIL' | 'SKIP';
@@ -41,9 +33,9 @@ interface LogLine {
 
 const IDLE_LINES: Omit<LogLine, 'id'>[] = [
   { text: '$ hackite auth --status', tone: 'cmd' },
-  { text: '[+] Uplink secure — local sandbox, nothing leaves this device', tone: 'ok' },
-  { text: '[+] Operator registry mounted', tone: 'ok' },
-  { text: '[*] Awaiting credentials...', tone: 'info' },
+  { text: '[+] Uplink secure — HTTP-only signed session active', tone: 'ok' },
+  { text: '[+] Single-admin lock enforced', tone: 'ok' },
+  { text: '[*] Awaiting administrator credentials...', tone: 'info' },
 ];
 
 const STATUS_LABEL: Record<Phase, { text: string; className: string; dot: string }> = {
@@ -60,8 +52,6 @@ const TONE_CLASS: Record<LineTone, string> = {
   err: 'text-[#FF5555]',
   muted: 'text-[#84958B]',
 };
-
-const STRENGTH_BAR = ['bg-[#121815]', 'bg-[#FF5555]', 'bg-[#F5C451]', 'bg-[#45D6FF]', 'bg-[#A3FF6F]'];
 
 const INPUT_CLASS =
   'w-full bg-[#030404] border border-[#1F2A23] focus:border-[#A3FF6F]/70 rounded-[3px] py-2.5 text-sm font-mono text-[#E6F0E8] placeholder:text-[#84958B]/55 transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
@@ -190,7 +180,7 @@ const AuthLog: React.FC<{ lines: LogLine[]; className?: string }> = ({ lines, cl
         </div>
       ))}
       <div className="flex items-center text-[#E6F0E8]">
-        <span className="text-[#A3FF6F]">operator@hackite</span>
+        <span className="text-[#A3FF6F]">admin@hackite</span>
         <span className="text-[#84958B]">:~$&nbsp;</span>
         <span className="inline-block w-2 h-3.5 bg-[#A3FF6F] animate-cursor" />
       </div>
@@ -215,10 +205,8 @@ const Field: React.FC<{ label: string; hint?: React.ReactNode; children: React.R
 export const LoginPage: React.FC = () => {
   const { goHome, establishSession, accessIntent, settings } = useWorkbench();
 
-  const [mode, setMode] = useState<Mode>('signin');
   const [handle, setHandle] = useState('');
   const [passphrase, setPassphrase] = useState('');
-  const [confirm, setConfirm] = useState('');
   const [remember, setRemember] = useState(true);
   const [showPass, setShowPass] = useState(false);
   const [capsOn, setCapsOn] = useState(false);
@@ -229,8 +217,6 @@ export const LoginPage: React.FC = () => {
 
   const handleRef = useRef<HTMLInputElement | null>(null);
   const passRef = useRef<HTMLInputElement | null>(null);
-  const confirmRef = useRef<HTMLInputElement | null>(null);
-  const submitRef = useRef<HTMLButtonElement | null>(null);
   const timers = useRef<number[]>([]);
   const alive = useRef(true);
   const failedAttempts = useRef(0);
@@ -240,7 +226,6 @@ export const LoginPage: React.FC = () => {
   const busy = phase === 'verifying' || phase === 'granted';
   const tick = settings.fastSimulations ? 110 : 250;
   const settle = settings.fastSimulations ? 380 : 650;
-  const strength = useMemo(() => analyzePassword(passphrase), [passphrase]);
 
   const continueLabel = accessIntent
     ? accessIntent.openSearch
@@ -261,7 +246,7 @@ export const LoginPage: React.FC = () => {
 
   useEffect(() => {
     handleRef.current?.focus();
-  }, [mode]);
+  }, []);
 
   const later = (fn: () => void, ms: number) => {
     timers.current.push(window.setTimeout(fn, ms));
@@ -303,12 +288,12 @@ export const LoginPage: React.FC = () => {
     if (busy) return;
     const clean = handle.trim();
     if (!clean) {
-      setError('Enter your operator handle.');
+      setError('Enter the admin username.');
       handleRef.current?.focus();
       return;
     }
     if (!passphrase) {
-      setError('Enter your passphrase.');
+      setError('Enter the admin password.');
       passRef.current?.focus();
       return;
     }
@@ -316,40 +301,32 @@ export const LoginPage: React.FC = () => {
     setError('');
     setAttempted(true);
     setPhase('verifying');
-    setLines([{ text: `$ hackite auth --handle ${clean}`, tone: 'cmd', id: lineId.current++ }]);
+    setLines([{ text: `$ hackite auth --admin ${clean}`, tone: 'cmd', id: lineId.current++ }]);
 
-    const ok = await verifyCredentials(clean, passphrase);
+    const result = await loginAdmin(clean, passphrase, remember);
     if (!alive.current) return;
 
-    later(() => push(stepLine(1, 'Resolving operator profile', 'OK')), tick);
-    later(() => push(stepLine(2, 'Verifying passphrase digest', ok ? 'OK' : 'FAIL')), tick * 2);
-    later(() => push(stepLine(3, 'Checking clearance & scope', ok ? 'OK' : 'SKIP')), tick * 3);
+    const ok = Boolean(result.ok && result.session);
+    later(() => push(stepLine(1, 'Checking admin identity', ok ? 'OK' : 'FAIL')), tick);
+    later(() => push(stepLine(2, 'Verifying password digest', ok ? 'OK' : 'FAIL')), tick * 2);
+    later(() => push(stepLine(3, 'Issuing signed session cookie', ok ? 'OK' : 'SKIP')), tick * 3);
 
-    if (ok) {
+    if (ok && result.session) {
+      const verifiedSession = result.session;
       later(() => {
         setPhase('granted');
-        push({ text: `[+] ACCESS GRANTED — session established as "${clean}"`, tone: 'ok' });
+        push({ text: `[+] ACCESS GRANTED — admin session established for "${verifiedSession.handle}"`, tone: 'ok' });
       }, tick * 4);
       later(
-        () =>
-          establishSession(
-            {
-              handle: clean,
-              role: 'Security Operator',
-              clearance: 'LEVEL 3 · RECON / PENTEST',
-              method: 'passphrase',
-              issuedAt: new Date().toISOString(),
-            },
-            remember
-          ),
+        () => establishSession(verifiedSession, remember),
         tick * 4 + settle
       );
     } else {
       later(
         () =>
           fail(
-            'Access denied. Unknown handle or invalid passphrase.',
-            '[!] ACCESS DENIED — unknown handle or invalid passphrase',
+            result.error || 'Access denied. Invalid admin username or password.',
+            '[!] ACCESS DENIED — invalid administrator credentials',
             true,
             passRef
           ),
@@ -358,80 +335,7 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const submitProvision = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    const clean = handle.trim();
-
-    setError('');
-    setAttempted(true);
-    setPhase('verifying');
-    setLines([{ text: `$ hackite operator add --handle ${clean || '?'}`, tone: 'cmd', id: lineId.current++ }]);
-
-    const result = await provisionProfile(clean, passphrase, confirm);
-    if (!alive.current) return;
-
-    if (!result.ok) {
-      const target =
-        result.field === 'handle' ? handleRef : result.field === 'confirm' ? confirmRef : passRef;
-      fail(result.error, `[!] PROVISIONING FAILED — ${result.error}`, false, target);
-      return;
-    }
-
-    later(() => push(stepLine(1, 'Validating handle format', 'OK')), tick);
-    later(() => push(stepLine(2, 'Generating 128-bit salt', 'OK')), tick * 2);
-    later(() => push(stepLine(3, 'Deriving passphrase digest', 'OK')), tick * 3);
-    later(() => {
-      setPhase('granted');
-      push({ text: `[+] PROFILE PROVISIONED — signing in as "${clean}"`, tone: 'ok' });
-    }, tick * 4);
-    later(
-      () =>
-        establishSession(
-          {
-            handle: clean,
-            role: 'Security Operator',
-            clearance: 'LEVEL 3 · RECON / PENTEST',
-            method: 'passphrase',
-            issuedAt: new Date().toISOString(),
-          },
-          remember
-        ),
-      tick * 4 + settle
-    );
-  };
-
-  const switchMode = (next: Mode) => {
-    if (busy || next === mode) return;
-    setMode(next);
-    setError('');
-    setPhase('idle');
-    setCapsOn(false);
-    setPassphrase('');
-    setConfirm('');
-    setLines(IDLE_LINES.map((l) => ({ ...l, id: lineId.current++ })));
-  };
-
-  const useDemo = () => {
-    if (busy) return;
-    setHandle(DEMO_CREDENTIALS.handle);
-    setPassphrase(DEMO_CREDENTIALS.passphrase);
-    setError('');
-    submitRef.current?.focus();
-  };
-
-  const continueAsGuest = () => {
-    if (busy) return;
-    establishSession(createGuestSession(), false);
-  };
-
   const status = STATUS_LABEL[phase];
-  const tabClass = (active: boolean) =>
-    `inline-flex items-center justify-center gap-2 px-3 py-2 rounded-[2px] border cursor-pointer transition-colors disabled:cursor-not-allowed ${
-      active
-        ? 'bg-[#121815] border-[#1F2A23] text-[#A3FF6F]'
-        : 'border-transparent text-[#84958B] hover:text-[#E6F0E8]'
-    }`;
 
   return (
     <div className="min-h-screen bg-[#030404] text-[#E6F0E8] relative overflow-x-hidden">
@@ -529,15 +433,13 @@ export const LoginPage: React.FC = () => {
                 </div>
 
                 <p className="mt-6 font-mono text-xs font-semibold tracking-[0.16em] text-[#A3FF6F]">
-                  OPERATOR ACCESS
+                  ADMIN ACCESS
                 </p>
                 <h1 className="mt-2 text-[28px] sm:text-[32px] font-bold tracking-[-0.03em] leading-[1.1] text-[#E6F0E8]">
-                  {mode === 'signin' ? 'Identify yourself.' : 'Request a callsign.'}
+                  Identify yourself.
                 </h1>
                 <p className="mt-2.5 text-sm text-[#84958B] leading-relaxed">
-                  {mode === 'signin'
-                    ? 'Sign in to open your security workspace.'
-                    : 'Create an operator profile stored on this device only.'}
+                  Sign in with the administrator account to open your security workspace.
                 </p>
 
                 {continueLabel && (
@@ -549,41 +451,12 @@ export const LoginPage: React.FC = () => {
                   </div>
                 )}
 
-                <div
-                  role="tablist"
-                  aria-label="Access mode"
-                  className="mt-5 grid grid-cols-2 gap-0.5 bg-[#030404] border border-[#1F2A23] rounded-[3px] p-0.5 font-mono text-xs"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={mode === 'signin'}
-                    disabled={busy}
-                    onClick={() => switchMode('signin')}
-                    className={tabClass(mode === 'signin')}
-                  >
-                    <Lock className="w-3.5 h-3.5" />
-                    <span>Sign in</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={mode === 'provision'}
-                    disabled={busy}
-                    onClick={() => switchMode('provision')}
-                    className={tabClass(mode === 'provision')}
-                  >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    <span>New profile</span>
-                  </button>
-                </div>
-
                 <form
-                  onSubmit={mode === 'signin' ? submitSignIn : submitProvision}
+                  onSubmit={submitSignIn}
                   noValidate
                   className="mt-5 space-y-4"
                 >
-                  <Field label="Handle">
+                  <Field label="Admin Username">
                     <div className="relative">
                       <User className="w-4 h-4 text-[#84958B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
@@ -595,23 +468,14 @@ export const LoginPage: React.FC = () => {
                         autoComplete="username"
                         autoCapitalize="none"
                         spellCheck={false}
-                        placeholder="operator"
-                        aria-label="Operator handle"
+                        placeholder="Enter admin username"
+                        aria-label="Admin username"
                         className={`${INPUT_CLASS} pl-10 pr-3`}
                       />
                     </div>
                   </Field>
 
-                  <Field
-                    label="Passphrase"
-                    hint={
-                      mode === 'provision' && passphrase ? (
-                        <span className={`font-mono ${strength.score >= 3 ? 'text-[#A3FF6F]' : 'text-[#F5C451]'}`}>
-                          {strength.label} · {strength.entropyBits} bits
-                        </span>
-                      ) : undefined
-                    }
-                  >
+                  <Field label="Password">
                     <div className="relative">
                       <KeyRound className="w-4 h-4 text-[#84958B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
@@ -620,36 +484,23 @@ export const LoginPage: React.FC = () => {
                         value={passphrase}
                         onChange={(e) => setPassphrase(e.target.value)}
                         disabled={busy}
-                        autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                        autoComplete="current-password"
                         onKeyDown={trackCaps}
                         onKeyUp={trackCaps}
                         onBlur={() => setCapsOn(false)}
-                        placeholder={mode === 'signin' ? '••••••••' : 'At least 8 characters'}
-                        aria-label="Passphrase"
+                        placeholder="••••••••"
+                        aria-label="Admin password"
                         className={`${INPUT_CLASS} pl-10 pr-11`}
                       />
                       <button
                         type="button"
                         onClick={() => setShowPass((v) => !v)}
-                        aria-label={showPass ? 'Hide passphrase' : 'Show passphrase'}
+                        aria-label={showPass ? 'Hide password' : 'Show password'}
                         className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
                       >
                         {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
-
-                    {mode === 'provision' && (
-                      <div className="grid grid-cols-4 gap-1 mt-2" aria-hidden="true">
-                        {[1, 2, 3, 4].map((step) => (
-                          <span
-                            key={step}
-                            className={`h-1 rounded-[1px] transition-colors ${
-                              strength.score >= step ? STRENGTH_BAR[strength.score] : 'bg-[#121815]'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    )}
 
                     {capsOn && (
                       <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-[#F5C451]">
@@ -659,68 +510,38 @@ export const LoginPage: React.FC = () => {
                     )}
                   </Field>
 
-                  {mode === 'provision' && (
-                    <Field label="Confirm passphrase">
-                      <div className="relative">
-                        <Lock className="w-4 h-4 text-[#84958B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          ref={confirmRef}
-                          type={showPass ? 'text' : 'password'}
-                          value={confirm}
-                          onChange={(e) => setConfirm(e.target.value)}
-                          disabled={busy}
-                          autoComplete="new-password"
-                          placeholder="Repeat passphrase"
-                          aria-label="Confirm passphrase"
-                          className={`${INPUT_CLASS} pl-10 pr-3`}
-                        />
-                      </div>
-                    </Field>
-                  )}
-
-                  {mode === 'signin' && (
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={remember}
-                      disabled={busy}
-                      onClick={() => setRemember((v) => !v)}
-                      className="inline-flex items-center gap-2.5 text-sm text-[#84958B] hover:text-[#E6F0E8] cursor-pointer transition-colors disabled:opacity-60"
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={remember}
+                    disabled={busy}
+                    onClick={() => setRemember((v) => !v)}
+                    className="inline-flex items-center gap-2.5 text-sm text-[#84958B] hover:text-[#E6F0E8] cursor-pointer transition-colors disabled:opacity-60"
+                  >
+                    <span
+                      className={`w-4 h-4 rounded-[2px] border flex items-center justify-center transition-colors ${
+                        remember
+                          ? 'bg-[#A3FF6F] border-[#A3FF6F] text-[#030404]'
+                          : 'border-[#2A362E] bg-[#030404]'
+                      }`}
                     >
-                      <span
-                        className={`w-4 h-4 rounded-[2px] border flex items-center justify-center transition-colors ${
-                          remember
-                            ? 'bg-[#A3FF6F] border-[#A3FF6F] text-[#030404]'
-                            : 'border-[#2A362E] bg-[#030404]'
-                        }`}
-                      >
-                        {remember && <Check className="w-3 h-3" strokeWidth={3} />}
-                      </span>
-                      Keep session on this device
-                    </button>
-                  )}
+                      {remember && <Check className="w-3 h-3" strokeWidth={3} />}
+                    </span>
+                    Keep session on this device
+                  </button>
 
                   <button
-                    ref={submitRef}
                     type="submit"
                     disabled={busy}
                     className="w-full inline-flex items-center justify-center gap-2 h-11 bg-[#A3FF6F] hover:bg-[#b8ff8f] active:bg-[#8fe85a] disabled:opacity-75 text-[#030404] font-mono text-sm font-semibold rounded-[3px] transition-colors cursor-pointer"
                   >
-                    {busy ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : mode === 'signin' ? (
-                      <Lock className="w-4 h-4" />
-                    ) : (
-                      <UserPlus className="w-4 h-4" />
-                    )}
+                    {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
                     <span>
                       {phase === 'granted'
                         ? 'Access granted'
                         : phase === 'verifying'
                         ? 'Verifying…'
-                        : mode === 'signin'
-                        ? 'Authenticate'
-                        : 'Provision profile'}
+                        : 'Sign in as Admin'}
                     </span>
                     {!busy && <ArrowRight className="w-4 h-4" />}
                   </button>
@@ -733,42 +554,6 @@ export const LoginPage: React.FC = () => {
                       <ShieldAlert className="w-4 h-4 mt-0.5 shrink-0" />
                       <span>{error}</span>
                     </div>
-                  )}
-
-                  {mode === 'signin' ? (
-                    <>
-                      <div className="flex items-center justify-between gap-3 px-3 py-2.5 border border-dashed border-[#2A362E] rounded-[3px]">
-                        <div className="min-w-0 font-mono text-xs text-[#84958B]">
-                          Demo profile{' '}
-                          <span className="text-[#E6F0E8]">{DEMO_CREDENTIALS.handle}</span>
-                          <span className="text-[#2A362E]"> / </span>
-                          <span className="text-[#E6F0E8]">{DEMO_CREDENTIALS.passphrase}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={useDemo}
-                          disabled={busy}
-                          className="shrink-0 px-2.5 py-1.5 text-xs font-mono border border-[#1F2A23] bg-[#030404] text-[#45D6FF] hover:border-[#45D6FF]/50 rounded-[2px] transition-colors cursor-pointer disabled:opacity-50"
-                        >
-                          Use demo
-                        </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={continueAsGuest}
-                        disabled={busy}
-                        className="w-full text-center text-sm text-[#84958B] hover:text-[#A3FF6F] cursor-pointer transition-colors disabled:opacity-50"
-                      >
-                        No profile?{' '}
-                        <span className="underline decoration-[#2A362E] underline-offset-4">Continue as guest</span>
-                      </button>
-                    </>
-                  ) : (
-                    <p className="text-xs text-[#84958B] leading-relaxed">
-                      Stored locally as a salted SHA-256 digest. Nothing is uploaded, and a forgotten
-                      passphrase cannot be recovered.
-                    </p>
                   )}
                 </form>
 
@@ -792,7 +577,7 @@ export const LoginPage: React.FC = () => {
                     <ArrowLeft className="w-4 h-4" />
                     Back to overview
                   </button>
-                  <span className="hidden sm:inline font-mono text-xs text-[#84958B]">LOCAL-ONLY AUTH</span>
+                  <span className="hidden sm:inline font-mono text-xs text-[#84958B]">SINGLE-ADMIN AUTH</span>
                 </div>
               </motion.div>
             </section>
@@ -800,8 +585,8 @@ export const LoginPage: React.FC = () => {
         </main>
 
         <footer className="px-4 sm:px-6 lg:px-10 py-3 border-t border-[#1F2A23] flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[#84958B]">
-          <span>LOCAL-ONLY AUTH · CREDENTIALS NEVER LEAVE THIS DEVICE</span>
-          <span>BUILD 2.4-MVP</span>
+          <span>SINGLE-ADMIN GATEWAY · SIGNED HTTP-ONLY SESSION</span>
+          <span>BUILD 2.4</span>
         </footer>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdminApiAuth } from '@/lib/auth/adminAuth';
 import {
   MAIL_PROVIDERS,
   type MailProviderId,
@@ -506,6 +507,9 @@ async function maildropRead(mailbox: TempMailbox, messageId: string): Promise<Te
 // ---- Route Handlers ---------------------------------------------------------
 
 export async function GET(req: NextRequest) {
+  const auth = await requireAdminApiAuth();
+  if (!auth.ok) return auth.response;
+
   const { searchParams } = new URL(req.url);
   const action = searchParams.get('action') ?? 'domains';
   const provider = (searchParams.get('provider') ?? 'mailtm') as MailProviderId;
@@ -532,6 +536,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAdminApiAuth();
+  if (!auth.ok) return auth.response;
+
   let body: {
     action?: string;
     provider?: MailProviderId;

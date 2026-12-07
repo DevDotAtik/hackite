@@ -63,7 +63,7 @@ export const SettingsPage: React.FC = () => {
                 </div>
                 <div className="text-xs font-mono text-[#84958B] truncate">
                   {session
-                    ? `${session.role} · ${session.method === 'guest' ? 'Guest access' : 'Passphrase verified'}`
+                    ? `${session.role} · Authenticated`
                     : 'No active session'}
                 </div>
               </div>

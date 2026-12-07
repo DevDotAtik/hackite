@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
+import { requireAdminApiAuth } from '@/lib/auth/adminAuth';
 import { listSavedDevices, type SavedDeviceRecord } from '@/lib/db/mongodb';
 import { fetchLiveDevicesFromRelay } from '@/lib/deviceLink/relayControl';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  const auth = await requireAdminApiAuth();
+  if (!auth.ok) return auth.response;
+
   try {
     const [dbDevices, liveDevices] = await Promise.all([
       listSavedDevices().catch(() => [] as SavedDeviceRecord[]),
