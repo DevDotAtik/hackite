@@ -10,6 +10,7 @@ import {
   Check,
   CheckCircle2,
   Clipboard,
+  Clock,
   Database,
   Download,
   ExternalLink,
@@ -59,11 +60,13 @@ import { AirLinkLocationPanel } from './airlink/AirLinkLocationPanel';
 import { AirLinkMediaPanel } from './airlink/AirLinkMediaPanel';
 import { AirLinkMessagesPanel } from './airlink/AirLinkMessagesPanel';
 import { AirLinkTerminalPanel } from './airlink/AirLinkTerminalPanel';
+import { AirLinkWellbeingPanel } from './airlink/AirLinkWellbeingPanel';
 import { formatBytes, formatDateTime, formatDuration, formatLastSeen, formatTime } from './airlink/airlinkHelpers';
 
 type SectionId =
   | 'dashboard'
   | 'location'
+  | 'wellbeing'
   | 'media'
   | 'terminal'
   | 'messages'
@@ -512,6 +515,7 @@ export const DeviceLinkPage: React.FC = () => {
   const navItems: { id: SectionId; label: string; icon: React.FC<{ className?: string }>; badge?: string | number }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'location', label: 'Location & GPS', icon: MapPin, badge: locationHistory.length || undefined },
+    { id: 'wellbeing', label: 'Digital Wellbeing', icon: Clock },
     { id: 'media', label: 'Media & Audio', icon: Monitor, badge: screenshots.length + voiceRecordings.length || undefined },
     { id: 'terminal', label: 'Android Shell', icon: Terminal, badge: commandLogs.length || undefined },
     { id: 'messages', label: 'Messages & Alerts', icon: MessageSquare, badge: messageCount || undefined },
@@ -944,8 +948,10 @@ export const DeviceLinkPage: React.FC = () => {
                   <div className="text-base font-semibold text-[#E6F0E8]">
                     {!isOnline ? 'Offline' : isScreenActive ? 'Active (Screen On)' : 'Idle (Screen Off)'}
                   </div>
-                  <div className="text-[11px] font-mono text-[#84958B]">
-                    Last active: {formatLastSeen(activeSavedRecord?.lastActiveAt || activeSavedRecord?.lastSeenAt)}
+                  <div className="text-[11px] font-mono text-[#84958B] truncate">
+                    {effectiveTelemetry?.currentApp
+                      ? `${effectiveTelemetry.currentApp.isInteractive ? 'Open' : 'Last'}: ${effectiveTelemetry.currentApp.appName}`
+                      : `Last active: ${formatLastSeen(activeSavedRecord?.lastActiveAt || activeSavedRecord?.lastSeenAt)}`}
                   </div>
                 </div>
 
@@ -1344,6 +1350,9 @@ export const DeviceLinkPage: React.FC = () => {
 
           {/* SECTION 2: LOCATION & ANTI-THEFT RECOVERY */}
           {section === 'location' && <AirLinkLocationPanel />}
+
+          {/* SECTION 2B: DIGITAL WELLBEING & LIVE FOREGROUND APP */}
+          {section === 'wellbeing' && <AirLinkWellbeingPanel />}
 
           {/* SECTION 3: SCREEN, CAMERA & VOICE RECORDER */}
           {section === 'media' && (

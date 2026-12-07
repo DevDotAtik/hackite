@@ -1331,6 +1331,11 @@ object AirLinkBridgeEngine {
                     AppsController.launch(ctx, params.getString("packageName"))
                     JSONObject().put("launched", true)
                 }
+                "usage.stats" -> UsageStatsController.collect(
+                    ctx,
+                    params.optString("range", "today"),
+                    params.optBoolean("includeSystem", false)
+                )
                 "notifications.list" -> JSONObject().put("notifications", AirLinkNotificationListener.getSnapshotJson())
                 "notifications.dismiss" -> {
                     AirLinkState.notificationServiceRef?.dismissByKey(params.getString("key"))

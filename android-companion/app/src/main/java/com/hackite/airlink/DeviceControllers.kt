@@ -2,6 +2,9 @@ package com.hackite.airlink
 
 import android.Manifest
 import android.app.ActivityManager
+import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -19,6 +22,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.Process
 import android.os.StatFs
 import android.os.SystemClock
 import android.provider.CallLog
@@ -147,6 +151,8 @@ object TelemetryController {
         val hasFineLocation = LocationController.hasFineLocation(context)
         val hasBackgroundLocation = LocationController.hasBackgroundLocation(context)
         val locationServicesEnabled = LocationController.isLocationServicesEnabled(context)
+        val hasUsageStats = UsageStatsController.hasUsageAccess(context)
+        val currentApp = if (hasUsageStats) UsageStatsController.getCurrentForegroundApp(context) else null
 
         val permsJson = JSONObject().apply {
             put("storage", hasStorage)
@@ -163,6 +169,7 @@ object TelemetryController {
             put("fineLocation", hasFineLocation)
             put("backgroundLocation", hasBackgroundLocation)
             put("locationServicesEnabled", locationServicesEnabled)
+            put("usageStats", hasUsageStats)
         }
 
         return JSONObject().apply {
@@ -182,6 +189,9 @@ object TelemetryController {
             put("screenOn", powerMgr.isInteractive)
             put("lostMode", AirLinkBridgeEngine.isLostModeEnabled(context))
             put("locationStreaming", LocationController.isLiveTrackingActive())
+            if (currentApp != null) {
+                put("currentApp", currentApp)
+            }
             put("permissions", permsJson)
             put("ts", System.currentTimeMillis())
         }
@@ -1271,5 +1281,311 @@ object ContactsController {
             .put("entries", entries)
             .put("count", entries.length())
             .put("ts", now)
+    }
+}
+
+object UsageStatsController {
+
+    fun hasUsageAccess(context: Context): Boolean {
+        return try {
+            val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                appOps.unsafeCheckOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(),
+                    context.packageName
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                appOps.checkOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(),
+                    context.packageName
+                )
+            }
+            mode == AppOpsManager.MODE_ALLOWED
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun resolveAppMeta(pm: PackageManager, pkgName: String): Pair<String, Boolean> {
+        return try {
+            val info = pm.getApplicationInfo(pkgName, 0)
+            val label = pm.getApplicationLabel(info).toString().ifBlank { pkgName }
+            val isSys = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            Pair(label, isSys)
+        } catch (_: Throwable) {
+            Pair(pkgName, false)
+        }
+    }
+
+    private fun isResumedEvent(type: Int): Boolean {
+        @Suppress("DEPRECATION")
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            type == UsageEvents.Event.ACTIVITY_RESUMED || type == UsageEvents.Event.MOVE_TO_FOREGROUND
+        } else {
+            type == UsageEvents.Event.MOVE_TO_FOREGROUND
+        }
+    }
+
+    private fun isPausedOrStoppedEvent(type: Int): Boolean {
+        @Suppress("DEPRECATION")
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            type == UsageEvents.Event.ACTIVITY_PAUSED ||
+                type == UsageEvents.Event.ACTIVITY_STOPPED ||
+                type == UsageEvents.Event.MOVE_TO_BACKGROUND
+        } else {
+            type == UsageEvents.Event.MOVE_TO_BACKGROUND
+        }
+    }
+
+    fun getCurrentForegroundApp(context: Context): JSONObject? {
+        if (!hasUsageAccess(context)) return null
+        return try {
+            val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+            val pm = context.packageManager
+            val powerMgr = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val now = System.currentTimeMillis()
+            val events = usm.queryEvents(now - 12L * 3600L * 1000L, now)
+            val ev = UsageEvents.Event()
+            var lastPkg: String? = null
+            var lastClass: String? = null
+            var lastTs = 0L
+
+            while (events.hasNextEvent()) {
+                events.getNextEvent(ev)
+                if (isResumedEvent(ev.eventType)) {
+                    val pkg = ev.packageName.orEmpty()
+                    if (pkg.isNotBlank()) {
+                        lastPkg = pkg
+                        lastClass = ev.className
+                        lastTs = ev.timeStamp
+                    }
+                }
+            }
+
+            if (lastPkg.isNullOrBlank()) return null
+            val (label, isSys) = resolveAppMeta(pm, lastPkg)
+            JSONObject().apply {
+                put("packageName", lastPkg)
+                put("appName", label)
+                if (!lastClass.isNullOrBlank()) put("activityClass", lastClass)
+                put("isSystem", isSys)
+                put("sinceTs", lastTs)
+                put("durationMs", (now - lastTs).coerceAtLeast(0L))
+                put("isInteractive", powerMgr.isInteractive)
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private data class AppUsageAcc(
+        var totalTimeMs: Long = 0L,
+        var launchCount: Int = 0,
+        var lastTimeUsed: Long = 0L,
+        var openStartTs: Long? = null,
+    )
+
+    fun collect(context: Context, range: String = "today", includeSystem: Boolean = false): JSONObject {
+        if (!hasUsageAccess(context)) {
+            throw SecurityException("Digital Wellbeing (Usage Access) permission not granted in Find My Device app")
+        }
+
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val pm = context.packageManager
+        val powerMgr = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val now = System.currentTimeMillis()
+
+        val startMs = when (range.lowercase()) {
+            "24h" -> now - 24L * 3600L * 1000L
+            "7d" -> now - 7L * 24L * 3600L * 1000L
+            else -> {
+                val cal = java.util.Calendar.getInstance()
+                cal.timeInMillis = now
+                cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+                cal.set(java.util.Calendar.MINUTE, 0)
+                cal.set(java.util.Calendar.SECOND, 0)
+                cal.set(java.util.Calendar.MILLISECOND, 0)
+                cal.timeInMillis
+            }
+        }
+
+        val accMap = HashMap<String, AppUsageAcc>()
+        val recentOpens = mutableListOf<JSONObject>()
+        var unlockCount = 0
+        var lastScreenInteractiveSeen = false
+        var currentPkg: String? = null
+        var currentClass: String? = null
+        var currentSinceTs = 0L
+
+        val events = usm.queryEvents(startMs, now)
+        val ev = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(ev)
+            val pkg = ev.packageName.orEmpty()
+            val ts = ev.timeStamp
+
+            when {
+                isResumedEvent(ev.eventType) && pkg.isNotBlank() -> {
+                    val acc = accMap.getOrPut(pkg) { AppUsageAcc() }
+                    if (acc.openStartTs == null) {
+                        acc.openStartTs = ts
+                    }
+                    if (currentPkg != pkg) {
+                        acc.launchCount += 1
+                        val (label, isSys) = resolveAppMeta(pm, pkg)
+                        if (includeSystem || !isSys) {
+                            recentOpens.add(
+                                JSONObject()
+                                    .put("packageName", pkg)
+                                    .put("appName", label)
+                                    .put("isSystem", isSys)
+                                    .put("ts", ts)
+                            )
+                        }
+                    }
+                    acc.lastTimeUsed = maxOf(acc.lastTimeUsed, ts)
+                    currentPkg = pkg
+                    currentClass = ev.className
+                    currentSinceTs = ts
+                }
+                isPausedOrStoppedEvent(ev.eventType) && pkg.isNotBlank() -> {
+                    val acc = accMap[pkg]
+                    val start = acc?.openStartTs
+                    if (acc != null && start != null) {
+                        acc.totalTimeMs += (ts - start).coerceAtLeast(0L)
+                        acc.lastTimeUsed = maxOf(acc.lastTimeUsed, ts)
+                        acc.openStartTs = null
+                    }
+                }
+                ev.eventType == UsageEvents.Event.KEYGUARD_HIDDEN -> {
+                    unlockCount += 1
+                    lastScreenInteractiveSeen = true
+                }
+                ev.eventType == UsageEvents.Event.SCREEN_INTERACTIVE -> {
+                    if (!lastScreenInteractiveSeen) {
+                        // Track wake fallback when KEYGUARD_HIDDEN is absent (e.g., no lockscreen)
+                    }
+                }
+                ev.eventType == UsageEvents.Event.SCREEN_NON_INTERACTIVE ||
+                    ev.eventType == UsageEvents.Event.KEYGUARD_SHOWN -> {
+                    for (acc in accMap.values) {
+                        val start = acc.openStartTs
+                        if (start != null) {
+                            acc.totalTimeMs += (ts - start).coerceAtLeast(0L)
+                            acc.lastTimeUsed = maxOf(acc.lastTimeUsed, ts)
+                            acc.openStartTs = null
+                        }
+                    }
+                }
+            }
+        }
+
+        if (powerMgr.isInteractive) {
+            for (acc in accMap.values) {
+                val start = acc.openStartTs
+                if (start != null) {
+                    acc.totalTimeMs += (now - start).coerceAtLeast(0L)
+                    acc.lastTimeUsed = maxOf(acc.lastTimeUsed, now)
+                    acc.openStartTs = null
+                }
+            }
+        }
+
+        // For 7d range (or if OS trimmed old UsageEvents), merge aggregated stats so long-term screen time is accurate
+        if (range.equals("7d", ignoreCase = true) || accMap.isEmpty()) {
+            try {
+                val agg = usm.queryAndAggregateUsageStats(startMs, now)
+                for ((pkg, stat) in agg) {
+                    if (pkg.isBlank() || stat.totalTimeInForeground <= 0L) continue
+                    val acc = accMap.getOrPut(pkg) { AppUsageAcc() }
+                    if (stat.totalTimeInForeground > acc.totalTimeMs) {
+                        acc.totalTimeMs = stat.totalTimeInForeground
+                    }
+                    acc.lastTimeUsed = maxOf(acc.lastTimeUsed, stat.lastTimeUsed)
+                }
+            } catch (_: Throwable) {
+            }
+        }
+
+        val currentAppObj = if (!currentPkg.isNullOrBlank()) {
+            val (label, isSys) = resolveAppMeta(pm, currentPkg)
+            JSONObject().apply {
+                put("packageName", currentPkg)
+                put("appName", label)
+                if (!currentClass.isNullOrBlank()) put("activityClass", currentClass)
+                put("isSystem", isSys)
+                put("sinceTs", currentSinceTs)
+                put("durationMs", (now - currentSinceTs).coerceAtLeast(0L))
+                put("isInteractive", powerMgr.isInteractive)
+            }
+        } else {
+            getCurrentForegroundApp(context)
+        }
+
+        val activePkg = currentAppObj?.optString("packageName").orEmpty()
+        var totalScreenTimeMs = 0L
+        var totalLaunches = 0
+        val appRows = mutableListOf<JSONObject>()
+
+        for ((pkg, acc) in accMap) {
+            val (label, isSys) = resolveAppMeta(pm, pkg)
+            if (!includeSystem && isSys && pkg != activePkg) continue
+            if (acc.totalTimeMs <= 0L && acc.launchCount <= 0 && pkg != activePkg) continue
+            totalScreenTimeMs += acc.totalTimeMs
+            totalLaunches += acc.launchCount
+            appRows.add(
+                JSONObject().apply {
+                    put("packageName", pkg)
+                    put("appName", label)
+                    put("isSystem", isSys)
+                    put("totalTimeMs", acc.totalTimeMs)
+                    put("launchCount", acc.launchCount)
+                    put("lastTimeUsed", acc.lastTimeUsed)
+                    put("isCurrent", pkg == activePkg && powerMgr.isInteractive)
+                }
+            )
+        }
+
+        appRows.sortWith(
+            compareByDescending<JSONObject> { it.optLong("totalTimeMs", 0L) }
+                .thenByDescending { it.optInt("launchCount", 0) }
+        )
+
+        val appsArr = JSONArray()
+        for (row in appRows) {
+            val ms = row.optLong("totalTimeMs", 0L)
+            val pct = if (totalScreenTimeMs > 0L) {
+                Math.round((ms.toDouble() / totalScreenTimeMs.toDouble()) * 1000.0) / 10.0
+            } else {
+                0.0
+            }
+            row.put("pct", pct)
+            appsArr.put(row)
+        }
+
+        val recentArr = JSONArray()
+        for (item in recentOpens.asReversed().take(35)) {
+            recentArr.put(item)
+        }
+
+        return JSONObject().apply {
+            put("granted", true)
+            put("range", range.lowercase())
+            put("startMs", startMs)
+            put("endMs", now)
+            put("totalScreenTimeMs", totalScreenTimeMs)
+            put("totalLaunches", totalLaunches)
+            put("unlockCount", unlockCount)
+            put("screenInteractive", powerMgr.isInteractive)
+            if (currentAppObj != null) {
+                put("currentApp", currentAppObj)
+            }
+            put("apps", appsArr)
+            put("recentEvents", recentArr)
+            put("ts", now)
+        }
     }
 }

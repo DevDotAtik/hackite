@@ -10,6 +10,7 @@ export type RpcMethod =
   | 'clipboard.set'
   | 'apps.list'
   | 'apps.launch'
+  | 'usage.stats'
   | 'notifications.list'
   | 'notifications.dismiss'
   | 'calllogs.list'
@@ -56,6 +57,49 @@ export interface DeviceIdentity {
   appVersion?: string;
 }
 
+export interface CurrentForegroundApp {
+  packageName: string;
+  appName: string;
+  activityClass?: string;
+  isSystem?: boolean;
+  sinceTs: number;
+  durationMs: number;
+  isInteractive: boolean;
+}
+
+export interface AppUsageStatEntry {
+  packageName: string;
+  appName: string;
+  isSystem: boolean;
+  totalTimeMs: number;
+  launchCount: number;
+  lastTimeUsed: number;
+  pct: number;
+  isCurrent: boolean;
+}
+
+export interface RecentAppOpenEvent {
+  packageName: string;
+  appName: string;
+  isSystem?: boolean;
+  ts: number;
+}
+
+export interface UsageStatsSnapshot {
+  granted: boolean;
+  range: 'today' | '24h' | '7d' | string;
+  startMs: number;
+  endMs: number;
+  totalScreenTimeMs: number;
+  totalLaunches: number;
+  unlockCount: number;
+  screenInteractive: boolean;
+  currentApp?: CurrentForegroundApp | null;
+  apps: AppUsageStatEntry[];
+  recentEvents: RecentAppOpenEvent[];
+  ts: number;
+}
+
 export interface DeviceTelemetry {
   batteryLevel: number;
   isCharging: boolean;
@@ -86,7 +130,9 @@ export interface DeviceTelemetry {
     fineLocation?: boolean;
     backgroundLocation?: boolean;
     locationServicesEnabled?: boolean;
+    usageStats?: boolean;
   };
+  currentApp?: CurrentForegroundApp | null;
   lostMode?: boolean;
   locationStreaming?: boolean;
   ts: number;

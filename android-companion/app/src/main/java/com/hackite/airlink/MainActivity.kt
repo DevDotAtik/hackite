@@ -517,6 +517,9 @@ private fun AirLinkCompanionScreen(
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         pm.isIgnoringBatteryOptimizations(context.packageName)
     }
+    val hasUsageAccess = remember(permRefreshTick) {
+        UsageStatsController.hasUsageAccess(context)
+    }
     val hasOverlay = remember(permRefreshTick) {
         Settings.canDrawOverlays(context)
     }
@@ -544,6 +547,7 @@ private fun AirLinkCompanionScreen(
         uiState.screenProjectionGranted,
         hasOverlay,
         hasUnrestrictedBattery,
+        hasUsageAccess,
         hasPostNotif
     ) {
         listOf(
@@ -559,10 +563,11 @@ private fun AirLinkCompanionScreen(
             uiState.screenProjectionGranted,
             hasOverlay,
             hasUnrestrictedBattery,
+            hasUsageAccess,
             hasPostNotif
         ).count { it }
     }
-    val totalPermChecks = 13
+    val totalPermChecks = 14
 
     LaunchedEffect(permRefreshTick, grantAllWizardActive) {
         if (!grantAllWizardActive || pendingWizardStep != null) return@LaunchedEffect
@@ -629,6 +634,17 @@ private fun AirLinkCompanionScreen(
             pendingWizardStep = "notif_listener"
             onBeforeExternalLaunch()
             openNotificationListenerSettings(context)
+            return@LaunchedEffect
+        }
+
+        if (!UsageStatsController.hasUsageAccess(context) && visitedGrantSteps.add("usage_access")) {
+            pendingWizardStep = "usage_access"
+            val uri = Uri.parse("package:${context.packageName}")
+            try {
+                launchExternalActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, uri))
+            } catch (_: Throwable) {
+                launchExternalActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            }
             return@LaunchedEffect
         }
 
@@ -1334,6 +1350,19 @@ private fun AirLinkCompanionScreen(
                         )
                     } catch (_: Throwable) {
                         launchExternalActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                    }
+                }
+            )
+
+            PermissionRow(
+                title = "Digital Wellbeing (Usage Access)",
+                granted = hasUsageAccess,
+                onClick = {
+                    val uri = Uri.parse("package:${context.packageName}")
+                    try {
+                        launchExternalActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, uri))
+                    } catch (_: Throwable) {
+                        launchExternalActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                     }
                 }
             )
