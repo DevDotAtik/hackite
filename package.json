@@ -1,0 +1,42 @@
+{
+  "name": "hackite-workbench",
+  "private": true,
+  "version": "2.4.0",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "relay": "node relay/server.mjs",
+    "relay:wan": "node relay/server.mjs --wan",
+    "relay:lan": "AIRLINK_TUNNEL=off node relay/server.mjs",
+    "dev:all": "node -e \"const {spawn}=require('child_process');const a=spawn('npm',['run','relay'],{stdio:'inherit'});const b=spawn('npm',['run','dev'],{stdio:'inherit'});process.on('SIGINT',()=>{a.kill('SIGINT');b.kill('SIGINT');});\"",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "cloudflared": "^0.9.0",
+    "clsx": "2.1.1",
+    "framer-motion": "^15.0.1",
+    "lucide-react": "^1.88.0",
+    "mongodb": "^7.10.0",
+    "next": "^16.5.0",
+    "qrcode": "^1.5.4",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "tailwind-merge": "3.4.0",
+    "three": "^0.187.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "22.19.17",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "@types/three": "^0.187.0",
+    "@types/ws": "^8.18.2",
+    "postcss": "^8.5.3",
+    "tailwindcss": "4.1.17",
+    "typescript": "5.9.3"
+  }
+}

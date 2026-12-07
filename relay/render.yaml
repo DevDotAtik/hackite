@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: hackite-airlink-relay
+    runtime: docker
+    dockerfilePath: ./relay/Dockerfile
+    dockerContext: ./relay
+    plan: free
+    healthCheckPath: /health

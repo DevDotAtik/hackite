@@ -1,0 +1,382 @@
+export type RpcMethod =
+  | 'device.ping'
+  | 'telemetry.get'
+  | 'files.list'
+  | 'files.mkdir'
+  | 'files.delete'
+  | 'files.read_chunk'
+  | 'files.write_chunk'
+  | 'clipboard.get'
+  | 'clipboard.set'
+  | 'apps.list'
+  | 'apps.launch'
+  | 'notifications.list'
+  | 'notifications.dismiss'
+  | 'calllogs.list'
+  | 'contacts.list'
+  | 'audio.start'
+  | 'audio.stop'
+  | 'audio.record'
+  | 'camera.start'
+  | 'camera.stop'
+  | 'camera.snapshot'
+  | 'screen.start'
+  | 'screen.stop'
+  | 'screen.screenshot'
+  | 'shell.exec'
+  | 'location.get'
+  | 'location.start'
+  | 'location.stop'
+  | 'location.config'
+  | 'location.status'
+  | 'offline.status'
+  | 'offline.flush'
+  | 'offline.clear';
+
+export type DeviceEventName =
+  | 'telemetry.update'
+  | 'notification.posted'
+  | 'notification.removed'
+  | 'calllog.sync'
+  | 'contacts.sync'
+  | 'audio.recorded'
+  | 'clipboard.changed'
+  | 'camera.frame'
+  | 'screen.frame'
+  | 'location.update'
+  | 'stream.stopped';
+
+export interface DeviceIdentity {
+  id: string;
+  name: string;
+  model: string;
+  manufacturer: string;
+  androidVersion: string;
+  sdkInt: number;
+  appVersion?: string;
+}
+
+export interface DeviceTelemetry {
+  batteryLevel: number;
+  isCharging: boolean;
+  batteryTempC: number;
+  batteryHealth: string;
+  storageTotalBytes: number;
+  storageFreeBytes: number;
+  ramTotalBytes: number;
+  ramAvailableBytes: number;
+  networkType: string;
+  wifiSsid: string;
+  ipAddress: string;
+  linkSpeedMbps: number;
+  uptimeMs: number;
+  screenOn: boolean;
+  permissions: {
+    storage: boolean;
+    camera: boolean;
+    microphone?: boolean;
+    callLog?: boolean;
+    contacts?: boolean;
+    notifications: boolean;
+    postNotifications: boolean;
+    screenCapture: boolean;
+    clipboardIme?: boolean;
+    clipboardImeEnabled?: boolean;
+    location?: boolean;
+    fineLocation?: boolean;
+    backgroundLocation?: boolean;
+    locationServicesEnabled?: boolean;
+  };
+  lostMode?: boolean;
+  locationStreaming?: boolean;
+  ts: number;
+}
+
+export interface DeviceLocationPoint {
+  id?: string;
+  deviceId?: string;
+  latitude: number;
+  longitude: number;
+  accuracy: number;
+  altitude?: number | null;
+  speed?: number | null;
+  bearing?: number | null;
+  provider: string;
+  address?: string | null;
+  batteryLevel?: number | null;
+  isCharging?: boolean | null;
+  networkType?: string;
+  wifiSsid?: string;
+  ipAddress?: string;
+  screenOn?: boolean | null;
+  isFresh?: boolean;
+  source?: 'manual' | 'live' | 'auto' | 'lost_mode' | 'boot' | 'phone_push' | string;
+  fixTs?: number;
+  ts: number;
+}
+
+export interface LocationTrackingConfig {
+  liveTracking: boolean;
+  lostMode: boolean;
+  autoBeaconEnabled: boolean;
+  intervalSec: number;
+  hasLocationPermission: boolean;
+  hasFineLocation?: boolean;
+  hasBackgroundLocation: boolean;
+  locationServicesEnabled: boolean;
+  gpsEnabled?: boolean;
+  networkEnabled?: boolean;
+}
+
+export interface SavedDeviceSummary {
+  deviceId: string;
+  name: string;
+  alias: string | null;
+  model: string;
+  manufacturer: string;
+  androidVersion: string;
+  sdkInt: number;
+  appVersion?: string;
+  lastRelayUrl?: string | null;
+  online: boolean;
+  pairedAt: number;
+  lastSeenAt: number;
+  lastScreenOn?: boolean | null;
+  lastActiveAt?: number | null;
+  lastTelemetry?: DeviceTelemetry | null;
+  lastLocation?: DeviceLocationPoint | null;
+  lostMode?: boolean;
+  autoConnect: boolean;
+}
+
+export interface DeviceFileEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+  size: number;
+  modifiedAt: number;
+  mime?: string;
+}
+
+export interface FilesListResult {
+  path: string;
+  parent: string | null;
+  rootPath: string;
+  entries: DeviceFileEntry[];
+}
+
+export interface ChatMessageDetail {
+  sender: string;
+  text: string;
+  ts: number;
+}
+
+export interface DeviceNotification {
+  key: string;
+  packageName: string;
+  appName: string;
+  title: string;
+  text: string;
+  bigText?: string;
+  subText?: string;
+  summaryText?: string;
+  conversationTitle?: string;
+  category?: string;
+  channelId?: string;
+  isGroup?: boolean;
+  textLines?: string[];
+  messages?: ChatMessageDetail[];
+  actions?: string[];
+  postedAt: number;
+  ongoing?: boolean;
+  deviceId?: string;
+}
+
+export interface ClipboardHistoryItem {
+  id?: string;
+  deviceId: string;
+  direction: 'in' | 'out';
+  text: string;
+  openUrl?: boolean;
+  ts: number;
+}
+
+export interface ClipboardGetResult {
+  text: string;
+  ts?: number;
+  blocked?: boolean;
+  reason?: string;
+  imeSelected?: boolean;
+  imeEnabled?: boolean;
+}
+
+export interface DeviceActivityItem {
+  id?: string;
+  deviceId: string;
+  kind: 'online' | 'offline' | 'screen_on' | 'screen_off' | 'charging' | 'discharging' | 'paired';
+  label: string;
+  detail?: string;
+  ts: number;
+}
+
+export interface CommandLogItem {
+  id?: string;
+  deviceId: string;
+  command: string;
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  durationMs: number;
+  cwd?: string;
+  ts: number;
+}
+
+export interface ShellExecResult {
+  command: string;
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  durationMs: number;
+  cwd: string;
+  ts: number;
+}
+
+export interface ScreenshotItem {
+  id?: string;
+  deviceId: string;
+  dataBase64: string;
+  width: number;
+  height: number;
+  kind: 'screenshot' | 'camera';
+  ts: number;
+}
+
+export type CallLogType =
+  | 'incoming'
+  | 'outgoing'
+  | 'missed'
+  | 'rejected'
+  | 'blocked'
+  | 'voicemail'
+  | 'unknown';
+
+export interface CallLogEntry {
+  id: string;
+  deviceId?: string;
+  number: string;
+  contactName?: string;
+  type: CallLogType;
+  date: number;
+  durationSec: number;
+  geocodedLocation?: string;
+}
+
+export interface ContactPhoneItem {
+  number: string;
+  label?: string;
+}
+
+export interface DeviceContactEntry {
+  id: string;
+  deviceId?: string;
+  displayName: string;
+  primaryNumber?: string;
+  phones: ContactPhoneItem[];
+  emails?: string[];
+  starred?: boolean;
+  timesContacted?: number;
+  lastUpdatedTs?: number;
+  syncedAt: number;
+}
+
+export interface VoiceRecordingItem {
+  id: string;
+  deviceId?: string;
+  dataBase64: string;
+  mimeType: string;
+  durationMs: number;
+  sizeBytes: number;
+  sampleRate?: number;
+  source?: string;
+  ts: number;
+}
+
+export interface InstalledAppInfo {
+  packageName: string;
+  label: string;
+  versionName: string;
+  isSystem: boolean;
+  firstInstallTime: number;
+}
+
+export interface MediaFramePayload {
+  dataBase64: string;
+  width: number;
+  height: number;
+  facing?: 'back' | 'front';
+  ts: number;
+}
+
+export interface QrPairingPayload {
+  v: 1;
+  ws: string;
+  pin: string;
+  token: string;
+}
+
+export interface RpcRequestEnvelope {
+  type: 'rpc_req';
+  id: string;
+  method: RpcMethod;
+  params?: Record<string, unknown>;
+}
+
+export interface RpcResponseEnvelope {
+  type: 'rpc_res';
+  id: string;
+  ok: boolean;
+  result?: unknown;
+  error?: string;
+}
+
+export interface DeviceEventEnvelope {
+  type: 'event';
+  event: DeviceEventName;
+  data: unknown;
+  ts: number;
+}
+
+export type RelayInboundMessage =
+  | { type: 'create_room'; pin?: string }
+  | { type: 'join_room'; pin: string; token?: string; device: DeviceIdentity; relayUrl?: string }
+  | { type: 'connect_saved'; deviceId: string; deviceSecret: string; device: DeviceIdentity; relayUrl?: string }
+  | { type: 'watch_devices'; operatorKey?: string }
+  | { type: 'attach_device'; deviceId: string; operatorKey?: string }
+  | { type: 'detach_device' }
+  | { type: 'ping' }
+  | RpcRequestEnvelope
+  | RpcResponseEnvelope
+  | DeviceEventEnvelope;
+
+export type RelayOutboundMessage =
+  | { type: 'room_created'; pin: string; token: string; createdAt: number }
+  | {
+      type: 'paired';
+      pin?: string;
+      relayVersion: string;
+      deviceId?: string;
+      deviceSecret?: string;
+      persistent?: boolean;
+      webAttached?: boolean;
+    }
+  | { type: 'peer_joined'; device: DeviceIdentity; persistent?: boolean }
+  | { type: 'peer_left'; reason?: string }
+  | { type: 'web_detached'; reason?: string }
+  | { type: 'device_offline'; deviceId: string }
+  | { type: 'saved_devices_snapshot'; devices: SavedDeviceSummary[] }
+  | { type: 'saved_device_status'; deviceId: string; online: boolean; device?: DeviceIdentity; lastSeenAt: number }
+  | { type: 'pong'; ts: number }
+  | { type: 'relay_error'; code: string; message: string }
+  | RpcRequestEnvelope
+  | RpcResponseEnvelope
+  | DeviceEventEnvelope;

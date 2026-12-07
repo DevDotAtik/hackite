@@ -1,0 +1,226 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-obsidian: #030404;
+  --color-sidebar: #080A09;
+  --color-surface: #0C100E;
+  --color-elevated: #121815;
+  --color-acid: #A3FF6F;
+  --color-signal: #4ADE80;
+  --color-cyan: #45D6FF;
+  --color-ink: #E6F0E8;
+  --color-muted: #84958B;
+  --color-line: #1F2A23;
+  --color-line-strong: #2A362E;
+  --color-danger: #FF5555;
+  --color-warn: #F5C451;
+
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --bg-primary: #030404;
+  --bg-sidebar: #080A09;
+  --bg-card: #0C100E;
+  --bg-elevated: #121815;
+  --accent-green: #A3FF6F;
+  --accent-green-dim: #4ADE80;
+  --accent-cyan: #45D6FF;
+  --text-primary: #E6F0E8;
+  --text-muted: #84958B;
+  --border-subtle: #1F2A23;
+  --status-danger: #FF5555;
+  --status-warning: #F5C451;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #030404;
+  overflow-x: hidden;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #030404;
+  color: #E6F0E8;
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+
+/* Fine tactical grid overlay */
+.bg-tactical-grid {
+  background-image:
+    linear-gradient(to right, rgba(31, 42, 35, 0.30) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(31, 42, 35, 0.30) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.bg-tactical-grid-sm {
+  background-image:
+    linear-gradient(to right, rgba(31, 42, 35, 0.20) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(31, 42, 35, 0.20) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.bg-tactical-dots {
+  background-image: radial-gradient(rgba(132, 149, 139, 0.16) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Subtle horizontal scanline overlay for terminal panes */
+.terminal-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 2px,
+    rgba(0, 0, 0, 0.14) 3px,
+    rgba(0, 0, 0, 0.14) 4px
+  );
+}
+
+/* Precision corner brackets on highlighted frames */
+.corner-brackets {
+  position: relative;
+}
+.corner-brackets::before,
+.corner-brackets::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  pointer-events: none;
+  border-color: rgba(163, 255, 111, 0.45);
+}
+.corner-brackets::before {
+  top: -1px;
+  left: -1px;
+  border-top: 1px solid;
+  border-left: 1px solid;
+}
+.corner-brackets::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 1px solid;
+  border-right: 1px solid;
+}
+
+/* Blinking terminal cursor */
+@keyframes cursor-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.animate-cursor {
+  animation: cursor-blink 1.05s steps(1, end) infinite;
+}
+
+/* Sweeping radar/scanner bar */
+@keyframes scan-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(350%); }
+}
+.animate-scan-sweep {
+  animation: scan-sweep 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes vertical-scan {
+  0% { top: -8%; opacity: 0; }
+  12% { opacity: 0.7; }
+  88% { opacity: 0.7; }
+  100% { top: 108%; opacity: 0; }
+}
+.animate-vertical-scan {
+  animation: vertical-scan 5.5s linear infinite;
+}
+
+@keyframes status-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(163, 255, 111, 0.5);
+    opacity: 1;
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(163, 255, 111, 0);
+    opacity: 0.85;
+  }
+}
+.animate-status-dot {
+  animation: status-pulse 2.2s ease-in-out infinite;
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #030404;
+}
+::-webkit-scrollbar-thumb {
+  background: #1F2A23;
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2C3A31;
+}
+
+/* Thin scrollbar utility for sidebar and tables */
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #1F2A23 transparent;
+}
+
+/* Accessible crisp focus ring */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 1px solid rgba(163, 255, 111, 0.65);
+  outline-offset: 1px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Denied-auth card shake */
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+.animate-shake {
+  animation: shake-x 0.36s ease-out;
+}
+
+/* Terminal: comfortable mobile size (avoids iOS zoom), operator-controlled on larger screens */
+.terminal-log {
+  font-size: var(--term-size, 12px);
+}
+.terminal-input,
+.terminal-input-size {
+  font-size: 16px;
+}
+@media (min-width: 640px) {
+  .terminal-input,
+  .terminal-input-size {
+    font-size: var(--term-size, 12px);
+  }
+}
+#terminal-output:focus-visible {
+  outline: 1px solid rgba(163, 255, 111, 0.55);
+  outline-offset: -1px;
+}
+
+/* Respect the OS "reduce motion" setting for ambient workbench animation */
+@media (prefers-reduced-motion: reduce) {
+  .animate-scan-sweep,
+  .animate-vertical-scan,
+  .animate-cursor,
+  .animate-status-dot {
+    animation: none;
+  }
+}

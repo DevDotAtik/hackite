@@ -1,0 +1,59 @@
+import { NextResponse } from 'next/server';
+import {
+  buildRelayInfo,
+  ensureRelayRunning,
+  RELAY_BASE_URL,
+} from '@/lib/deviceLink/relayControl';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  const info = await buildRelayInfo();
+  return NextResponse.json(info);
+}
+
+export async function POST(req: Request) {
+  let body: { action?: string } = {};
+  try {
+    body = (await req.json()) as { action?: string };
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+
+  const action = body.action;
+  if (action !== 'start_relay' && action !== 'start_tunnel' && action !== 'stop_tunnel') {
+    return NextResponse.json({ error: 'Unsupported action' }, { status: 400 });
+  }
+
+  if (action === 'start_relay' || action === 'start_tunnel') {
+    const up = await ensureRelayRunning();
+    if (!up) {
+      return NextResponse.json(
+        { error: 'Unable to start local AirLink relay process', ...(await buildRelayInfo()) },
+        { status: 500 }
+      );
+    }
+    if (action === 'start_tunnel') {
+      try {
+        await fetch(`${RELAY_BASE_URL}/tunnel/start`, {
+          method: 'POST',
+          cache: 'no-store',
+        });
+      } catch {
+        // ignore; buildRelayInfo will reflect current state
+      }
+    }
+  } else if (action === 'stop_tunnel') {
+    try {
+      await fetch(`${RELAY_BASE_URL}/tunnel/stop`, {
+        method: 'POST',
+        cache: 'no-store',
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  const info = await buildRelayInfo();
+  return NextResponse.json(info);
+}

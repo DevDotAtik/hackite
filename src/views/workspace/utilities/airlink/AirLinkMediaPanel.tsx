@@ -1,0 +1,612 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import {
+  Camera,
+  Download,
+  Image as ImageIcon,
+  Laptop,
+  Loader2,
+  Mic,
+  Monitor,
+  Play,
+  Radio,
+  Square,
+} from 'lucide-react';
+import { useAirLink } from '@/context/AirLinkContext';
+import type { MediaFramePayload } from '@/lib/deviceLink/protocol';
+import { AirLinkDateDeleteControl } from './AirLinkDateDeleteControl';
+import { formatBytes, formatTime } from './airlinkHelpers';
+
+function formatRecDuration(ms: number): string {
+  const sec = Math.max(0, Math.round(ms / 1000));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+export const AirLinkMediaPanel: React.FC<{ defaultMode?: 'screen' | 'camera' | 'audio' }> = ({
+  defaultMode = 'screen',
+}) => {
+  const {
+    client,
+    connState,
+    attachedDeviceId,
+    selectedDeviceId,
+    cameraActive,
+    setCameraActive,
+    screenActive,
+    setScreenActive,
+    cameraFrame,
+    screenFrame,
+    screenshots,
+    voiceRecordings,
+    audioRecording,
+    audioRecordingStartedAt,
+    captureScreenshot,
+    captureCameraSnapshot,
+    startVoiceRecording,
+    stopVoiceRecording,
+    recordVoiceClip,
+    setErrorBanner,
+  } = useAirLink();
+
+  const [mediaMode, setMediaMode] = useState<'screen' | 'camera' | 'audio'>(defaultMode);
+  const [cameraFacing, setCameraFacing] = useState<'back' | 'front'>('back');
+  const [streamFps, setStreamFps] = useState(4);
+  const [streamQuality, setStreamQuality] = useState(65);
+  const [screenMaxWidth, setScreenMaxWidth] = useState(1080);
+  const [maxRecSec, setMaxRecSec] = useState(180);
+  const [recElapsedMs, setRecElapsedMs] = useState(0);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setMediaMode(defaultMode);
+  }, [defaultMode]);
+
+  useEffect(() => {
+    if (!audioRecording || !audioRecordingStartedAt) {
+      setRecElapsedMs(0);
+      return;
+    }
+    setRecElapsedMs(Date.now() - audioRecordingStartedAt);
+    const id = window.setInterval(() => {
+      setRecElapsedMs(Date.now() - audioRecordingStartedAt);
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [audioRecording, audioRecordingStartedAt]);
+
+  const isAttached = connState === 'paired';
+  const targetDeviceId = attachedDeviceId || selectedDeviceId;
+
+  const downloadImage = (dataBase64: string, prefix: string, ts: number) => {
+    const a = document.createElement('a');
+    a.href = `data:image/jpeg;base64,${dataBase64}`;
+    a.download = `${prefix}-${ts}.jpg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+
+  const handleScreenshot = async () => {
+    setBusy(true);
+    setErrorBanner(null);
+    try {
+      setMediaMode('screen');
+      await captureScreenshot(Math.max(streamQuality, 80), screenMaxWidth);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Screenshot capture failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSnapshot = async () => {
+    setBusy(true);
+    setErrorBanner(null);
+    try {
+      setMediaMode('camera');
+      await captureCameraSnapshot(cameraFacing, Math.max(streamQuality, 80));
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Camera snapshot failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleStartCamera = async () => {
+    if (!client) return;
+    setBusy(true);
+    setErrorBanner(null);
+    try {
+      await client.call('camera.start', {
+        facing: cameraFacing,
+        fps: streamFps,
+        quality: streamQuality,
+      });
+      setCameraActive(true);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to start camera stream');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleStopCamera = async () => {
+    if (!client) return;
+    try {
+      await client.call('camera.stop');
+    } catch {
+      // ignore
+    } finally {
+      setCameraActive(false);
+    }
+  };
+
+  const handleStartScreen = async () => {
+    if (!client) return;
+    setBusy(true);
+    setErrorBanner(null);
+    try {
+      await client.call(
+        'screen.start',
+        { fps: streamFps, quality: streamQuality, maxWidth: screenMaxWidth },
+        35_000
+      );
+      setScreenActive(true);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to start screen mirror');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleStopScreen = async () => {
+    if (!client) return;
+    try {
+      await client.call('screen.stop');
+    } catch {
+      // ignore
+    } finally {
+      setScreenActive(false);
+    }
+  };
+
+  const downloadAudio = (dataBase64: string, mimeType: string, ts: number) => {
+    const ext = mimeType.includes('mp4') ? 'm4a' : 'audio';
+    const a = document.createElement('a');
+    a.href = `data:${mimeType};base64,${dataBase64}`;
+    a.download = `airlink-voice-${ts}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+
+  const handleStartAudio = async () => {
+    setBusy(true);
+    setErrorBanner(null);
+    try {
+      await startVoiceRecording(maxRecSec);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Unable to start voice recording');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleStopAudio = async () => {
+    setBusy(true);
+    setErrorBanner(null);
+    try {
+      await stopVoiceRecording();
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Unable to stop voice recording');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleTimedClip = async (sec: number) => {
+    setBusy(true);
+    setErrorBanner(null);
+    try {
+      await recordVoiceClip(sec);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : `Failed ${sec}s voice clip`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const activeFrame: MediaFramePayload | null = mediaMode === 'camera' ? cameraFrame : screenFrame;
+
+  return (
+    <div className="space-y-4">
+      {/* Controls & Live Viewport */}
+      <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMediaMode('screen')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border cursor-pointer ${
+                mediaMode === 'screen'
+                  ? 'border-[#45D6FF]/60 bg-[#45D6FF]/15 text-[#45D6FF]'
+                  : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+              }`}
+            >
+              <Monitor className="w-3.5 h-3.5" />
+              <span>Screen &amp; Screenshots</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMediaMode('camera')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border cursor-pointer ${
+                mediaMode === 'camera'
+                  ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/15 text-[#A3FF6F]'
+                  : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+              }`}
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>Remote Camera</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMediaMode('audio')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border cursor-pointer ${
+                mediaMode === 'audio'
+                  ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/15 text-[#A3FF6F]'
+                  : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+              }`}
+            >
+              <Mic className="w-3.5 h-3.5" />
+              <span>Voice Recorder ({voiceRecordings.length})</span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+            {mediaMode !== 'audio' && (
+              <>
+                <label className="inline-flex items-center gap-1.5 text-[#84958B]">
+                  <span>FPS</span>
+                  <select
+                    value={streamFps}
+                    onChange={(e) => setStreamFps(Number(e.target.value))}
+                    className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2 py-1 text-[#E6F0E8]"
+                  >
+                    {[1, 2, 4, 6, 8, 10].map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-[#84958B]">
+                  <span>Quality</span>
+                  <select
+                    value={streamQuality}
+                    onChange={(e) => setStreamQuality(Number(e.target.value))}
+                    className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2 py-1 text-[#E6F0E8]"
+                  >
+                    {[40, 55, 65, 80, 90].map((v) => (
+                      <option key={v} value={v}>
+                        {v}%
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+
+            {mediaMode === 'screen' ? (
+              <>
+                <select
+                  value={screenMaxWidth}
+                  onChange={(e) => setScreenMaxWidth(Number(e.target.value))}
+                  className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2 py-1 text-[#E6F0E8]"
+                >
+                  <option value={480}>480px</option>
+                  <option value={720}>720px</option>
+                  <option value={1080}>1080px</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={!isAttached || busy}
+                  onClick={() => void handleScreenshot()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#A3FF6F] text-[#030404] font-semibold disabled:opacity-40 cursor-pointer"
+                >
+                  {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImageIcon className="w-3.5 h-3.5" />}
+                  <span>Capture Screenshot</span>
+                </button>
+                {!screenActive ? (
+                  <button
+                    type="button"
+                    disabled={!isAttached || busy}
+                    onClick={() => void handleStartScreen()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] border border-[#45D6FF]/50 bg-[#45D6FF]/15 text-[#45D6FF] font-semibold disabled:opacity-40 cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    <span>Live Mirror</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void handleStopScreen()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#FF6B6B] text-[#030404] font-semibold cursor-pointer"
+                  >
+                    <Square className="w-3.5 h-3.5" />
+                    <span>Stop Mirror</span>
+                  </button>
+                )}
+              </>
+            ) : mediaMode === 'camera' ? (
+              <>
+                <select
+                  value={cameraFacing}
+                  onChange={(e) => setCameraFacing(e.target.value as 'back' | 'front')}
+                  className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2 py-1 text-[#E6F0E8]"
+                >
+                  <option value="back">Rear Camera</option>
+                  <option value="front">Front Camera</option>
+                </select>
+                {!cameraActive ? (
+                  <button
+                    type="button"
+                    disabled={!isAttached || busy}
+                    onClick={() => void handleStartCamera()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#A3FF6F] text-[#030404] font-semibold disabled:opacity-40 cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    <span>Start Stream</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void handleStopCamera()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#FF6B6B] text-[#030404] font-semibold cursor-pointer"
+                  >
+                    <Square className="w-3.5 h-3.5" />
+                    <span>Stop</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={!isAttached || busy}
+                  onClick={() => void handleSnapshot()}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>Snapshot</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <label className="inline-flex items-center gap-1.5 text-[#84958B]">
+                  <span>Max</span>
+                  <select
+                    value={maxRecSec}
+                    onChange={(e) => setMaxRecSec(Number(e.target.value))}
+                    disabled={audioRecording}
+                    className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2 py-1 text-[#E6F0E8]"
+                  >
+                    {[30, 60, 120, 180, 300].map((v) => (
+                      <option key={v} value={v}>
+                        {v}s
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {!audioRecording ? (
+                  <button
+                    type="button"
+                    disabled={!isAttached || busy}
+                    onClick={() => void handleStartAudio()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#A3FF6F] text-[#030404] font-semibold disabled:opacity-40 cursor-pointer"
+                  >
+                    <Mic className="w-3.5 h-3.5" />
+                    <span>Start Recording</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleStopAudio()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#FF6B6B] text-[#030404] font-semibold cursor-pointer"
+                  >
+                    <Square className="w-3.5 h-3.5" />
+                    <span>Stop &amp; Save ({formatRecDuration(recElapsedMs)})</span>
+                  </button>
+                )}
+                {[5, 15, 30].map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    disabled={!isAttached || busy || audioRecording}
+                    onClick={() => void handleTimedClip(sec)}
+                    className="px-2.5 py-1.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#45D6FF] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
+                  >
+                    {sec}s Clip
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+        </div>
+
+        {mediaMode === 'audio' ? (
+          <div className="rounded-[4px] border border-[#1F2A23] bg-[#030404] p-5 min-h-[220px] flex flex-col items-center justify-center gap-3 text-center">
+            <div
+              className={`w-12 h-12 rounded-full border flex items-center justify-center ${
+                audioRecording
+                  ? 'border-[#FF6B6B]/60 bg-[#FF6B6B]/15 text-[#FF8A8A] animate-pulse'
+                  : 'border-[#A3FF6F]/40 bg-[#A3FF6F]/10 text-[#A3FF6F]'
+              }`}
+            >
+              {audioRecording ? <Radio className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+            </div>
+            <div className="space-y-1">
+              <div className="text-sm font-mono font-semibold text-[#E6F0E8]">
+                {audioRecording
+                  ? `Recording Microphone · ${formatRecDuration(recElapsedMs)}`
+                  : busy
+                    ? 'Capturing & encoding audio...'
+                    : 'Remote Android Microphone Ready'}
+              </div>
+              <p className="text-xs font-mono text-[#84958B] max-w-md">
+                {audioRecording
+                  ? 'Capturing AAC audio (.m4a) on your Android device. Click Stop & Save when ready.'
+                  : 'Record live voice memos or fixed 5s/15s/30s clips directly from your phone microphone. Enable "Microphone (Voice Recording)" permission in the AirLink app.'}
+              </p>
+            </div>
+          </div>
+        ) : (
+        <div className="rounded-[4px] border border-[#1F2A23] bg-[#030404] p-3 min-h-[300px] flex flex-col items-center justify-center gap-3">
+          {activeFrame ? (
+            <>
+              <img
+                src={`data:image/jpeg;base64,${activeFrame.dataBase64}`}
+                alt={mediaMode === 'camera' ? 'Android camera feed' : 'Android screen capture'}
+                className="max-h-[480px] rounded-[3px] border border-[#1F2A23] object-contain"
+              />
+              <div className="flex items-center gap-3 text-[11px] font-mono text-[#84958B]">
+                <span>
+                  {activeFrame.width}×{activeFrame.height} · {formatTime(activeFrame.ts)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => downloadImage(activeFrame.dataBase64, mediaMode, activeFrame.ts)}
+                  className="inline-flex items-center gap-1 text-[#A3FF6F] hover:underline cursor-pointer"
+                >
+                  <Download className="w-3 h-3" />
+                  <span>Download JPG</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="text-center space-y-2 text-xs font-mono text-[#84958B] max-w-md">
+              <Laptop className="w-7 h-7 mx-auto text-[#84958B]/60" />
+              <p>
+                {mediaMode === 'screen'
+                  ? 'Click Capture Screenshot for an instant screen capture saved to MongoDB, or Live Mirror for continuous streaming.'
+                  : 'Click Start Stream or Snapshot to capture from the Android front/rear camera.'}
+              </p>
+            </div>
+          )}
+        </div>
+        )}
+      </div>
+
+      {/* MongoDB Voice Recordings Vault */}
+      <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Mic className="w-4 h-4 text-[#A3FF6F]" />
+            <span className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+              Voice Recordings Vault ({voiceRecordings.length})
+            </span>
+          </div>
+          {targetDeviceId && voiceRecordings.length > 0 && (
+            <AirLinkDateDeleteControl
+              deviceId={targetDeviceId}
+              kind="recordings"
+              label="Delete by Date"
+            />
+          )}
+        </div>
+
+        {voiceRecordings.length === 0 ? (
+          <div className="text-xs font-mono text-[#84958B] py-5 text-center border border-[#1F2A23] rounded-[3px] bg-[#080A09]">
+            No voice recordings saved yet. Switch to Voice Recorder above to record directly from the Android microphone.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {voiceRecordings.map((rec, idx) => (
+              <div
+                key={rec.id || `${rec.ts}-${idx}`}
+                className="p-3 rounded-[3px] border border-[#1F2A23] bg-[#080A09] space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                  <span className="text-[#A3FF6F] font-semibold">
+                    MIC · {formatRecDuration(rec.durationMs)} · {formatBytes(rec.sizeBytes)}
+                  </span>
+                  <div className="flex items-center gap-2 text-[#84958B]">
+                    <span>{formatTime(rec.ts)}</span>
+                    <button
+                      type="button"
+                      onClick={() => downloadAudio(rec.dataBase64, rec.mimeType || 'audio/mp4', rec.ts)}
+                      title="Download audio"
+                      className="hover:text-[#E6F0E8] cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <audio
+                  controls
+                  preload="metadata"
+                  src={`data:${rec.mimeType || 'audio/mp4'};base64,${rec.dataBase64}`}
+                  className="w-full h-9"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* MongoDB Capture & Screenshot Gallery */}
+      <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ImageIcon className="w-4 h-4 text-[#45D6FF]" />
+            <span className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+              Captured Screenshots &amp; Snapshots ({screenshots.length})
+            </span>
+          </div>
+          {targetDeviceId && screenshots.length > 0 && (
+            <AirLinkDateDeleteControl
+              deviceId={targetDeviceId}
+              kind="screenshots"
+              label="Delete by Date"
+            />
+          )}
+        </div>
+
+        {screenshots.length === 0 ? (
+          <div className="text-xs font-mono text-[#84958B] py-6 text-center border border-[#1F2A23] rounded-[3px] bg-[#080A09]">
+            No screenshots or camera snapshots captured yet. Every capture is stored in MongoDB until you delete it by date.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {screenshots.map((shot, idx) => (
+              <div
+                key={shot.id || `${shot.ts}-${idx}`}
+                className="rounded-[3px] border border-[#1F2A23] bg-[#080A09] overflow-hidden flex flex-col"
+              >
+                <div className="aspect-video bg-[#030404] flex items-center justify-center overflow-hidden">
+                  <img
+                    src={`data:image/jpeg;base64,${shot.dataBase64}`}
+                    alt={shot.kind}
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <div className="px-2.5 py-1.5 flex items-center justify-between gap-1 text-[10px] font-mono border-t border-[#1F2A23]">
+                  <span className={shot.kind === 'screenshot' ? 'text-[#45D6FF]' : 'text-[#A3FF6F]'}>
+                    {shot.kind === 'screenshot' ? 'SCREEN' : 'CAM'} · {formatTime(shot.ts)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => downloadImage(shot.dataBase64, shot.kind, shot.ts)}
+                    title="Download capture"
+                    className="text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
+                  >
+                    <Download className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
