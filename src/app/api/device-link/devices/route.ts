@@ -10,8 +10,13 @@ export async function GET() {
   if (!auth.ok) return auth.response;
 
   try {
+    let dbError: string | null = null;
+    const dbConfigured = Boolean(process.env.MONGODB_URI?.trim());
     const [dbDevices, liveDevices] = await Promise.all([
-      listSavedDevices().catch(() => [] as SavedDeviceRecord[]),
+      listSavedDevices().catch((err) => {
+        dbError = err instanceof Error ? err.message : 'MongoDB connection failed';
+        return [] as SavedDeviceRecord[];
+      }),
       fetchLiveDevicesFromRelay(),
     ]);
 
@@ -54,7 +59,8 @@ export async function GET() {
 
     return NextResponse.json({
       ok: true,
-      dbConfigured: Boolean(process.env.MONGODB_URI?.trim()),
+      dbConfigured,
+      dbError,
       devices,
     });
   } catch (err) {

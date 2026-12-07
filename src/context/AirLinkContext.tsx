@@ -325,7 +325,16 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       const res = await fetch('/api/device-link/devices', { cache: 'no-store' });
       if (!res.ok) return [];
-      const data = (await res.json()) as { devices?: SavedDeviceSummary[] };
+      const data = (await res.json()) as {
+        devices?: SavedDeviceSummary[];
+        dbConfigured?: boolean;
+        dbError?: string | null;
+      };
+      if (data.dbConfigured === false) {
+        setErrorBanner('MONGODB_URI is not configured on this server; saved devices cannot load.');
+      } else if (data.dbError) {
+        setErrorBanner(`MongoDB error: ${data.dbError} (ensure 0.0.0.0/0 is allowed in Atlas Network Access)`);
+      }
       const list = data.devices ?? [];
       setSavedDevices(list);
       setSelectedDeviceId((prev) => prev || attachedDeviceIdRef.current || list[0]?.deviceId || null);
@@ -335,7 +344,7 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
     } finally {
       setSavedDevicesLoading(false);
     }
-  }, []);
+  }, [setErrorBanner]);
 
   const loadDeviceHistory = useCallback(async (targetId: string) => {
     if (!targetId) return;
