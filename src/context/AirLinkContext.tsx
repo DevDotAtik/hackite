@@ -1350,7 +1350,10 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
           ...prev,
         ].slice(0, 12)
       );
-      pushToast('Camera snapshot captured', 'success');
+      pushToast(
+        facing === 'front' ? 'Front camera photo captured' : 'Camera snapshot captured',
+        'success'
+      );
       return frame;
     },
     [pushToast]

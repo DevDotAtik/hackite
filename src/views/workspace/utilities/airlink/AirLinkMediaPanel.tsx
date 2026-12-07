@@ -25,8 +25,12 @@ function formatRecDuration(ms: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export const AirLinkMediaPanel: React.FC<{ defaultMode?: 'screen' | 'camera' | 'audio' }> = ({
+export const AirLinkMediaPanel: React.FC<{
+  defaultMode?: 'screen' | 'camera' | 'audio';
+  defaultCameraFacing?: 'back' | 'front';
+}> = ({
   defaultMode = 'screen',
+  defaultCameraFacing = 'back',
 }) => {
   const {
     client,
@@ -52,7 +56,7 @@ export const AirLinkMediaPanel: React.FC<{ defaultMode?: 'screen' | 'camera' | '
   } = useAirLink();
 
   const [mediaMode, setMediaMode] = useState<'screen' | 'camera' | 'audio'>(defaultMode);
-  const [cameraFacing, setCameraFacing] = useState<'back' | 'front'>('back');
+  const [cameraFacing, setCameraFacing] = useState<'back' | 'front'>(defaultCameraFacing);
   const [streamFps, setStreamFps] = useState(4);
   const [streamQuality, setStreamQuality] = useState(65);
   const [screenMaxWidth, setScreenMaxWidth] = useState(1080);
@@ -63,6 +67,10 @@ export const AirLinkMediaPanel: React.FC<{ defaultMode?: 'screen' | 'camera' | '
   useEffect(() => {
     setMediaMode(defaultMode);
   }, [defaultMode]);
+
+  useEffect(() => {
+    setCameraFacing(defaultCameraFacing);
+  }, [defaultCameraFacing]);
 
   useEffect(() => {
     if (!audioRecording || !audioRecordingStartedAt) {
@@ -101,12 +109,14 @@ export const AirLinkMediaPanel: React.FC<{ defaultMode?: 'screen' | 'camera' | '
     }
   };
 
-  const handleSnapshot = async () => {
+  const handleSnapshot = async (facingOverride?: 'back' | 'front') => {
+    const targetFacing = facingOverride ?? cameraFacing;
     setBusy(true);
     setErrorBanner(null);
     try {
+      setCameraFacing(targetFacing);
       setMediaMode('camera');
-      await captureCameraSnapshot(cameraFacing, Math.max(streamQuality, 80));
+      await captureCameraSnapshot(targetFacing, Math.max(streamQuality, 85));
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : 'Camera snapshot failed');
     } finally {
@@ -261,6 +271,15 @@ export const AirLinkMediaPanel: React.FC<{ defaultMode?: 'screen' | 'camera' | '
             >
               <Mic className="w-3.5 h-3.5" />
               <span>Voice Recorder ({voiceRecordings.length})</span>
+            </button>
+            <button
+              type="button"
+              disabled={!isAttached || busy}
+              onClick={() => void handleSnapshot('front')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] border border-[#A3FF6F]/50 bg-[#A3FF6F]/15 text-[#A3FF6F] hover:bg-[#A3FF6F]/25 disabled:opacity-40 cursor-pointer"
+            >
+              {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+              <span>Instant Front Photo</span>
             </button>
           </div>
 

@@ -145,6 +145,7 @@ export const DeviceLinkPage: React.FC = () => {
 
   const [section, setSection] = useState<SectionId>('dashboard');
   const [mediaStartMode, setMediaStartMode] = useState<'screen' | 'camera' | 'audio'>('screen');
+  const [mediaCameraFacing, setMediaCameraFacing] = useState<'back' | 'front'>('back');
   const [quickBusy, setQuickBusy] = useState(false);
   const [editingAliasId, setEditingAliasId] = useState<string | null>(null);
   const [aliasDraft, setAliasDraft] = useState('');
@@ -289,11 +290,12 @@ export const DeviceLinkPage: React.FC = () => {
     }
   };
 
-  const handleQuickSnapshot = async () => {
+  const handleQuickSnapshot = async (facing: 'back' | 'front' = 'back') => {
     setQuickBusy(true);
     setErrorBanner(null);
     try {
-      await captureCameraSnapshot('back', 80);
+      await captureCameraSnapshot(facing, 85);
+      setMediaCameraFacing(facing);
       setMediaStartMode('camera');
       setSection('media');
     } catch (err) {
@@ -616,11 +618,20 @@ export const DeviceLinkPage: React.FC = () => {
           <button
             type="button"
             disabled={!isAttached || quickBusy}
-            onClick={() => void handleQuickSnapshot()}
+            onClick={() => void handleQuickSnapshot('front')}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#A3FF6F]/50 bg-[#A3FF6F]/15 text-[#A3FF6F] hover:bg-[#A3FF6F]/25 disabled:opacity-35 cursor-pointer"
+          >
+            <Camera className="w-3.5 h-3.5" />
+            <span>Front Photo</span>
+          </button>
+          <button
+            type="button"
+            disabled={!isAttached || quickBusy}
+            onClick={() => void handleQuickSnapshot('back')}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#A3FF6F]/50 disabled:opacity-35 cursor-pointer"
           >
             <Camera className="w-3.5 h-3.5 text-[#A3FF6F]" />
-            <span>Cam Snap</span>
+            <span>Back Cam</span>
           </button>
           <button
             type="button"
@@ -1008,11 +1019,20 @@ export const DeviceLinkPage: React.FC = () => {
                 <button
                   type="button"
                   disabled={!isAttached || quickBusy}
-                  onClick={() => void handleQuickSnapshot()}
+                  onClick={() => void handleQuickSnapshot('front')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border border-[#A3FF6F]/50 bg-[#A3FF6F]/15 text-[#A3FF6F] hover:bg-[#A3FF6F]/25 disabled:opacity-40 cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>Instant Front Photo</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!isAttached || quickBusy}
+                  onClick={() => void handleQuickSnapshot('back')}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#A3FF6F]/50 disabled:opacity-40 cursor-pointer"
                 >
-                  <Camera className="w-3.5 h-3.5 text-[#A3FF6F]" />
-                  <span>Camera Snapshot</span>
+                  <Camera className="w-3.5 h-3.5 text-[#45D6FF]" />
+                  <span>Rear Camera Snapshot</span>
                 </button>
                 <button
                   type="button"
@@ -1326,7 +1346,9 @@ export const DeviceLinkPage: React.FC = () => {
           {section === 'location' && <AirLinkLocationPanel />}
 
           {/* SECTION 3: SCREEN, CAMERA & VOICE RECORDER */}
-          {section === 'media' && <AirLinkMediaPanel defaultMode={mediaStartMode} />}
+          {section === 'media' && (
+            <AirLinkMediaPanel defaultMode={mediaStartMode} defaultCameraFacing={mediaCameraFacing} />
+          )}
 
           {/* SECTION 3: ANDROID TERMINAL / COMMAND RUNNER */}
           {section === 'terminal' && <AirLinkTerminalPanel />}

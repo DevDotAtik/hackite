@@ -26,6 +26,7 @@ import android.os.HandlerThread
 import android.util.Base64
 import android.util.DisplayMetrics
 import android.util.Size
+import android.view.Surface
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
@@ -54,6 +55,8 @@ class CameraStreamer(private val context: Context) {
         facing: String,
         fps: Int,
         quality: Int,
+        maxDimension: Int = 720,
+        skipInitialFrames: Int = 0,
         onError: ((String) -> Unit)? = null,
         onFrame: (JSONObject) -> Unit
     ) {
@@ -67,7 +70,8 @@ class CameraStreamer(private val context: Context) {
         val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         val cameraId = selectCameraId(cm, facing)
             ?: throw IllegalStateException("No $facing camera available")
-        val targetSize = chooseJpegSize(cm, cameraId, 720)
+        val targetSize = chooseJpegSize(cm, cameraId, maxDimension)
+        val jpegOrientation = resolveJpegOrientation(cm, cameraId)
         val intervalMs = (1000L / fps.coerceIn(1, 15)).coerceAtLeast(66L)
         val jpegQuality = quality.coerceIn(20, 95).toByte()
 
@@ -79,6 +83,7 @@ class CameraStreamer(private val context: Context) {
         latestFrame = null
         running.set(true)
 
+        var seenFrames = 0
         val reader = ImageReader.newInstance(targetSize.width, targetSize.height, ImageFormat.JPEG, 2)
         imageReader = reader
         reader.setOnImageAvailableListener({ r ->
@@ -90,6 +95,8 @@ class CameraStreamer(private val context: Context) {
 
             try {
                 if (!running.get()) return@setOnImageAvailableListener
+                seenFrames += 1
+                if (seenFrames <= skipInitialFrames) return@setOnImageAvailableListener
                 val now = System.currentTimeMillis()
                 if (now - lastFrameAt.get() < intervalMs) return@setOnImageAvailableListener
                 lastFrameAt.set(now)
@@ -130,6 +137,9 @@ class CameraStreamer(private val context: Context) {
                                 val req = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                                     addTarget(surface)
                                     set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                                    set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                                    set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_AUTO)
+                                    set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation)
                                     set(CaptureRequest.JPEG_QUALITY, jpegQuality)
                                 }.build()
                                 session.setRepeatingRequest(req, null, h)
@@ -207,8 +217,10 @@ class CameraStreamer(private val context: Context) {
         try {
             start(
                 facing = facing,
-                fps = 10,
+                fps = 15,
                 quality = quality,
+                maxDimension = 1280,
+                skipInitialFrames = 2,
                 onError = { err ->
                     if (errMsg == null) errMsg = err
                     latch.countDown()
@@ -266,6 +278,31 @@ class CameraStreamer(private val context: Context) {
             if (chars.get(CameraCharacteristics.LENS_FACING) == desired) return id
         }
         return cm.cameraIdList.firstOrNull()
+    }
+
+    private fun resolveJpegOrientation(cm: CameraManager, cameraId: String): Int {
+        return try {
+            val chars = cm.getCameraCharacteristics(cameraId)
+            val sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+            val lensFacing = chars.get(CameraCharacteristics.LENS_FACING) ?: CameraCharacteristics.LENS_FACING_BACK
+            @Suppress("DEPRECATION")
+            val rotation = (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
+                ?.defaultDisplay?.rotation ?: Surface.ROTATION_0
+            val deviceDegrees = when (rotation) {
+                Surface.ROTATION_0 -> 0
+                Surface.ROTATION_90 -> 90
+                Surface.ROTATION_180 -> 180
+                Surface.ROTATION_270 -> 270
+                else -> 0
+            }
+            if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+                (sensorOrientation + deviceDegrees) % 360
+            } else {
+                (sensorOrientation - deviceDegrees + 360) % 360
+            }
+        } catch (_: Throwable) {
+            0
+        }
     }
 
     private fun chooseJpegSize(cm: CameraManager, cameraId: String, maxWidth: Int): Size {
