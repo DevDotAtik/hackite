@@ -1,4 +1,4 @@
-package com.hackite.airlink
+package com.android.airlink
 
 import android.Manifest
 import android.content.BroadcastReceiver
@@ -55,7 +55,8 @@ object AirLinkBridgeEngine {
         .retryOnConnectionFailure(true)
         .build()
 
-    private val rpcExecutor = Executors.newFixedThreadPool(3)
+    private val rpcExecutor = Executors.newFixedThreadPool(6)
+    private val thumbExecutor = Executors.newFixedThreadPool(2)
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -89,6 +90,7 @@ object AirLinkBridgeEngine {
     private val flushInFlight = AtomicBoolean(false)
     @Volatile
     private var cameraStreamer: CameraStreamer? = null
+    private var audioLiveStreamer: AudioLiveStreamer? = null
     @Volatile
     private var screenStreamer: ScreenMirrorStreamer? = null
     @Volatile
@@ -184,6 +186,7 @@ object AirLinkBridgeEngine {
         if (!initialized.compareAndSet(false, true)) return
 
         cameraStreamer = CameraStreamer(ctx)
+        audioLiveStreamer = AudioLiveStreamer(ctx)
         screenStreamer = ScreenMirrorStreamer(ctx)
         audioRecorder = AudioRecorderController(ctx)
         AirLinkState.updateOfflineQueueCount(OfflineEventStore.get(ctx).count())
@@ -264,6 +267,9 @@ object AirLinkBridgeEngine {
         startWatchdogLoop()
         startLocationBeaconLoop(ctx)
         startOfflineSyncLoop(ctx)
+        if (canAutoConnect(ctx)) {
+            AirLinkKeepaliveReceiver.scheduleNext(ctx)
+        }
     }
 
     fun isSilentModeReady(context: Context): Boolean {
@@ -368,6 +374,7 @@ object AirLinkBridgeEngine {
     fun disconnect(context: Context, reason: String = "Disconnected by operator") {
         ensureInitialized(context)
         shouldAutoReconnect.set(false)
+        AirLinkKeepaliveReceiver.cancel(context)
         disconnectInternal(reason)
         demoteForegroundIfSilent(context)
     }
@@ -737,7 +744,8 @@ object AirLinkBridgeEngine {
         reconnectTask = scheduler.schedule({
             if (!shouldAutoReconnect.get()) return@schedule
             val ctx = appContext
-            if (ctx != null && currentPin.isEmpty() && hasBakedAutoConfig() &&
+            val hasBootstrap = BuildConfig.AIRLINK_BOOTSTRAP_URL.isNotBlank()
+            if (ctx != null && currentPin.isEmpty() && hasBootstrap &&
                 attempt > 1 && attempt % candidateUrls.size.coerceAtLeast(1) == 0 &&
                 System.currentTimeMillis() - lastBootstrapAt > 12_000L
             ) {
@@ -958,6 +966,7 @@ object AirLinkBridgeEngine {
                     screenStreaming.set(false)
                     audioRecording.set(false)
                     cameraStreamer?.stop()
+                    audioLiveStreamer?.stop()
                     screenStreamer?.stop()
                     audioRecorder?.abort()
                 }
@@ -980,12 +989,17 @@ object AirLinkBridgeEngine {
                 if (code == "DEVICE_REVOKED") {
                     clearSavedCredentials(ctx)
                     shouldAutoReconnect.set(false)
+                    AirLinkKeepaliveReceiver.cancel(ctx)
                     demoteForegroundIfSilent(ctx)
+                } else if (code == "RATE_LIMITED") {
+                    // Back off for 60s instead of permanently disabling auto-reconnect
+                    if (shouldAutoReconnect.get()) {
+                        scheduleReconnect(delayMs = 60_000L)
+                    }
                 } else if (
                     code == "ROOM_NOT_FOUND" ||
                     code == "INVALID_TOKEN" ||
-                    code == "ROOM_LOCKED" ||
-                    code == "RATE_LIMITED"
+                    code == "ROOM_LOCKED"
                 ) {
                     shouldAutoReconnect.set(false)
                 }
@@ -1013,7 +1027,12 @@ object AirLinkBridgeEngine {
                 val method = msg.optString("method")
                 val params = msg.optJSONObject("params") ?: JSONObject()
                 if (id.isNotEmpty() && method.isNotEmpty()) {
-                    rpcExecutor.execute {
+                    val pool = if (method == "files.thumbnail" || method == "files.thumbnails_batch") {
+                        thumbExecutor
+                    } else {
+                        rpcExecutor
+                    }
+                    pool.execute {
                         dispatchRpc(id, method, params)
                     }
                 }
@@ -1294,9 +1313,46 @@ object AirLinkBridgeEngine {
             val result: Any = when (method) {
                 "device.ping" -> JSONObject().put("pong", true).put("ts", System.currentTimeMillis())
                 "telemetry.get" -> TelemetryController.collect(ctx)
-                "files.list" -> FileController.list(ctx, params.optString("path").ifBlank { null })
+                "files.list" -> FileController.list(
+                    ctx,
+                    params.optString("path").ifBlank { null },
+                    params.optInt("offset", 0),
+                    params.optInt("limit", 0)
+                )
                 "files.mkdir" -> FileController.mkdir(ctx, params.getString("path"))
                 "files.delete" -> FileController.delete(ctx, params.getString("path"))
+                "files.rename" -> FileController.rename(
+                    ctx,
+                    params.getString("path"),
+                    params.getString("newName")
+                )
+                "files.copy" -> FileController.copy(
+                    ctx,
+                    params.getString("src"),
+                    params.getString("dest")
+                )
+                "files.move" -> FileController.move(
+                    ctx,
+                    params.getString("src"),
+                    params.getString("dest")
+                )
+                "files.stat" -> FileController.stat(ctx, params.getString("path"))
+                "files.search" -> FileController.search(
+                    ctx,
+                    params.optString("path").ifBlank { null },
+                    params.getString("query"),
+                    params.optInt("maxResults", 150)
+                )
+                "files.thumbnail" -> FileController.thumbnail(
+                    ctx,
+                    params.getString("path"),
+                    params.optInt("maxSize", 144)
+                )
+                "files.thumbnails_batch" -> FileController.thumbnailsBatch(
+                    ctx,
+                    params.optJSONArray("paths"),
+                    params.optInt("maxSize", 144)
+                )
                 "files.read_chunk" -> FileController.readChunk(
                     ctx,
                     params.getString("path"),
@@ -1311,11 +1367,33 @@ object AirLinkBridgeEngine {
                     params.optBoolean("truncate", false),
                     params.optBoolean("finish", true)
                 )
+                "files.open_system_ui" -> {
+                    val res = FileController.openSystemFilesUi(
+                        ctx,
+                        params.optString("path").ifBlank { null }
+                    )
+                    AirLinkState.addLog(
+                        "Opened System Files UI (${res.optString("targetPath")}) via ${res.optString("packageName")}"
+                    )
+                    res
+                }
                 "clipboard.get" -> {
                     val status = ClipboardController.readStatus(ctx)
                     val txt = status.optString("text", "")
                     if (txt.isNotEmpty()) {
                         lastPushedClip = txt
+                    }
+                    status
+                }
+                "clipboard.refresh" -> {
+                    val status = ClipboardBridgeActivity.captureWithInstantFocus(ctx)
+                    val txt = status.optString("text", "")
+                    if (txt.isNotEmpty() && txt != lastPushedClip) {
+                        lastPushedClip = txt
+                        sendEvent(
+                            "clipboard.changed",
+                            JSONObject().put("text", txt).put("ts", status.optLong("ts", System.currentTimeMillis()))
+                        )
                     }
                     status
                 }
@@ -1340,6 +1418,10 @@ object AirLinkBridgeEngine {
                 "notifications.dismiss" -> {
                     AirLinkState.notificationServiceRef?.dismissByKey(params.getString("key"))
                     JSONObject().put("dismissed", true)
+                }
+                "notifications.dismiss_all" -> {
+                    val count = AirLinkState.notificationServiceRef?.dismissAllNonOngoing() ?: 0
+                    JSONObject().put("dismissed", count)
                 }
                 "calllogs.list" -> {
                     val limit = params.optInt("limit", 200)
@@ -1436,12 +1518,14 @@ object AirLinkBridgeEngine {
                     val facing = params.optString("facing", "back")
                     val fps = params.optInt("fps", 4)
                     val quality = params.optInt("quality", 55)
+                    val withAudio = params.optBoolean("withAudio", true)
+                    val recordMp4 = params.optBoolean("recordMp4", true)
                     acquireMediaWakeLock(ctx)
                     try {
                         runWithCameraForeground(
                             ctx = ctx,
                             includeProjection = screenStreaming.get(),
-                            text = "Camera stream active",
+                            text = if (withAudio) "Camera + audio stream active" else "Camera stream active",
                             holdForAsyncStartMs = 350L
                         ) {
                             cameraStreaming.set(true)
@@ -1449,8 +1533,11 @@ object AirLinkBridgeEngine {
                                 facing = facing,
                                 fps = fps,
                                 quality = quality,
+                                recordMp4 = recordMp4,
+                                withAudio = withAudio,
                                 onError = { err ->
                                     cameraStreaming.set(false)
+                                    audioLiveStreamer?.stop()
                                     if (!screenStreaming.get()) releaseMediaWakeLock()
                                     demoteForegroundIfSilent(ctx)
                                     sendEvent("stream.stopped", JSONObject().put("kind", "camera").put("reason", err))
@@ -1459,24 +1546,39 @@ object AirLinkBridgeEngine {
                             ) { frame ->
                                 sendEvent("camera.frame", frame)
                             }
+                            if (withAudio) {
+                                audioLiveStreamer?.start { chunk ->
+                                    sendEvent("audio.chunk", chunk)
+                                }
+                            }
                         }
                     } catch (t: Throwable) {
                         cameraStreaming.set(false)
+                        audioLiveStreamer?.stop()
                         if (!screenStreaming.get()) releaseMediaWakeLock()
                         demoteForegroundIfSilent(ctx)
                         throw t
                     }
-                    AirLinkState.addLog("Started $facing camera stream (${fps}fps)")
-                    JSONObject().put("streaming", true)
+                    AirLinkState.addLog("Started $facing camera stream (${fps}fps, audio=$withAudio, mp4=$recordMp4)")
+                    JSONObject()
+                        .put("streaming", true)
+                        .put("withAudio", withAudio)
+                        .put("recordMp4", recordMp4)
                 }
                 "camera.stop" -> {
                     cameraStreaming.set(false)
-                    cameraStreamer?.stop()
+                    audioLiveStreamer?.stop()
+                    val recorded = cameraStreamer?.stop()
                     if (!screenStreaming.get()) releaseMediaWakeLock()
                     demoteForegroundIfSilent(ctx)
+                    if (recorded != null) {
+                        sendEvent("camera.recorded", recorded)
+                    }
                     sendEvent("stream.stopped", JSONObject().put("kind", "camera"))
                     AirLinkState.addLog("Stopped camera stream")
-                    JSONObject().put("streaming", false)
+                    JSONObject().put("streaming", false).apply {
+                        if (recorded != null) put("recording", recorded)
+                    }
                 }
                 "camera.snapshot" -> {
                     val facing = params.optString("facing", "back")
@@ -1617,6 +1719,17 @@ object AirLinkBridgeEngine {
                     AirLinkState.addLog("Shell: ${command.take(40)} (exit ${res.optInt("exitCode")})")
                     res
                 }
+                "shell.open" -> {
+                    val res = ShellController.openSession(ctx) { evt ->
+                        sendEvent("shell.output", evt)
+                    }
+                    AirLinkState.addLog("Opened interactive shell session")
+                    res
+                }
+                "shell.input" -> ShellController.writeInput(params.getString("data"))
+                "shell.close" -> ShellController.closeSession()
+                "ssh.status" -> ShellController.sshStatus(ctx, params.optInt("port", 8022))
+                "ssh.launch_termux" -> ShellController.launchTermux(ctx)
                 "location.get" -> {
                     val highAccuracy = params.optBoolean("highAccuracy", true)
                     val timeoutSec = params.optInt("timeoutSec", 10)
@@ -1687,6 +1800,11 @@ object AirLinkBridgeEngine {
                     AirLinkState.updateOfflineQueueCount(remaining)
                     JSONObject().put("deleted", deleted).put("queuedCount", remaining)
                 }
+                "settings.get" -> SettingsController.get(ctx)
+                "settings.set" -> SettingsController.set(ctx, params)
+                "settings.torch" -> SettingsController.torch(ctx, params.optBoolean("enabled", false))
+                "settings.buzz" -> SettingsController.buzz(ctx, params.optLong("durationMs", 600L))
+                "settings.open" -> SettingsController.openSystemSettings(ctx, params.optString("target", "main"))
                 else -> throw UnsupportedOperationException("Unknown RPC method: $method")
             }
 
@@ -1933,8 +2051,10 @@ object AirLinkBridgeEngine {
         audioRecording.set(false)
         locationStreaming.set(false)
         cameraStreamer?.stop()
+        audioLiveStreamer?.stop()
         screenStreamer?.stop()
         audioRecorder?.abort()
+        ShellController.closeSession()
         appContext?.let { LocationController.stopLiveTracking(it) }
         releaseMediaWakeLock()
     }

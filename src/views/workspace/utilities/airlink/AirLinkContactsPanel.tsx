@@ -254,12 +254,12 @@ export const AirLinkContactsPanel: React.FC = () => {
                 </div>
               </div>
             ) : (
-              filteredAndSorted.map((c) => {
+              filteredAndSorted.map((c, idx) => {
                 const active = selectedContact?.id === c.id;
                 const mainNum = c.primaryNumber || c.phones?.[0]?.number || c.emails?.[0] || 'No number';
                 return (
                   <button
-                    key={c.id}
+                    key={`${c.id || c.displayName}-${idx}`}
                     type="button"
                     onClick={() => {
                       setSelectedId(c.id);

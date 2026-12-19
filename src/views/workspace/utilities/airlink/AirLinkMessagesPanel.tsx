@@ -11,6 +11,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
@@ -50,6 +51,8 @@ export const AirLinkMessagesPanel: React.FC = () => {
     attachedDeviceId,
     selectedDeviceId,
     loadNotifications,
+    deleteDeviceMessage,
+    dismissAllMobileNotifications,
     setErrorBanner,
   } = useAirLink();
 
@@ -237,13 +240,29 @@ export const AirLinkMessagesPanel: React.FC = () => {
     }
   };
 
-  const renderMessageCard = (n: EnrichedNotification) => {
+  const handleDeleteFromMobileAndWeb = async (item: EnrichedNotification) => {
+    const ok = await deleteDeviceMessage(item.key, item.postedAt);
+    if (!ok) {
+      setErrorBanner('Failed to delete message from database');
+    }
+  };
+
+  const handleClearMobileShade = async () => {
+    if (!isAttached) return;
+    try {
+      await dismissAllMobileNotifications();
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to clear mobile notifications');
+    }
+  };
+
+  const renderMessageCard = (n: EnrichedNotification, idx: number) => {
     const id = `${n.key}::${n.postedAt}`;
     const isSelected = activeItem && `${activeItem.key}::${activeItem.postedAt}` === id;
     const msgCount = n.messages?.length || 0;
     return (
       <button
-        key={id}
+        key={`${id}::${idx}`}
         type="button"
         onClick={() => {
           setSelectedKey(id);
@@ -313,14 +332,25 @@ export const AirLinkMessagesPanel: React.FC = () => {
               </button>
             )}
             {isAttached && (
-              <button
-                type="button"
-                onClick={() => void loadNotifications()}
-                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#A3FF6F]/50 cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3" />
-                <span>Sync</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => void loadNotifications()}
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#A3FF6F]/50 cursor-pointer"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>Sync</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleClearMobileShade()}
+                  title="Dismiss all notifications on mobile phone"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono rounded-[2px] border border-[#FF5A5A]/35 bg-[#FF5A5A]/10 text-[#FF5A5A] hover:bg-[#FF5A5A]/20 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span className="hidden sm:inline">Clear Mobile</span>
+                </button>
+              </>
             )}
             {targetDeviceId && messagesHistory.length > 0 && (
               <AirLinkDateDeleteControl
@@ -490,11 +520,11 @@ export const AirLinkMessagesPanel: React.FC = () => {
                     {group.items.length}
                   </span>
                 </div>
-                <div className="space-y-1.5">{group.items.map(renderMessageCard)}</div>
+                <div className="space-y-1.5">{group.items.map((item, idx) => renderMessageCard(item, idx))}</div>
               </div>
             ))
           ) : (
-            <div className="space-y-1.5">{filteredAndSorted.map(renderMessageCard)}</div>
+            <div className="space-y-1.5">{filteredAndSorted.map((item, idx) => renderMessageCard(item, idx))}</div>
           )}
         </div>
       </div>
@@ -560,12 +590,22 @@ export const AirLinkMessagesPanel: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void handleDismiss(activeItem.key)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#FF5A5A]/40 bg-[#FF5A5A]/10 text-[#FF5A5A] hover:bg-[#FF5A5A]/20 cursor-pointer"
+                    title="Dismiss from phone notification shade"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#F5C451]/40 bg-[#F5C451]/10 text-[#F5C451] hover:bg-[#F5C451]/20 cursor-pointer"
                   >
                     <X className="w-3 h-3" />
                     <span>Dismiss</span>
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteFromMobileAndWeb(activeItem)}
+                  title={isAttached ? 'Delete from mobile and web history' : 'Delete from web history'}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#FF5A5A]/40 bg-[#FF5A5A]/10 text-[#FF5A5A] hover:bg-[#FF5A5A]/20 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Delete</span>
+                </button>
               </div>
             </div>
 

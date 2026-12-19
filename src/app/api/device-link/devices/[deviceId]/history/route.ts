@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAdminApiAuth } from '@/lib/auth/adminAuth';
 import {
   clearDeviceHistory,
+  deleteDeviceMessage,
   getDeviceHistory,
   saveScreenshotRecord,
   type HistoryKind,
@@ -92,10 +93,24 @@ export async function DELETE(
   const kind = allowed.includes(rawKind) ? rawKind : 'all';
   const fromParam = url.searchParams.get('from');
   const toParam = url.searchParams.get('to');
+  const msgKey = url.searchParams.get('key');
+  const postedAtParam = url.searchParams.get('postedAt');
   const from = fromParam !== null && fromParam !== '' && Number.isFinite(Number(fromParam)) ? Number(fromParam) : null;
   const to = toParam !== null && toParam !== '' && Number.isFinite(Number(toParam)) ? Number(toParam) : null;
 
   try {
+    if (kind === 'messages' && msgKey) {
+      const postedAt =
+        postedAtParam !== null && postedAtParam !== '' && Number.isFinite(Number(postedAtParam))
+          ? Number(postedAtParam)
+          : null;
+      const deletedCount = await deleteDeviceMessage(decodedId, msgKey, postedAt);
+      return NextResponse.json({
+        ok: true,
+        cleared: 'messages',
+        deletedCount,
+      });
+    }
     const res = await clearDeviceHistory(decodedId, kind, { from, to });
     return NextResponse.json({
       ok: true,

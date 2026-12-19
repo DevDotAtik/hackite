@@ -1,4 +1,4 @@
-package com.hackite.airlink
+package com.android.airlink
 
 import android.content.ClipboardManager
 import android.content.ComponentName

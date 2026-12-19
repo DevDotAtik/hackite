@@ -230,16 +230,16 @@ export const IpIntelligencePage: React.FC = () => {
                   ) : (
                     <div className="space-y-3">
                       <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
-                        {intel.internetDb.ports.map((p) => (
-                          <span key={p} className="px-2 py-0.5 bg-[#080A09] border border-[#1F2A23] text-[#A3FF6F] rounded-[2px] tabular-nums">
+                        {intel.internetDb.ports.map((p, idx) => (
+                          <span key={`${p}-${idx}`} className="px-2 py-0.5 bg-[#080A09] border border-[#1F2A23] text-[#A3FF6F] rounded-[2px] tabular-nums">
                             {p}/{PORT_SERVICE_NAMES[p]?.service ?? 'tcp'}
                           </span>
                         ))}
                       </div>
                       {intel.internetDb.tags.length > 0 && (
                         <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
-                          {intel.internetDb.tags.map((t) => (
-                            <span key={t} className="px-2 py-0.5 bg-[#45D6FF]/10 border border-[#45D6FF]/35 text-[#45D6FF] rounded-[2px]">
+                          {intel.internetDb.tags.map((t, idx) => (
+                            <span key={`${t}-${idx}`} className="px-2 py-0.5 bg-[#45D6FF]/10 border border-[#45D6FF]/35 text-[#45D6FF] rounded-[2px]">
                               #{t}
                             </span>
                           ))}
@@ -247,16 +247,16 @@ export const IpIntelligencePage: React.FC = () => {
                       )}
                       {intel.internetDb.cpes.length > 0 && (
                         <div className="space-y-1 font-mono text-[10px] text-[#84958B]">
-                          {intel.internetDb.cpes.slice(0, 5).map((c) => (
-                            <div key={c} className="truncate text-[#E6F0E8]/85">{c}</div>
+                          {intel.internetDb.cpes.slice(0, 5).map((c, idx) => (
+                            <div key={`${c}-${idx}`} className="truncate text-[#E6F0E8]/85">{c}</div>
                           ))}
                         </div>
                       )}
                       {intel.internetDb.vulns.length > 0 && (
                         <div className="flex flex-wrap gap-1 pt-1">
-                          {intel.internetDb.vulns.slice(0, 8).map((v) => (
+                          {intel.internetDb.vulns.slice(0, 8).map((v, idx) => (
                             <button
-                              key={v}
+                              key={`${v}-${idx}`}
                               type="button"
                               onClick={() => openTool('cve-lookup', v)}
                               className="px-1.5 py-0.5 text-[9px] font-mono bg-[#FF5555]/10 border border-[#FF5555]/35 text-[#FF5555] rounded-[2px] cursor-pointer hover:underline"

@@ -375,28 +375,42 @@ async function verifySavedDeviceInDb(deviceId, deviceSecret, device, relayUrl) {
     return updated;
   }
 
-  const existing = await mongoDb.collection('devices').findOne({ deviceId });
+  let existing = null;
+  try {
+    existing = await mongoDb.collection('devices').findOne({ deviceId });
+  } catch (err) {
+    console.warn('[AirLink Relay] MongoDB lookup failed in verifySavedDeviceInDb, checking cache:', err?.message || err);
+    const cached = fallbackDevices.get(deviceId);
+    if (cached && safeEqualHex(String(cached.deviceSecret || ''), deviceSecret)) {
+      return cached;
+    }
+    return null;
+  }
   if (!existing || !safeEqualHex(existing.deviceSecret, deviceSecret)) {
     return null;
   }
 
   const now = Date.now();
-  await mongoDb.collection('devices').updateOne(
-    { deviceId },
-    {
-      $set: {
-        name: String(device?.name || existing.name || 'Android Device'),
-        model: String(device?.model || existing.model || 'Unknown'),
-        manufacturer: String(device?.manufacturer || existing.manufacturer || 'Android'),
-        androidVersion: String(device?.androidVersion || existing.androidVersion || '?'),
-        sdkInt: Number(device?.sdkInt ?? existing.sdkInt ?? 0),
-        appVersion: device?.appVersion ? String(device.appVersion) : existing.appVersion,
-        lastRelayUrl: relayUrl || existing.lastRelayUrl || publicWsUrl || null,
-        online: true,
-        lastSeenAt: now,
-      },
-    }
-  );
+  try {
+    await mongoDb.collection('devices').updateOne(
+      { deviceId },
+      {
+        $set: {
+          name: String(device?.name || existing.name || 'Android Device'),
+          model: String(device?.model || existing.model || 'Unknown'),
+          manufacturer: String(device?.manufacturer || existing.manufacturer || 'Android'),
+          androidVersion: String(device?.androidVersion || existing.androidVersion || '?'),
+          sdkInt: Number(device?.sdkInt ?? existing.sdkInt ?? 0),
+          appVersion: device?.appVersion ? String(device.appVersion) : existing.appVersion,
+          lastRelayUrl: relayUrl || existing.lastRelayUrl || publicWsUrl || null,
+          online: true,
+          lastSeenAt: now,
+        },
+      }
+    );
+  } catch (err) {
+    console.warn('[AirLink Relay] MongoDB update failed in verifySavedDeviceInDb:', err?.message || err);
+  }
   fallbackDevices.set(deviceId, { ...existing, deviceSecret: existing.deviceSecret, online: true, lastSeenAt: now });
   return existing;
 }
@@ -1332,6 +1346,7 @@ const wss = new WebSocketServer({
 
 wss.on('connection', (ws, req) => {
   ws.isAlive = true;
+  ws.missedPongs = 0;
   ws.role = null; // 'web' | 'android'
   ws.roomPin = null;
   ws.deviceId = null;
@@ -1340,6 +1355,7 @@ wss.on('connection', (ws, req) => {
 
   ws.on('pong', () => {
     ws.isAlive = true;
+    ws.missedPongs = 0;
   });
 
   ws.on('message', async (raw) => {
@@ -1358,6 +1374,8 @@ wss.on('connection', (ws, req) => {
     if (!msg || typeof msg.type !== 'string') return;
 
     if (msg.type === 'ping') {
+      ws.isAlive = true;
+      ws.missedPongs = 0;
       safeSend(ws, { type: 'pong', ts: Date.now() });
       return;
     }
@@ -1879,8 +1897,13 @@ wss.on('connection', (ws, req) => {
 const interval = setInterval(() => {
   for (const ws of wss.clients) {
     if (ws.isAlive === false) {
-      ws.terminate();
-      continue;
+      ws.missedPongs = (ws.missedPongs || 0) + 1;
+      if (ws.missedPongs >= 3) {
+        ws.terminate();
+        continue;
+      }
+    } else {
+      ws.missedPongs = 0;
     }
     ws.isAlive = false;
     try {
@@ -1888,6 +1911,10 @@ const interval = setInterval(() => {
     } catch {
       // ignore
     }
+  }
+
+  if (tunnelDesired && !shuttingDown && !activeTunnel && !tunnelStartPromise && !tunnelRestartTimer) {
+    void startPublicTunnel();
   }
 
   const now = Date.now();

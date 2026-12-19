@@ -172,9 +172,9 @@ export const EmailHeaderAnalyzerPage: React.FC = () => {
                         </div>
                         {ips.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 shrink-0">
-                            {ips.map((ip) => (
+                            {ips.map((ip, idx) => (
                               <button
-                                key={ip}
+                                key={`${ip}-${idx}`}
                                 type="button"
                                 onClick={() => openTool('ip-lookup', ip)}
                                 className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] bg-[#030404] border border-[#1F2A23] hover:border-[#45D6FF]/50 text-[#45D6FF] rounded-[2px] cursor-pointer"

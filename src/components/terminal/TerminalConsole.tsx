@@ -539,7 +539,7 @@ export const TerminalConsole = forwardRef<TerminalHandle, TerminalConsoleProps>(
             <div className="absolute bottom-full left-2 right-2 mb-1 max-h-44 overflow-y-auto scrollbar-thin bg-[#0C100E] border border-[#1F2A23] rounded-[3px] shadow-[0_-8px_24px_rgba(0,0,0,0.6)] z-10">
               <ul role="listbox" id="terminal-suggestions" aria-label="Command completions" className="py-1">
                 {suggestion.items.map((item, i) => (
-                  <li key={item} role="option" aria-selected={i === sugIdx}>
+                  <li key={`${item}-${i}`} role="option" aria-selected={i === sugIdx}>
                     <button
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}

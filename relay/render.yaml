@@ -6,3 +6,12 @@ services:
     dockerContext: ./relay
     plan: free
     healthCheckPath: /health
+    envVars:
+      - key: AIRLINK_TUNNEL
+        value: "off"
+      - key: MONGODB_DB
+        value: airlink
+      - key: MONGODB_URI
+        sync: false
+      - key: AIRLINK_PUBLIC_WS_URL
+        sync: false

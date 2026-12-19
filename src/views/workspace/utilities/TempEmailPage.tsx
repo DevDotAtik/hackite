@@ -946,9 +946,9 @@ export const TempEmailPage: React.FC = () => {
                   {/* Extracted OTPs & Links */}
                   {(extractedOtps.length > 0 || extractedUrls.length > 0) && (
                     <div className="pt-2 flex flex-wrap items-center gap-2">
-                      {extractedOtps.map((otp) => (
+                      {extractedOtps.map((otp, idx) => (
                         <div
-                          key={otp}
+                          key={`${otp}-${idx}`}
                           className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[2px] border border-[#A3FF6F]/45 bg-[#A3FF6F]/10 text-[11px] font-mono text-[#A3FF6F]"
                         >
                           <KeyRound className="w-3 h-3" />
@@ -957,9 +957,9 @@ export const TempEmailPage: React.FC = () => {
                         </div>
                       ))}
 
-                      {extractedUrls.slice(0, 3).map((url) => (
+                      {extractedUrls.slice(0, 3).map((url, idx) => (
                         <button
-                          key={url}
+                          key={`${url}-${idx}`}
                           type="button"
                           onClick={() => openTool('url-analyzer', url)}
                           className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] border border-[#45D6FF]/35 bg-[#45D6FF]/10 text-[11px] font-mono text-[#45D6FF] hover:bg-[#45D6FF]/20 cursor-pointer max-w-[260px]"

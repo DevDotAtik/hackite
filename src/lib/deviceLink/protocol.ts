@@ -4,15 +4,25 @@ export type RpcMethod =
   | 'files.list'
   | 'files.mkdir'
   | 'files.delete'
+  | 'files.rename'
+  | 'files.copy'
+  | 'files.move'
+  | 'files.stat'
+  | 'files.search'
+  | 'files.thumbnail'
+  | 'files.thumbnails_batch'
   | 'files.read_chunk'
   | 'files.write_chunk'
+  | 'files.open_system_ui'
   | 'clipboard.get'
+  | 'clipboard.refresh'
   | 'clipboard.set'
   | 'apps.list'
   | 'apps.launch'
   | 'usage.stats'
   | 'notifications.list'
   | 'notifications.dismiss'
+  | 'notifications.dismiss_all'
   | 'calllogs.list'
   | 'contacts.list'
   | 'audio.start'
@@ -25,6 +35,11 @@ export type RpcMethod =
   | 'screen.stop'
   | 'screen.screenshot'
   | 'shell.exec'
+  | 'shell.open'
+  | 'shell.input'
+  | 'shell.close'
+  | 'ssh.status'
+  | 'ssh.launch_termux'
   | 'location.get'
   | 'location.start'
   | 'location.stop'
@@ -32,7 +47,12 @@ export type RpcMethod =
   | 'location.status'
   | 'offline.status'
   | 'offline.flush'
-  | 'offline.clear';
+  | 'offline.clear'
+  | 'settings.get'
+  | 'settings.set'
+  | 'settings.torch'
+  | 'settings.buzz'
+  | 'settings.open';
 
 export type DeviceEventName =
   | 'telemetry.update'
@@ -41,10 +61,13 @@ export type DeviceEventName =
   | 'calllog.sync'
   | 'contacts.sync'
   | 'audio.recorded'
+  | 'audio.chunk'
   | 'clipboard.changed'
   | 'camera.frame'
+  | 'camera.recorded'
   | 'screen.frame'
   | 'location.update'
+  | 'shell.output'
   | 'stream.stopped';
 
 export interface DeviceIdentity {
@@ -202,13 +225,46 @@ export interface DeviceFileEntry {
   size: number;
   modifiedAt: number;
   mime?: string;
+  canRead?: boolean;
+  canWrite?: boolean;
+  isHidden?: boolean;
+}
+
+export interface StorageRootEntry {
+  label: string;
+  path: string;
+  writable?: boolean;
 }
 
 export interface FilesListResult {
   path: string;
   parent: string | null;
   rootPath: string;
+  roots?: StorageRootEntry[];
+  safActive?: boolean;
+  safRestricted?: boolean;
+  totalEntries?: number;
+  hasMore?: boolean;
+  offset?: number;
   entries: DeviceFileEntry[];
+}
+
+export interface FileStatResult extends DeviceFileEntry {
+  md5?: string;
+  sha256?: string;
+  childCount?: number;
+}
+
+export interface FileThumbnailResult {
+  path: string;
+  mime: string;
+  width: number;
+  height: number;
+  dataBase64: string;
+}
+
+export interface FileThumbnailBatchResult {
+  thumbnails: FileThumbnailResult[];
 }
 
 export interface ChatMessageDetail {
@@ -353,6 +409,64 @@ export interface InstalledAppInfo {
   versionName: string;
   isSystem: boolean;
   firstInstallTime: number;
+}
+
+export interface AudioChunkPayload {
+  dataBase64: string;
+  sampleRate: number;
+  channels: number;
+  ts: number;
+}
+
+export interface CameraRecordingInfo {
+  id: string;
+  path: string;
+  fileName: string;
+  sizeBytes: number;
+  durationMs: number;
+  hasAudio: boolean;
+  ts: number;
+}
+
+export interface PhoneVolumeStream {
+  current: number;
+  max: number;
+  percent: number;
+}
+
+export interface PhoneSettingsState {
+  canWriteSettings: boolean;
+  hasDndPolicy: boolean;
+  ringerMode: 'normal' | 'vibrate' | 'silent';
+  volumes: {
+    ring: PhoneVolumeStream;
+    media: PhoneVolumeStream;
+    notification: PhoneVolumeStream;
+    alarm: PhoneVolumeStream;
+    call: PhoneVolumeStream;
+  };
+  brightness: number;
+  brightnessPercent: number;
+  autoBrightness: boolean;
+  screenTimeoutMs: number;
+  autoRotate: boolean;
+  torchOn: boolean;
+  ts: number;
+}
+
+export interface ShellOutputEvent {
+  data: string;
+  closed?: boolean;
+  exitCode?: number;
+  ts: number;
+}
+
+export interface SshStatusResult {
+  listening: boolean;
+  port: number;
+  openPorts: number[];
+  termuxInstalled: boolean;
+  ts: number;
 }
 
 export interface MediaFramePayload {

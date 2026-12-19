@@ -14,9 +14,6 @@ import {
   Database,
   Download,
   ExternalLink,
-  File as FileIcon,
-  Folder,
-  FolderPlus,
   Globe,
   HardDrive,
   Image as ImageIcon,
@@ -36,10 +33,10 @@ import {
   Search,
   Send,
   ShieldAlert,
+  Sliders,
   Smartphone,
   Terminal,
   Trash2,
-  Upload,
   Users,
   Wifi,
 } from 'lucide-react';
@@ -47,18 +44,20 @@ import { CopyButton } from '@/components/ui/CopyButton';
 import { QrCodeSvg } from '@/components/ui/QrCodeSvg';
 import { useAirLink } from '@/context/AirLinkContext';
 import { useWorkbench } from '@/context/WorkbenchContext';
-import { arrayBufferToBase64, base64ToUint8Array } from '@/lib/deviceLink/client';
 import type {
   DeviceFileEntry,
   FilesListResult,
   InstalledAppInfo,
+  StorageRootEntry,
 } from '@/lib/deviceLink/protocol';
 import { AirLinkCallLogsPanel } from './airlink/AirLinkCallLogsPanel';
 import { AirLinkContactsPanel } from './airlink/AirLinkContactsPanel';
 import { AirLinkDateDeleteControl } from './airlink/AirLinkDateDeleteControl';
+import { AirLinkFileExplorer } from './airlink/AirLinkFileExplorer';
 import { AirLinkLocationPanel } from './airlink/AirLinkLocationPanel';
 import { AirLinkMediaPanel } from './airlink/AirLinkMediaPanel';
 import { AirLinkMessagesPanel } from './airlink/AirLinkMessagesPanel';
+import { AirLinkPhoneSettingsPanel } from './airlink/AirLinkPhoneSettingsPanel';
 import { AirLinkTerminalPanel } from './airlink/AirLinkTerminalPanel';
 import { AirLinkWellbeingPanel } from './airlink/AirLinkWellbeingPanel';
 import { formatBytes, formatDateTime, formatDuration, formatLastSeen, formatTime } from './airlink/airlinkHelpers';
@@ -75,6 +74,7 @@ type SectionId =
   | 'clipboard'
   | 'files'
   | 'apps'
+  | 'phone-settings'
   | 'activity';
 
 export const DeviceLinkPage: React.FC = () => {
@@ -157,13 +157,9 @@ export const DeviceLinkPage: React.FC = () => {
   const [currentPath, setCurrentPath] = useState('/sdcard');
   const [parentPath, setParentPath] = useState<string | null>(null);
   const [rootPath, setRootPath] = useState('/sdcard');
+  const [storageRoots, setStorageRoots] = useState<StorageRootEntry[]>([]);
   const [fileEntries, setFileEntries] = useState<DeviceFileEntry[]>([]);
   const [filesBusy, setFilesBusy] = useState(false);
-  const [fileFilter, setFileFilter] = useState('');
-  const [newFolderName, setNewFolderName] = useState('');
-  const [showNewFolder, setShowNewFolder] = useState(false);
-  const [transferStatus, setTransferStatus] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Clipboard & Apps state
   const [clipboardBusy, setClipboardBusy] = useState(false);
@@ -199,23 +195,52 @@ export const DeviceLinkPage: React.FC = () => {
       ? Boolean(activeSavedRecord.lastScreenOn)
       : false;
 
+  const dirLoadSeqRef = useRef(0);
+
   const loadDirectory = useCallback(
     async (targetPath?: string) => {
       if (!client || client.getState() !== 'paired') return;
+      const seq = ++dirLoadSeqRef.current;
       setFilesBusy(true);
       setErrorBanner(null);
       try {
-        const res = await client.call<FilesListResult>('files.list', {
-          path: targetPath ?? '',
-        });
+        const res = await client.call<FilesListResult>(
+          'files.list',
+          { path: targetPath ?? '', offset: 0, limit: 250 },
+          30_000
+        );
+        if (dirLoadSeqRef.current !== seq) return;
         setCurrentPath(res.path);
         setParentPath(res.parent);
         if (res.rootPath) setRootPath(res.rootPath);
+        if (res.roots) setStorageRoots(res.roots);
         setFileEntries(res.entries ?? []);
-      } catch (err) {
-        setErrorBanner(err instanceof Error ? err.message : 'Failed to list device directory');
-      } finally {
         setFilesBusy(false);
+
+        // Stream remaining pages in background for massive directories (e.g. DCIM/Camera)
+        let hasMore = Boolean(res.hasMore);
+        let nextOffset = (res.offset ?? 0) + (res.entries?.length ?? 0);
+        while (hasMore && dirLoadSeqRef.current === seq && client.getState() === 'paired') {
+          const page = await client.call<FilesListResult>(
+            'files.list',
+            { path: res.path, offset: nextOffset, limit: 400 },
+            30_000
+          );
+          if (dirLoadSeqRef.current !== seq) return;
+          const moreEntries = page.entries ?? [];
+          if (moreEntries.length === 0) break;
+          setFileEntries((prev) => [...prev, ...moreEntries]);
+          hasMore = Boolean(page.hasMore);
+          nextOffset += moreEntries.length;
+        }
+      } catch (err) {
+        if (dirLoadSeqRef.current === seq) {
+          setErrorBanner(err instanceof Error ? err.message : 'Failed to list device directory');
+        }
+      } finally {
+        if (dirLoadSeqRef.current === seq) {
+          setFilesBusy(false);
+        }
       }
     },
     [client, setErrorBanner]
@@ -246,7 +271,6 @@ export const DeviceLinkPage: React.FC = () => {
   useEffect(() => {
     setFileEntries([]);
     setApps([]);
-    setTransferStatus(null);
     setCurrentPath('/sdcard');
     setParentPath(null);
   }, [currentTargetDeviceId]);
@@ -323,125 +347,11 @@ export const DeviceLinkPage: React.FC = () => {
     await createPairingRoom();
   };
 
-  // File operations
-  const handleDownloadFile = async (entry: DeviceFileEntry) => {
-    if (!client) return;
-    setErrorBanner(null);
-    const chunkSize = 256 * 1024;
-    let offset = 0;
-    const parts: BlobPart[] = [];
-
-    try {
-      setTransferStatus(`Downloading ${entry.name}...`);
-      while (true) {
-        const res = await client.call<{
-          dataBase64: string;
-          bytesRead: number;
-          totalSize: number;
-          eof: boolean;
-        }>('files.read_chunk', { path: entry.path, offset, length: chunkSize });
-        if (res.dataBase64) {
-          const bytes = base64ToUint8Array(res.dataBase64);
-          parts.push(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
-        }
-        offset += res.bytesRead;
-        const pct = res.totalSize > 0 ? Math.min(100, Math.round((offset / res.totalSize) * 100)) : 100;
-        setTransferStatus(`Downloading ${entry.name} (${pct}%)`);
-        if (res.eof || res.bytesRead === 0) break;
-      }
-
-      const blob = new Blob(parts, { type: entry.mime || 'application/octet-stream' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = entry.name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      notify(`Downloaded ${entry.name}`, 'ok');
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : `Failed to download ${entry.name}`);
-    } finally {
-      setTransferStatus(null);
-    }
-  };
-
-  const handleUploadFiles = async (files: FileList | null) => {
-    if (!client || !files || files.length === 0) return;
-    setErrorBanner(null);
-    const chunkSize = 192 * 1024;
-
-    try {
-      for (const file of Array.from(files)) {
-        const destPath = `${currentPath.replace(/\/+$/, '')}/${file.name}`;
-        let offset = 0;
-        if (file.size === 0) {
-          await client.call('files.write_chunk', {
-            path: destPath,
-            offset: 0,
-            dataBase64: '',
-            truncate: true,
-            finish: true,
-          });
-        } else {
-          while (offset < file.size) {
-            const slice = file.slice(offset, offset + chunkSize);
-            const buf = await slice.arrayBuffer();
-            const b64 = arrayBufferToBase64(buf);
-            const nextOffset = offset + slice.size;
-            await client.call('files.write_chunk', {
-              path: destPath,
-              offset,
-              dataBase64: b64,
-              truncate: offset === 0,
-              finish: nextOffset >= file.size,
-            });
-            offset = nextOffset;
-            const pct = Math.round((offset / file.size) * 100);
-            setTransferStatus(`Uploading ${file.name} (${pct}%)`);
-          }
-        }
-        notify(`Uploaded ${file.name}`, 'ok');
-      }
-      await loadDirectory(currentPath);
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'File upload failed');
-    } finally {
-      setTransferStatus(null);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
-
-  const handleCreateFolder = async () => {
-    const clean = newFolderName.trim().replace(/[/\\]/g, '');
-    if (!client || !clean) return;
-    try {
-      await client.call('files.mkdir', { path: `${currentPath.replace(/\/+$/, '')}/${clean}` });
-      setNewFolderName('');
-      setShowNewFolder(false);
-      await loadDirectory(currentPath);
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Failed to create folder');
-    }
-  };
-
-  const handleDeleteEntry = async (entry: DeviceFileEntry) => {
-    if (!client) return;
-    try {
-      await client.call('files.delete', { path: entry.path });
-      notify(`Deleted ${entry.name}`, 'info');
-      await loadDirectory(currentPath);
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : `Failed to delete ${entry.name}`);
-    }
-  };
-
   // Clipboard operations
-  const handlePullClipboard = async () => {
+  const handlePullClipboard = async (forceFocus = false) => {
     setClipboardBusy(true);
     try {
-      await pullClipboard(false);
+      await pullClipboard(false, forceFocus);
     } finally {
       setClipboardBusy(false);
     }
@@ -475,12 +385,6 @@ export const DeviceLinkPage: React.FC = () => {
       setErrorBanner(err instanceof Error ? err.message : `Failed to launch ${label}`);
     }
   };
-
-  const filteredFiles = useMemo(() => {
-    const q = fileFilter.trim().toLowerCase();
-    const list = q ? fileEntries.filter((f) => f.name.toLowerCase().includes(q)) : fileEntries;
-    return [...list].sort((a, b) => (a.isDir !== b.isDir ? (a.isDir ? -1 : 1) : a.name.localeCompare(b.name)));
-  }, [fileEntries, fileFilter]);
 
   const filteredApps = useMemo(() => {
     const q = appFilter.trim().toLowerCase();
@@ -524,6 +428,7 @@ export const DeviceLinkPage: React.FC = () => {
     { id: 'clipboard', label: 'Clipboard Vault', icon: Clipboard, badge: clipboardLogs.length || undefined },
     { id: 'files', label: 'File Explorer', icon: HardDrive },
     { id: 'apps', label: 'Apps Launcher', icon: AppWindow, badge: apps.length || undefined },
+    { id: 'phone-settings', label: 'Phone Settings', icon: Sliders },
     { id: 'activity', label: 'Activity & Relay', icon: Activity, badge: activityLogs.length || undefined },
   ];
 
@@ -919,7 +824,7 @@ export const DeviceLinkPage: React.FC = () => {
                     {apkStatus?.exists && (
                       <a
                         href="/api/device-link/apk?download=1"
-                        download="hackite-airlink-companion.apk"
+                        download="android-companian.apk"
                         className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono rounded-[3px] border border-[#45D6FF]/50 bg-[#45D6FF]/15 text-[#45D6FF] hover:bg-[#45D6FF]/25"
                       >
                         <Download className="w-3.5 h-3.5" />
@@ -1285,9 +1190,9 @@ export const DeviceLinkPage: React.FC = () => {
                         Every copied text from phone or pushed from Web is saved here.
                       </div>
                     ) : (
-                      clipboardLogs.slice(0, 5).map((c) => (
+                      clipboardLogs.slice(0, 5).map((c, idx) => (
                         <div
-                          key={c.id}
+                          key={`${c.id || c.ts}-${idx}`}
                           className="px-3 py-2 rounded-[3px] border border-[#1F2A23] bg-[#080A09] flex items-center justify-between gap-2"
                         >
                           <div className="min-w-0">
@@ -1379,15 +1284,27 @@ export const DeviceLinkPage: React.FC = () => {
                   <span className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
                     Shared Clipboard &amp; URL Push
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => void handlePullClipboard()}
-                    disabled={!isAttached || clipboardBusy}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#45D6FF] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Pull Phone</span>
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handlePullClipboard(true)}
+                      disabled={!isAttached || clipboardBusy}
+                      title="Briefly focus app on phone to capture latest clipboard and close instantly"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#A3FF6F]/40 bg-[#A3FF6F]/10 text-[#A3FF6F] hover:bg-[#A3FF6F]/20 disabled:opacity-40 cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${clipboardBusy ? 'animate-spin' : ''}`} />
+                      <span>Refresh</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handlePullClipboard(false)}
+                      disabled={!isAttached || clipboardBusy}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#45D6FF] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Pull Phone</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div
@@ -1502,196 +1419,19 @@ export const DeviceLinkPage: React.FC = () => {
 
           {/* SECTION 6: FILE EXPLORER */}
           {section === 'files' && (
-            <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {[
-                    { label: 'Root', path: rootPath },
-                    { label: 'Download', path: `${rootPath}/Download` },
-                    { label: 'DCIM', path: `${rootPath}/DCIM` },
-                    { label: 'Documents', path: `${rootPath}/Documents` },
-                    { label: 'Pictures', path: `${rootPath}/Pictures` },
-                    { label: 'Android/data', path: `${rootPath}/Android/data` },
-                    { label: 'Android/obb', path: `${rootPath}/Android/obb` },
-                  ].map((shortcut) => (
-                    <button
-                      key={shortcut.label}
-                      type="button"
-                      disabled={!isAttached}
-                      onClick={() => void loadDirectory(shortcut.path)}
-                      className={`px-2 py-1 text-[11px] font-mono rounded-[3px] border cursor-pointer disabled:opacity-40 ${
-                        currentPath === shortcut.path
-                          ? 'border-[#A3FF6F]/50 bg-[#A3FF6F]/10 text-[#A3FF6F]'
-                          : 'border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8]'
-                      }`}
-                    >
-                      {shortcut.label}
-                    </button>
-                  ))}
-                  {parentPath && (
-                    <button
-                      type="button"
-                      disabled={!isAttached}
-                      onClick={() => void loadDirectory(parentPath)}
-                      className="px-2 py-1 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#45D6FF] cursor-pointer disabled:opacity-40"
-                    >
-                      .. Up
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => void handleUploadFiles(e.target.files)}
-                  />
-                  <button
-                    type="button"
-                    disabled={!isAttached}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono rounded-[3px] bg-[#A3FF6F] text-[#030404] font-semibold disabled:opacity-40 cursor-pointer"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Upload</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!isAttached}
-                    onClick={() => setShowNewFolder((v) => !v)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] disabled:opacity-40 cursor-pointer"
-                  >
-                    <FolderPlus className="w-3.5 h-3.5" />
-                    <span>New Folder</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!isAttached}
-                    onClick={() => void loadDirectory(currentPath)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#84958B] disabled:opacity-40 cursor-pointer"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${filesBusy ? 'animate-spin' : ''}`} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-2">
-                <div className="flex-1 px-2.5 py-1.5 rounded-[3px] border border-[#1F2A23] bg-[#030404] text-xs font-mono text-[#E6F0E8] truncate">
-                  {currentPath}
-                </div>
-                <input
-                  type="text"
-                  value={fileFilter}
-                  onChange={(e) => setFileFilter(e.target.value)}
-                  placeholder="Filter files..."
-                  className="sm:w-56 bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2.5 py-1.5 text-xs font-mono text-[#E6F0E8]"
-                />
-              </div>
-
-              {showNewFolder && (
-                <div className="flex items-center gap-2 p-2.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09]">
-                  <input
-                    type="text"
-                    value={newFolderName}
-                    onChange={(e) => setNewFolderName(e.target.value)}
-                    placeholder="Folder name..."
-                    className="flex-1 bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2.5 py-1 text-xs font-mono text-[#E6F0E8]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void handleCreateFolder()}
-                    className="px-3 py-1 text-xs font-mono rounded-[3px] bg-[#A3FF6F] text-[#030404] font-semibold cursor-pointer"
-                  >
-                    Create
-                  </button>
-                </div>
-              )}
-
-              {transferStatus && (
-                <div className="px-3 py-2 rounded-[3px] border border-[#45D6FF]/40 bg-[#45D6FF]/10 text-xs font-mono text-[#45D6FF] flex items-center gap-2">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>{transferStatus}</span>
-                </div>
-              )}
-
-              <div className="overflow-x-auto border border-[#1F2A23] rounded-[3px]">
-                <table className="w-full text-left text-xs font-mono">
-                  <thead className="bg-[#080A09] border-b border-[#1F2A23] text-[#84958B] text-[10px] uppercase">
-                    <tr>
-                      <th className="py-2 px-3">Name</th>
-                      <th className="py-2 px-3">Size</th>
-                      <th className="py-2 px-3 hidden sm:table-cell">Modified</th>
-                      <th className="py-2 px-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#1F2A23]/60">
-                    {!isAttached ? (
-                      <tr>
-                        <td colSpan={4} className="py-6 text-center text-[#84958B]">
-                          Attach an online device to browse files.
-                        </td>
-                      </tr>
-                    ) : filteredFiles.length === 0 ? (
-                      <tr>
-                        <td colSpan={4} className="py-6 text-center text-[#84958B]">
-                          {filesBusy ? 'Reading device directory...' : 'Directory is empty'}
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredFiles.map((entry) => (
-                        <tr key={entry.path} className="hover:bg-[#121815]/60">
-                          <td className="py-2 px-3">
-                            {entry.isDir ? (
-                              <button
-                                type="button"
-                                onClick={() => void loadDirectory(entry.path)}
-                                className="inline-flex items-center gap-2 text-[#45D6FF] hover:underline cursor-pointer"
-                              >
-                                <Folder className="w-3.5 h-3.5 shrink-0" />
-                                <span>{entry.name}</span>
-                              </button>
-                            ) : (
-                              <span className="inline-flex items-center gap-2 text-[#E6F0E8]">
-                                <FileIcon className="w-3.5 h-3.5 text-[#84958B] shrink-0" />
-                                <span>{entry.name}</span>
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-2 px-3 text-[#84958B]">{entry.isDir ? '—' : formatBytes(entry.size)}</td>
-                          <td className="py-2 px-3 text-[#84958B] hidden sm:table-cell">
-                            {entry.modifiedAt ? formatTime(entry.modifiedAt) : '—'}
-                          </td>
-                          <td className="py-2 px-3 text-right">
-                            <div className="inline-flex items-center gap-1.5">
-                              {!entry.isDir && (
-                                <button
-                                  type="button"
-                                  onClick={() => void handleDownloadFile(entry)}
-                                  title="Download file"
-                                  className="p-1 rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[#A3FF6F] cursor-pointer"
-                                >
-                                  <Download className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteEntry(entry)}
-                                title="Delete"
-                                className="p-1 rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[#FF6B6B] cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <AirLinkFileExplorer
+              client={client}
+              isAttached={isAttached}
+              currentPath={currentPath}
+              parentPath={parentPath}
+              rootPath={rootPath}
+              storageRoots={storageRoots}
+              fileEntries={fileEntries}
+              filesBusy={filesBusy}
+              loadDirectory={loadDirectory}
+              setErrorBanner={setErrorBanner}
+              notify={notify}
+            />
           )}
 
           {/* SECTION 7: APPS LAUNCHER */}
@@ -1741,9 +1481,9 @@ export const DeviceLinkPage: React.FC = () => {
                     {appsBusy ? 'Enumerating installed packages...' : 'Click Load to fetch installed apps.'}
                   </div>
                 ) : (
-                  filteredApps.map((app) => (
+                  filteredApps.map((app, idx) => (
                     <div
-                      key={app.packageName}
+                      key={`${app.packageName}-${idx}`}
                       className="px-3 py-2 rounded-[3px] border border-[#1F2A23] bg-[#080A09] flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
@@ -1768,6 +1508,9 @@ export const DeviceLinkPage: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* SECTION 7B: PHONE SETTINGS */}
+          {section === 'phone-settings' && <AirLinkPhoneSettingsPanel />}
 
           {/* SECTION 8: ACTIVITY TIMELINE, SAVED DEVICES & RELAY/QR PAIRING */}
           {section === 'activity' && (
@@ -1850,11 +1593,11 @@ export const DeviceLinkPage: React.FC = () => {
                         {relayInfo.publicWsUrl} (Any Network)
                       </button>
                     )}
-                    {relayInfo.lanIps.map((ip) => {
+                    {relayInfo.lanIps.map((ip, idx) => {
                       const c = `ws://${ip}:${relayInfo.relayPort}`;
                       return (
                         <button
-                          key={ip}
+                          key={`${ip}-${idx}`}
                           type="button"
                           onClick={() => setWsUrl(c, true)}
                           className={`px-2 py-0.5 text-[10px] font-mono rounded-[2px] border cursor-pointer ${
@@ -1933,7 +1676,7 @@ export const DeviceLinkPage: React.FC = () => {
                     {apkStatus?.exists && (
                       <a
                         href="/api/device-link/apk?download=1"
-                        download="hackite-airlink-companion.apk"
+                        download="android-companian.apk"
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono rounded-[3px] border border-[#45D6FF]/50 bg-[#45D6FF]/15 text-[#45D6FF] hover:bg-[#45D6FF]/25"
                       >
                         <Download className="w-3.5 h-3.5" />

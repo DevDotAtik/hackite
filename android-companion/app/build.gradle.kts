@@ -20,11 +20,11 @@ fun airlinkConfigValue(key: String, defaultValue: String = ""): String {
 }
 
 android {
-    namespace = "com.hackite.airlink"
+    namespace = "com.android.airlink"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.hackite.airlink"
+        applicationId = "com.android.airlink"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

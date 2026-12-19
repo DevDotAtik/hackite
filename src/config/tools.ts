@@ -285,6 +285,19 @@ export const TOOLS: ToolDefinition[] = [
     shortcutCode: 'P-03',
   },
   {
+    id: 'route-discovery',
+    name: 'Sitemap & Route Finder',
+    shortName: 'Route Finder',
+    category: 'pentest',
+    description:
+      'Discover same-origin sitemap URLs and inventory common API routes with bounded, read-only GET requests.',
+    icon: 'Waypoints',
+    tags: ['sitemap', 'api', 'routes', 'endpoint', 'discovery', 'recon'],
+    mode: 'live-free',
+    providers: ['Robots.txt', 'Public sitemaps', 'Common route list'],
+    shortcutCode: 'P-04',
+  },
+  {
     id: 'security-headers',
     name: 'Security Headers',
     shortName: 'Sec Headers',
@@ -295,7 +308,7 @@ export const TOOLS: ToolDefinition[] = [
     tags: ['csp', 'hsts', 'headers', 'cors', 'hardening', 'owasp', 'mozilla', 'observatory'],
     mode: 'live-free',
     providers: ['Globalping Probes', 'MDN Observatory v2', 'HackerTarget'],
-    shortcutCode: 'P-04',
+    shortcutCode: 'P-05',
   },
   {
     id: 'ssl-checker',
@@ -308,7 +321,7 @@ export const TOOLS: ToolDefinition[] = [
     tags: ['ssl', 'tls', 'https', 'certificate', 'x509', 'cipher', 'globalping'],
     mode: 'live-free',
     providers: ['Globalping TLS Probe', 'Cert Spotter CT'],
-    shortcutCode: 'P-05',
+    shortcutCode: 'P-06',
   },
   {
     id: 'web-checklist',
@@ -321,7 +334,7 @@ export const TOOLS: ToolDefinition[] = [
     tags: ['owasp', 'checklist', 'pentest', 'audit', 'methodology', 'notes'],
     mode: 'local',
     providers: ['Browser LocalStorage'],
-    shortcutCode: 'P-06',
+    shortcutCode: 'P-07',
   },
   {
     id: 'active-port-scanner',
@@ -339,7 +352,7 @@ export const TOOLS: ToolDefinition[] = [
     cliAlternative: 'nmap -sS -sV -Pn --top-ports 1000 <target>',
     alternativeToolId: 'port-scanner',
     alternativeLabel: 'Open Passive Port Scanner (Shodan)',
-    shortcutCode: 'P-07',
+    shortcutCode: 'P-08',
   },
   {
     id: 'malware-sandbox',
@@ -357,7 +370,7 @@ export const TOOLS: ToolDefinition[] = [
     alternativeToolId: 'hash-generator',
     alternativeLabel: 'Hash File Offline (SHA-256)',
     alternativeUrl: 'https://www.virustotal.com/gui/home/search',
-    shortcutCode: 'P-08',
+    shortcutCode: 'P-09',
   },
 
   // NETWORK

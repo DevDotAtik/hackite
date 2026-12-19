@@ -1,4 +1,4 @@
-package com.hackite.airlink
+package com.android.airlink
 
 import android.content.ContentValues
 import android.content.Context

@@ -1,4 +1,4 @@
-package com.hackite.airlink
+package com.android.airlink
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -16,11 +16,14 @@ import android.hardware.camera2.params.OutputConfiguration
 import android.hardware.camera2.params.SessionConfiguration
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.AudioFormat
+import android.media.AudioRecord
 import android.media.ImageReader
 import android.media.MediaRecorder
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
+import android.os.Environment
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Base64
@@ -43,6 +46,10 @@ class CameraStreamer(private val context: Context) {
     private var cameraDevice: CameraDevice? = null
     private var captureSession: CameraCaptureSession? = null
     private var imageReader: ImageReader? = null
+    private var mediaRecorder: MediaRecorder? = null
+    private var mp4File: File? = null
+    private var mp4StartedAt: Long = 0L
+    private var mp4HasAudio: Boolean = false
     private val running = AtomicBoolean(false)
     private val lastFrameAt = AtomicLong(0L)
     @Volatile
@@ -57,6 +64,8 @@ class CameraStreamer(private val context: Context) {
         quality: Int,
         maxDimension: Int = 720,
         skipInitialFrames: Int = 0,
+        recordMp4: Boolean = false,
+        withAudio: Boolean = false,
         onError: ((String) -> Unit)? = null,
         onFrame: (JSONObject) -> Unit
     ) {
@@ -86,6 +95,64 @@ class CameraStreamer(private val context: Context) {
         var seenFrames = 0
         val reader = ImageReader.newInstance(targetSize.width, targetSize.height, ImageFormat.JPEG, 2)
         imageReader = reader
+
+        var recorderSurface: Surface? = null
+        if (recordMp4) {
+            try {
+                val moviesRoot = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
+                val outDir = if (moviesRoot != null && (moviesRoot.exists() || moviesRoot.mkdirs()) && moviesRoot.canWrite()) {
+                    File(moviesRoot, "AirLink")
+                } else {
+                    File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir, "AirLink")
+                }
+                outDir.mkdirs()
+                val outFile = File(outDir, "airlink_cam_${System.currentTimeMillis()}.mp4")
+                val hasMicPerm = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
+                val recordAudio = withAudio && hasMicPerm
+                val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    MediaRecorder(context)
+                } else {
+                    @Suppress("DEPRECATION")
+                    MediaRecorder()
+                }
+                if (recordAudio) {
+                    mr.setAudioSource(MediaRecorder.AudioSource.MIC)
+                }
+                mr.setVideoSource(MediaRecorder.VideoSource.SURFACE)
+                mr.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                val recW = (targetSize.width / 16) * 16
+                val recH = (targetSize.height / 16) * 16
+                mr.setVideoSize(recW.coerceAtLeast(320), recH.coerceAtLeast(240))
+                mr.setVideoFrameRate(24)
+                mr.setVideoEncodingBitRate(2_200_000)
+                mr.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+                if (recordAudio) {
+                    mr.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                    mr.setAudioSamplingRate(44100)
+                    mr.setAudioEncodingBitRate(96000)
+                    mr.setAudioChannels(1)
+                }
+                mr.setOrientationHint(jpegOrientation)
+                mr.setOutputFile(outFile.absolutePath)
+                mr.prepare()
+                mediaRecorder = mr
+                mp4File = outFile
+                mp4HasAudio = recordAudio
+                mp4StartedAt = System.currentTimeMillis()
+                recorderSurface = mr.surface
+            } catch (_: Throwable) {
+                try {
+                    mediaRecorder?.reset()
+                    mediaRecorder?.release()
+                } catch (_: Throwable) {
+                }
+                mediaRecorder = null
+                mp4File?.delete()
+                mp4File = null
+                recorderSurface = null
+            }
+        }
         reader.setOnImageAvailableListener({ r ->
             val img = try {
                 r.acquireLatestImage()
@@ -126,6 +193,8 @@ class CameraStreamer(private val context: Context) {
                 cameraDevice = camera
                 try {
                     val surface = reader.surface
+                    val targets = mutableListOf(surface)
+                    recorderSurface?.let { targets.add(it) }
                     val sessionCallback = object : CameraCaptureSession.StateCallback() {
                         override fun onConfigured(session: CameraCaptureSession) {
                             if (!running.get()) {
@@ -134,8 +203,13 @@ class CameraStreamer(private val context: Context) {
                             }
                             captureSession = session
                             try {
-                                val req = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
-                                    addTarget(surface)
+                                val template = if (recorderSurface != null) {
+                                    CameraDevice.TEMPLATE_RECORD
+                                } else {
+                                    CameraDevice.TEMPLATE_PREVIEW
+                                }
+                                val req = camera.createCaptureRequest(template).apply {
+                                    for (t in targets) addTarget(t)
                                     set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
                                     set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
                                     set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_AUTO)
@@ -143,6 +217,13 @@ class CameraStreamer(private val context: Context) {
                                     set(CaptureRequest.JPEG_QUALITY, jpegQuality)
                                 }.build()
                                 session.setRepeatingRequest(req, null, h)
+                                if (recorderSurface != null) {
+                                    try {
+                                        mediaRecorder?.start()
+                                        mp4StartedAt = System.currentTimeMillis()
+                                    } catch (_: Throwable) {
+                                    }
+                                }
                             } catch (t: Throwable) {
                                 onError?.invoke(t.message ?: "Failed to start camera preview")
                                 stop()
@@ -158,14 +239,14 @@ class CameraStreamer(private val context: Context) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                         val config = SessionConfiguration(
                             SessionConfiguration.SESSION_REGULAR,
-                            listOf(OutputConfiguration(surface)),
+                            targets.map { OutputConfiguration(it) },
                             { runnable -> h.post(runnable) },
                             sessionCallback
                         )
                         camera.createCaptureSession(config)
                     } else {
                         @Suppress("DEPRECATION")
-                        camera.createCaptureSession(listOf(surface), sessionCallback, h)
+                        camera.createCaptureSession(targets, sessionCallback, h)
                     }
                 } catch (t: Throwable) {
                     onError?.invoke(t.message ?: "Camera session setup failed")
@@ -241,7 +322,7 @@ class CameraStreamer(private val context: Context) {
         return captured ?: throw IllegalStateException(errMsg ?: "Timed out capturing camera frame")
     }
 
-    fun stop() {
+    fun stop(): JSONObject? {
         running.set(false)
         latestFrame = null
         try {
@@ -259,12 +340,51 @@ class CameraStreamer(private val context: Context) {
         } catch (_: Throwable) {
         }
         imageReader = null
+
+        var recordedMeta: JSONObject? = null
+        val mr = mediaRecorder
+        val file = mp4File
+        val started = mp4StartedAt
+        val hasAud = mp4HasAudio
+        mediaRecorder = null
+        mp4File = null
+        mp4StartedAt = 0L
+        mp4HasAudio = false
+        if (mr != null) {
+            try {
+                mr.stop()
+            } catch (_: Throwable) {
+            }
+            try {
+                mr.reset()
+            } catch (_: Throwable) {
+            }
+            try {
+                mr.release()
+            } catch (_: Throwable) {
+            }
+            if (file != null && file.exists() && file.length() > 1024L) {
+                val now = System.currentTimeMillis()
+                recordedMeta = JSONObject()
+                    .put("id", "$now-mp4")
+                    .put("path", file.absolutePath)
+                    .put("fileName", file.name)
+                    .put("sizeBytes", file.length())
+                    .put("durationMs", (now - started).coerceAtLeast(500L))
+                    .put("hasAudio", hasAud)
+                    .put("ts", now)
+            } else {
+                file?.delete()
+            }
+        }
+
         try {
             thread?.quitSafely()
         } catch (_: Throwable) {
         }
         thread = null
         handler = null
+        return recordedMeta
     }
 
     private fun selectCameraId(cm: CameraManager, facing: String): String? {
@@ -689,5 +809,94 @@ class AudioRecorderController(private val context: Context) {
         if (discard) {
             file?.delete()
         }
+    }
+}
+
+class AudioLiveStreamer(private val context: Context) {
+    private val running = AtomicBoolean(false)
+    private var workerThread: Thread? = null
+    private var audioRecord: AudioRecord? = null
+
+    @SuppressLint("MissingPermission")
+    fun start(onChunk: (JSONObject) -> Unit): Boolean {
+        stop()
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return false
+        }
+        val sampleRate = 16000
+        val minBuf = AudioRecord.getMinBufferSize(
+            sampleRate,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        ).coerceAtLeast(sampleRate / 2)
+        val chunkBytes = (sampleRate * 2) / 5 // ~200ms PCM16 chunk (6400 bytes)
+        val rec = try {
+            AudioRecord(
+                MediaRecorder.AudioSource.MIC,
+                sampleRate,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                minBuf.coerceAtLeast(chunkBytes * 2)
+            )
+        } catch (_: Throwable) {
+            return false
+        }
+        if (rec.state != AudioRecord.STATE_INITIALIZED) {
+            try { rec.release() } catch (_: Throwable) {}
+            return false
+        }
+
+        audioRecord = rec
+        running.set(true)
+        try {
+            rec.startRecording()
+        } catch (_: Throwable) {
+            stop()
+            return false
+        }
+
+        workerThread = Thread({
+            val buf = ByteArray(chunkBytes)
+            while (running.get()) {
+                val read = try {
+                    rec.read(buf, 0, buf.size)
+                } catch (_: Throwable) {
+                    -1
+                }
+                if (read > 0 && running.get()) {
+                    val slice = if (read == buf.size) buf else buf.copyOf(read)
+                    val payload = JSONObject()
+                        .put("dataBase64", Base64.encodeToString(slice, Base64.NO_WRAP))
+                        .put("sampleRate", sampleRate)
+                        .put("channels", 1)
+                        .put("ts", System.currentTimeMillis())
+                    onChunk(payload)
+                } else if (read < 0) {
+                    break
+                }
+            }
+        }, "AirLinkLiveAudio").apply { start() }
+        return true
+    }
+
+    fun stop() {
+        running.set(false)
+        val rec = audioRecord
+        audioRecord = null
+        try {
+            rec?.stop()
+        } catch (_: Throwable) {
+        }
+        try {
+            rec?.release()
+        } catch (_: Throwable) {
+        }
+        try {
+            workerThread?.interrupt()
+        } catch (_: Throwable) {
+        }
+        workerThread = null
     }
 }

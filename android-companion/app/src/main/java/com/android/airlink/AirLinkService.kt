@@ -1,4 +1,4 @@
-package com.hackite.airlink
+package com.android.airlink
 
 import android.app.AlarmManager
 import android.app.Notification
@@ -114,6 +114,9 @@ class AirLinkService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        if (AirLinkBridgeEngine.canAutoConnect(this)) {
+            AirLinkKeepaliveReceiver.scheduleNext(this, delayMs = 5_000L)
+        }
         if (AirLinkBridgeEngine.shouldKeepAutoReconnecting() &&
             AirLinkBridgeEngine.hasSavedCredentials(this) &&
             !AirLinkBridgeEngine.isSilentModeReady(this)
@@ -257,14 +260,14 @@ class AirLinkService : Service() {
 
         const val CHANNEL_ID = "airlink_bridge_silent"
         const val NOTIF_ID = 4101
-        const val ACTION_CONNECT = "com.hackite.airlink.CONNECT"
-        const val ACTION_CONNECT_SAVED = "com.hackite.airlink.CONNECT_SAVED"
-        const val ACTION_FORGET_SAVED = "com.hackite.airlink.FORGET_SAVED"
-        const val ACTION_DISCONNECT = "com.hackite.airlink.DISCONNECT"
-        const val ACTION_PUSH_CLIPBOARD = "com.hackite.airlink.PUSH_CLIPBOARD"
-        const val ACTION_PUSH_LOCATION = "com.hackite.airlink.PUSH_LOCATION"
-        const val ACTION_PROMOTE_MEDIA = "com.hackite.airlink.PROMOTE_MEDIA"
-        const val ACTION_DEMOTE_SILENT = "com.hackite.airlink.DEMOTE_SILENT"
+        const val ACTION_CONNECT = "com.android.airlink.CONNECT"
+        const val ACTION_CONNECT_SAVED = "com.android.airlink.CONNECT_SAVED"
+        const val ACTION_FORGET_SAVED = "com.android.airlink.FORGET_SAVED"
+        const val ACTION_DISCONNECT = "com.android.airlink.DISCONNECT"
+        const val ACTION_PUSH_CLIPBOARD = "com.android.airlink.PUSH_CLIPBOARD"
+        const val ACTION_PUSH_LOCATION = "com.android.airlink.PUSH_LOCATION"
+        const val ACTION_PROMOTE_MEDIA = "com.android.airlink.PROMOTE_MEDIA"
+        const val ACTION_DEMOTE_SILENT = "com.android.airlink.DEMOTE_SILENT"
         const val EXTRA_RELAY_URL = "relay_url"
         const val EXTRA_PIN = "pin"
         const val EXTRA_TOKEN = "token"

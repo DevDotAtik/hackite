@@ -1,17 +1,30 @@
-package com.hackite.airlink
+package com.android.airlink
 
 import android.Manifest
 import android.app.ActivityManager
 import android.app.AppOpsManager
+import android.app.NotificationManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.pdf.PdfRenderer
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
+import android.media.ExifInterface
+import android.media.MediaMetadataRetriever
+import android.media.ThumbnailUtils
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -21,25 +34,34 @@ import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import android.os.Process
 import android.os.StatFs
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Base64
+import android.util.Size
 import android.webkit.MimeTypeMap
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.RandomAccessFile
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.nio.file.Files
+import java.nio.file.attribute.BasicFileAttributes
+import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -399,6 +421,9 @@ object FileController {
                     put("isDir", isDir)
                     put("size", size)
                     put("modifiedAt", modifiedAt)
+                    put("canRead", true)
+                    put("canWrite", true)
+                    put("isHidden", name.startsWith("."))
                     if (!isDir && !mime.isNullOrBlank()) put("mime", mime)
                 })
             }
@@ -480,7 +505,7 @@ object FileController {
         return if (candidate.isAbsolute) candidate else File(root, requestedPath)
     }
 
-    fun list(context: Context, requestedPath: String?): JSONObject {
+    fun list(context: Context, requestedPath: String?, offset: Int = 0, limit: Int = 0): JSONObject {
         val root = rootDir(context)
         val dir = resolveSafe(context, requestedPath)
         val rel = relativePath(context, dir.absolutePath)
@@ -546,26 +571,353 @@ object FileController {
         val children = rawFiles?.toList().orEmpty()
             .sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
 
+        val totalEntries = children.size
+        val safeOffset = offset.coerceAtLeast(0).coerceAtMost(totalEntries)
+        val slice = if (limit > 0) {
+            children.subList(safeOffset, (safeOffset + limit).coerceAtMost(totalEntries))
+        } else {
+            children
+        }
+        val hasMore = limit > 0 && (safeOffset + slice.size) < totalEntries
+
         val arr = JSONArray()
-        for (f in children) {
-            val ext = f.extension.lowercase()
-            val mime = if (f.isDirectory) null else MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
-            arr.put(JSONObject().apply {
-                put("name", f.name)
-                put("path", f.absolutePath)
-                put("isDir", f.isDirectory)
-                put("size", if (f.isDirectory) 0L else f.length())
-                put("modifiedAt", f.lastModified())
-                if (mime != null) put("mime", mime)
-            })
+        for (f in slice) {
+            arr.put(fileToEntryJson(f, includeAccess = false))
         }
 
-        val parent = if (dir.absolutePath == root.absolutePath) null else dir.parentFile?.absolutePath
+        val parent = if (dir.absolutePath == "/" || dir.absolutePath.isEmpty()) null else (dir.parentFile?.absolutePath ?: "/")
         return JSONObject().apply {
             put("path", dir.absolutePath)
             put("parent", parent ?: JSONObject.NULL)
             put("rootPath", root.absolutePath)
+            put("totalEntries", totalEntries)
+            put("offset", safeOffset)
+            put("hasMore", hasMore)
+            if (safeOffset == 0) {
+                put("roots", collectStorageRoots(context, root))
+            }
             put("entries", arr)
+        }
+    }
+
+    private fun collectStorageRoots(context: Context, primaryRoot: File): JSONArray {
+        val arr = JSONArray()
+        val seen = HashSet<String>()
+        fun addRoot(label: String, file: File?) {
+            if (file == null || !file.exists() || !file.canRead()) return
+            val path = file.absolutePath.trimEnd('/').ifEmpty { "/" }
+            if (!seen.add(path)) return
+            arr.put(JSONObject().apply {
+                put("label", label)
+                put("path", path)
+                put("writable", file.canWrite())
+            })
+        }
+        addRoot("Internal", primaryRoot)
+        try {
+            val extDirs = context.getExternalFilesDirs(null)
+            var sdIndex = 1
+            for (d in extDirs) {
+                val p = d?.absolutePath ?: continue
+                val idx = p.indexOf("/Android/data/")
+                if (idx > 0) {
+                    val volRoot = File(p.substring(0, idx))
+                    if (volRoot.absolutePath.trimEnd('/') != primaryRoot.absolutePath.trimEnd('/')) {
+                        addRoot("SD/USB ${sdIndex++}", volRoot)
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        addRoot("Storage", File("/storage"))
+        addRoot("System /", File("/"))
+        return arr
+    }
+
+    private fun fileToEntryJson(f: File, includeAccess: Boolean = true): JSONObject {
+        var isDir = false
+        var size = 0L
+        var modifiedAt = 0L
+        try {
+            val attrs = Files.readAttributes(f.toPath(), BasicFileAttributes::class.java)
+            isDir = attrs.isDirectory
+            size = if (isDir) 0L else attrs.size()
+            modifiedAt = attrs.lastModifiedTime().toMillis()
+        } catch (_: Throwable) {
+            isDir = f.isDirectory
+            size = if (isDir) 0L else f.length()
+            modifiedAt = f.lastModified()
+        }
+        val ext = if (isDir) "" else f.extension.lowercase()
+        val mime = if (isDir) null else MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+        return JSONObject().apply {
+            put("name", f.name)
+            put("path", f.absolutePath)
+            put("isDir", isDir)
+            put("size", size)
+            put("modifiedAt", modifiedAt)
+            if (includeAccess) {
+                put("canRead", f.canRead())
+                put("canWrite", f.canWrite())
+            }
+            put("isHidden", f.name.startsWith("."))
+            if (mime != null) put("mime", mime)
+        }
+    }
+
+    fun rename(context: Context, path: String, newName: String): JSONObject {
+        val cleanName = newName.trim().replace("/", "").replace("\\", "")
+        if (cleanName.isEmpty()) throw IllegalArgumentException("Invalid new name")
+        val target = resolveSafe(context, path)
+        if (target.exists()) {
+            val dest = File(target.parentFile, cleanName)
+            if (dest.exists()) throw IllegalStateException("Destination already exists: ${dest.name}")
+            if (target.renameTo(dest)) {
+                return JSONObject().put("renamed", true).put("path", dest.absolutePath)
+            }
+        }
+        val rel = relativePath(context, target.absolutePath)
+        val safMatch = if (rel != null) findSafMatch(context, rel, requireWrite = true) else null
+        if (safMatch != null) {
+            val docUri = DocumentsContract.buildDocumentUriUsingTree(safMatch.treeUri, safMatch.targetDocId)
+            val renamedUri = DocumentsContract.renameDocument(context.contentResolver, docUri, cleanName)
+            if (renamedUri != null) {
+                return JSONObject().put("renamed", true).put("path", File(target.parentFile, cleanName).absolutePath)
+            }
+        }
+        throw IllegalStateException("Unable to rename: ${target.name}")
+    }
+
+    fun copy(context: Context, srcPath: String, destPath: String): JSONObject {
+        val src = resolveSafe(context, srcPath)
+        val dest = resolveSafe(context, destPath)
+        if (!src.exists()) throw IllegalArgumentException("Source does not exist: ${src.absolutePath}")
+        if (dest.exists()) throw IllegalStateException("Destination already exists: ${dest.absolutePath}")
+        dest.parentFile?.mkdirs()
+        if (src.isDirectory) {
+            src.copyRecursively(dest, overwrite = false)
+        } else {
+            src.copyTo(dest, overwrite = false)
+        }
+        return JSONObject().put("copied", true).put("path", dest.absolutePath)
+    }
+
+    fun move(context: Context, srcPath: String, destPath: String): JSONObject {
+        val src = resolveSafe(context, srcPath)
+        val dest = resolveSafe(context, destPath)
+        if (!src.exists()) throw IllegalArgumentException("Source does not exist: ${src.absolutePath}")
+        if (dest.exists()) throw IllegalStateException("Destination already exists: ${dest.absolutePath}")
+        dest.parentFile?.mkdirs()
+        if (src.renameTo(dest)) {
+            return JSONObject().put("moved", true).put("path", dest.absolutePath)
+        }
+        if (src.isDirectory) {
+            src.copyRecursively(dest, overwrite = false)
+            src.deleteRecursively()
+        } else {
+            src.copyTo(dest, overwrite = false)
+            src.delete()
+        }
+        return JSONObject().put("moved", true).put("path", dest.absolutePath)
+    }
+
+    fun stat(context: Context, path: String): JSONObject {
+        val f = resolveSafe(context, path)
+        if (!f.exists()) throw IllegalArgumentException("Path does not exist: ${f.absolutePath}")
+        val obj = fileToEntryJson(f)
+        if (f.isDirectory) {
+            obj.put("childCount", f.listFiles()?.size ?: 0)
+        } else if (f.canRead() && f.length() <= 32L * 1024L * 1024L) {
+            try {
+                val md5 = MessageDigest.getInstance("MD5")
+                val sha256 = MessageDigest.getInstance("SHA-256")
+                val buf = ByteArray(16 * 1024)
+                FileInputStream(f).use { fis ->
+                    while (true) {
+                        val n = fis.read(buf)
+                        if (n <= 0) break
+                        md5.update(buf, 0, n)
+                        sha256.update(buf, 0, n)
+                    }
+                }
+                obj.put("md5", md5.digest().joinToString("") { "%02x".format(it) })
+                obj.put("sha256", sha256.digest().joinToString("") { "%02x".format(it) })
+            } catch (_: Throwable) {
+            }
+        }
+        return obj
+    }
+
+    fun search(context: Context, basePath: String?, query: String, maxResults: Int): JSONObject {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return JSONObject().put("entries", JSONArray())
+        val startDir = resolveSafe(context, basePath)
+        if (!startDir.exists() || !startDir.isDirectory) {
+            throw IllegalArgumentException("Search root inaccessible: ${startDir.absolutePath}")
+        }
+        val cap = maxResults.coerceIn(1, 200)
+        val deadline = System.currentTimeMillis() + 4500L
+        val results = JSONArray()
+        val queue = ArrayDeque<File>()
+        queue.add(startDir)
+        while (queue.isNotEmpty() && results.length() < cap && System.currentTimeMillis() < deadline) {
+            val dir = queue.removeFirst()
+            val children = dir.listFiles() ?: continue
+            for (child in children) {
+                if (child.name.lowercase().contains(q)) {
+                    results.put(fileToEntryJson(child))
+                    if (results.length() >= cap) break
+                }
+                if (child.isDirectory && !child.name.startsWith(".")) {
+                    queue.addLast(child)
+                }
+            }
+        }
+        return JSONObject().apply {
+            put("path", startDir.absolutePath)
+            put("query", query)
+            put("entries", results)
+        }
+    }
+
+    fun thumbnailsBatch(context: Context, paths: JSONArray?, maxSize: Int): JSONObject {
+        val out = JSONArray()
+        if (paths == null) return JSONObject().put("thumbnails", out)
+        val count = paths.length().coerceAtMost(12)
+        for (i in 0 until count) {
+            val p = paths.optString(i, "").trim()
+            if (p.isEmpty()) continue
+            try {
+                out.put(thumbnail(context, p, maxSize))
+            } catch (_: Throwable) {
+                // Skip individual missing/unsupported items without failing batch
+            }
+        }
+        return JSONObject().put("thumbnails", out)
+    }
+
+    fun thumbnail(context: Context, path: String, maxSize: Int): JSONObject {
+        val f = resolveSafe(context, path)
+        if (!f.exists() || !f.isFile || !f.canRead()) {
+            throw IllegalArgumentException("File not readable for thumbnail: ${f.absolutePath}")
+        }
+        val targetPx = maxSize.coerceIn(48, 320)
+        val ext = f.extension.lowercase()
+        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+        var bmp: Bitmap? = null
+
+        try {
+            when {
+                mime.startsWith("image/") || ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp") -> {
+                    // Fast path: extract embedded EXIF thumbnail (~2ms vs decoding 48MP photos)
+                    if (ext == "jpg" || ext == "jpeg") {
+                        try {
+                            val exifBytes = ExifInterface(f.absolutePath).thumbnailBytes
+                            if (exifBytes != null && exifBytes.isNotEmpty()) {
+                                bmp = BitmapFactory.decodeByteArray(exifBytes, 0, exifBytes.size)
+                            }
+                        } catch (_: Throwable) {
+                        }
+                    }
+                    if (bmp == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        try {
+                            bmp = ThumbnailUtils.createImageThumbnail(f, Size(targetPx, targetPx), null)
+                        } catch (_: Throwable) {
+                        }
+                    }
+                    if (bmp == null) {
+                        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(f.absolutePath, opts)
+                        var sample = 1
+                        while ((opts.outWidth / sample) > targetPx * 2 || (opts.outHeight / sample) > targetPx * 2) {
+                            sample *= 2
+                        }
+                        val decodeOpts = BitmapFactory.Options().apply {
+                            inSampleSize = sample
+                            inPreferredConfig = Bitmap.Config.RGB_565
+                        }
+                        bmp = BitmapFactory.decodeFile(f.absolutePath, decodeOpts)
+                    }
+                }
+                mime.startsWith("video/") || ext in setOf("mp4", "mkv", "webm", "mov", "3gp", "avi") -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        try {
+                            bmp = ThumbnailUtils.createVideoThumbnail(f, Size(targetPx, targetPx), null)
+                        } catch (_: Throwable) {
+                        }
+                    }
+                    if (bmp == null) {
+                        val mmr = MediaMetadataRetriever()
+                        try {
+                            mmr.setDataSource(f.absolutePath)
+                            bmp = mmr.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                                ?: mmr.getFrameAtTime(0L)
+                        } finally {
+                            try { mmr.release() } catch (_: Throwable) {}
+                        }
+                    }
+                }
+                ext == "pdf" -> {
+                    ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)?.use { pfd ->
+                        PdfRenderer(pfd).use { renderer ->
+                            if (renderer.pageCount > 0) {
+                                renderer.openPage(0).use { page ->
+                                    val scale = minOf(targetPx.toFloat() / page.width, targetPx.toFloat() / page.height, 1.5f)
+                                    val w = (page.width * scale).toInt().coerceAtLeast(1)
+                                    val h = (page.height * scale).toInt().coerceAtLeast(1)
+                                    val outBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                                    outBmp.eraseColor(android.graphics.Color.WHITE)
+                                    page.render(outBmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                    bmp = outBmp
+                                }
+                            }
+                        }
+                    }
+                }
+                ext == "apk" -> {
+                    val pm = context.packageManager
+                    val info = pm.getPackageArchiveInfo(f.absolutePath, 0)
+                    val appInfo = info?.applicationInfo
+                    if (appInfo != null) {
+                        appInfo.sourceDir = f.absolutePath
+                        appInfo.publicSourceDir = f.absolutePath
+                        val drawable = appInfo.loadIcon(pm)
+                        val outBmp = Bitmap.createBitmap(targetPx, targetPx, Bitmap.Config.ARGB_8888)
+                        val canvas = Canvas(outBmp)
+                        drawable.setBounds(0, 0, targetPx, targetPx)
+                        drawable.draw(canvas)
+                        bmp = outBmp
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            bmp = null
+        }
+
+        val srcBmp = bmp ?: throw IllegalStateException("No thumbnail available for ${f.name}")
+        val scale = minOf(targetPx.toFloat() / srcBmp.width, targetPx.toFloat() / srcBmp.height, 1f)
+        val scaled = if (scale < 1f) {
+            val w = (srcBmp.width * scale).toInt().coerceAtLeast(1)
+            val h = (srcBmp.height * scale).toInt().coerceAtLeast(1)
+            Bitmap.createScaledBitmap(srcBmp, w, h, true).also {
+                if (it !== srcBmp) srcBmp.recycle()
+            }
+        } else {
+            srcBmp
+        }
+
+        val baos = ByteArrayOutputStream()
+        scaled.compress(Bitmap.CompressFormat.JPEG, 68, baos)
+        val w = scaled.width
+        val h = scaled.height
+        scaled.recycle()
+
+        return JSONObject().apply {
+            put("path", f.absolutePath)
+            put("mime", "image/jpeg")
+            put("width", w)
+            put("height", h)
+            put("dataBase64", Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP))
         }
     }
 
@@ -603,7 +955,7 @@ object FileController {
 
     fun readChunk(context: Context, path: String, offset: Long, length: Int): JSONObject {
         val file = resolveSafe(context, path)
-        val safeLen = length.coerceIn(1, 512 * 1024)
+        val safeLen = length.coerceIn(1, 1024 * 1024)
         if (file.exists() && file.isFile && file.canRead()) {
             val total = file.length()
             RandomAccessFile(file, "r").use { raf ->
@@ -768,6 +1120,124 @@ object FileController {
             put("path", file.absolutePath)
         }
     }
+
+    /**
+     * Launches Android's built-in DocumentsUI system file manager directly (the same
+     * mechanism used by Files shortcut apps such as com.marc.files), allowing on-device
+     * interactive browsing of Android/data and Android/obb on Android 13+.
+     */
+    fun openSystemFilesUi(context: Context, requestedPath: String? = null): JSONObject {
+        val pm = context.packageManager
+        val raw = requestedPath?.trim().orEmpty()
+        val rootPath = rootDir(context).absolutePath.trimEnd('/')
+        val cleanRel = when {
+            raw.isEmpty() || raw == "/" || raw == "/sdcard" || raw == rootPath -> ""
+            raw.startsWith("/") -> relativePath(context, raw)?.trim('/') ?: raw.trim('/')
+            else -> raw.trim('/')
+        }
+
+        val installedDocUiPkgs = listOf(
+            "com.google.android.documentsui",
+            "com.android.documentsui"
+        ).filter { pkg ->
+            try {
+                pm.getPackageInfo(pkg, 0)
+                true
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        val candidates = mutableListOf<Pair<String, Intent>>()
+        val rootUri = DocumentsContract.buildRootUri(EXTERNAL_STORAGE_AUTHORITY, "primary")
+
+        if (cleanRel.isNotEmpty()) {
+            val docUri = DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, "primary:$cleanRel")
+            for (pkg in installedDocUiPkgs) {
+                candidates.add(
+                    "view_dir:$pkg" to Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(docUri, DocumentsContract.Document.MIME_TYPE_DIR)
+                        setPackage(pkg)
+                    }
+                )
+                candidates.add(
+                    "files_activity_dir:$pkg" to Intent(Intent.ACTION_VIEW, docUri).apply {
+                        component = ComponentName(pkg, "com.android.documentsui.files.FilesActivity")
+                    }
+                )
+                if (pkg != "com.android.documentsui") {
+                    candidates.add(
+                        "files_activity_dir_alt:$pkg" to Intent(Intent.ACTION_VIEW, docUri).apply {
+                            component = ComponentName(pkg, "$pkg.files.FilesActivity")
+                        }
+                    )
+                }
+            }
+        }
+
+        for (pkg in installedDocUiPkgs) {
+            candidates.add(
+                "view_root:$pkg" to Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(rootUri, "vnd.android.document/root")
+                    setPackage(pkg)
+                }
+            )
+            candidates.add(
+                "files_activity:$pkg" to Intent(Intent.ACTION_MAIN).apply {
+                    component = ComponentName(pkg, "com.android.documentsui.files.FilesActivity")
+                }
+            )
+            if (pkg != "com.android.documentsui") {
+                candidates.add(
+                    "files_activity_alt:$pkg" to Intent(Intent.ACTION_MAIN).apply {
+                        component = ComponentName(pkg, "$pkg.files.FilesActivity")
+                    }
+                )
+            }
+            pm.getLaunchIntentForPackage(pkg)?.let { launchIntent ->
+                candidates.add("launch_pkg:$pkg" to launchIntent)
+            }
+        }
+
+        candidates.add(
+            "view_root:system" to Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(rootUri, "vnd.android.document/root")
+            }
+        )
+
+        var lastError: Throwable? = null
+        for ((method, intent) in candidates) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            val resolved = try {
+                pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                    ?: pm.resolveActivity(intent, 0)
+            } catch (_: Throwable) {
+                null
+            } ?: continue
+
+            try {
+                context.startActivity(intent)
+                val resolvedPkg = resolved.activityInfo?.packageName ?: intent.`package`.orEmpty()
+                val resolvedActivity = resolved.activityInfo?.name.orEmpty()
+                return JSONObject().apply {
+                    put("launched", true)
+                    put("packageName", resolvedPkg)
+                    put("activityName", resolvedActivity)
+                    put("method", method)
+                    put("targetPath", if (cleanRel.isEmpty()) "/" else cleanRel)
+                }
+            } catch (err: ActivityNotFoundException) {
+                lastError = err
+            } catch (err: SecurityException) {
+                lastError = err
+            }
+        }
+
+        throw IllegalStateException(
+            "System DocumentsUI file manager is unavailable on this device" +
+                (lastError?.message?.let { ": $it" } ?: "")
+        )
+    }
 }
 
 object ClipboardController {
@@ -912,6 +1382,136 @@ object AppsController {
 object ShellController {
 
     private const val MAX_OUTPUT_BYTES = 128 * 1024
+    private val sessionLock = Any()
+    @Volatile
+    private var activeProcess: java.lang.Process? = null
+    @Volatile
+    private var activeWriter: java.io.OutputStream? = null
+
+    fun openSession(context: Context, onOutput: (JSONObject) -> Unit): JSONObject {
+        closeSession()
+        val ext = Environment.getExternalStorageDirectory()
+        val cwd = if (ext.exists() && ext.canRead()) ext else context.filesDir
+        val pb = ProcessBuilder("/system/bin/sh", "-i")
+            .directory(cwd)
+            .redirectErrorStream(true)
+        pb.environment()["HOME"] = context.filesDir.absolutePath
+        pb.environment()["TMPDIR"] = context.cacheDir.absolutePath
+        pb.environment()["TERM"] = "xterm-256color"
+
+        val proc = pb.start()
+        synchronized(sessionLock) {
+            activeProcess = proc
+            activeWriter = proc.outputStream
+        }
+
+        Thread({
+            try {
+                proc.inputStream.use { inp ->
+                    val buf = ByteArray(4096)
+                    while (true) {
+                        val n = inp.read(buf)
+                        if (n <= 0) break
+                        val text = String(buf, 0, n, Charsets.UTF_8)
+                        onOutput(
+                            JSONObject()
+                                .put("data", text)
+                                .put("ts", System.currentTimeMillis())
+                        )
+                    }
+                }
+            } catch (_: Throwable) {
+            } finally {
+                val exit = try {
+                    proc.waitFor()
+                } catch (_: Throwable) {
+                    -1
+                }
+                synchronized(sessionLock) {
+                    if (activeProcess === proc) {
+                        activeProcess = null
+                        activeWriter = null
+                    }
+                }
+                onOutput(
+                    JSONObject()
+                        .put("data", "\n[shell exited with code $exit]\n")
+                        .put("closed", true)
+                        .put("exitCode", exit)
+                        .put("ts", System.currentTimeMillis())
+                )
+            }
+        }, "AirLinkShellSession").start()
+
+        return JSONObject()
+            .put("opened", true)
+            .put("cwd", cwd.absolutePath)
+            .put("ts", System.currentTimeMillis())
+    }
+
+    fun writeInput(data: String): JSONObject {
+        val writer = synchronized(sessionLock) { activeWriter }
+            ?: throw IllegalStateException("No active interactive shell session. Click 'Start Session' first.")
+        writer.write(data.toByteArray(Charsets.UTF_8))
+        writer.flush()
+        return JSONObject().put("sent", true)
+    }
+
+    fun closeSession(): JSONObject {
+        synchronized(sessionLock) {
+            try {
+                activeWriter?.close()
+            } catch (_: Throwable) {
+            }
+            activeWriter = null
+            try {
+                activeProcess?.destroyForcibly()
+            } catch (_: Throwable) {
+            }
+            activeProcess = null
+        }
+        return JSONObject().put("closed", true)
+    }
+
+    fun sshStatus(context: Context, port: Int = 8022): JSONObject {
+        val portsToCheck = listOf(port, 8022, 2222, 22).distinct()
+        val openPorts = JSONArray()
+        var targetOpen = false
+        for (p in portsToCheck) {
+            val isOpen = try {
+                java.net.Socket().use { sock ->
+                    sock.connect(java.net.InetSocketAddress("127.0.0.1", p), 350)
+                    true
+                }
+            } catch (_: Throwable) {
+                false
+            }
+            if (isOpen) {
+                openPorts.put(p)
+                if (p == port) targetOpen = true
+            }
+        }
+        val termuxInstalled = try {
+            context.packageManager.getPackageInfo("com.termux", 0)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+        return JSONObject()
+            .put("listening", targetOpen || openPorts.length() > 0)
+            .put("port", port)
+            .put("openPorts", openPorts)
+            .put("termuxInstalled", termuxInstalled)
+            .put("ts", System.currentTimeMillis())
+    }
+
+    fun launchTermux(context: Context): JSONObject {
+        val intent = context.packageManager.getLaunchIntentForPackage("com.termux")
+            ?: throw IllegalStateException("Termux (com.termux) is not installed on this phone")
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        return JSONObject().put("launched", true)
+    }
 
     fun exec(context: Context, command: String, timeoutSec: Int = 15): JSONObject {
         val cleanCmd = command.trim()
@@ -1587,5 +2187,228 @@ object UsageStatsController {
             put("recentEvents", recentArr)
             put("ts", now)
         }
+    }
+}
+
+object SettingsController {
+    @Volatile
+    private var torchState = false
+
+    private fun streamJson(am: AudioManager, stream: Int): JSONObject {
+        val max = am.getStreamMaxVolume(stream).coerceAtLeast(1)
+        val cur = am.getStreamVolume(stream).coerceIn(0, max)
+        val pct = Math.round((cur.toDouble() / max.toDouble()) * 100.0).toInt()
+        return JSONObject()
+            .put("current", cur)
+            .put("max", max)
+            .put("percent", pct)
+    }
+
+    fun get(context: Context): JSONObject {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val canWrite = Settings.System.canWrite(context)
+        val hasDndPolicy = nm.isNotificationPolicyAccessGranted
+
+        val ringerModeStr = when (am.ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> "silent"
+            AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
+            else -> "normal"
+        }
+
+        val brightness = try {
+            Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
+        } catch (_: Throwable) {
+            128
+        }.coerceIn(0, 255)
+        val autoBrightness = try {
+            Settings.System.getInt(
+                context.contentResolver,
+                Settings.System.SCREEN_BRIGHTNESS_MODE,
+                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+            ) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+        } catch (_: Throwable) {
+            false
+        }
+        val screenTimeoutMs = try {
+            Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, 60_000)
+        } catch (_: Throwable) {
+            60_000
+        }
+        val autoRotate = try {
+            Settings.System.getInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1
+        } catch (_: Throwable) {
+            false
+        }
+
+        val volumes = JSONObject()
+            .put("ring", streamJson(am, AudioManager.STREAM_RING))
+            .put("media", streamJson(am, AudioManager.STREAM_MUSIC))
+            .put("notification", streamJson(am, AudioManager.STREAM_NOTIFICATION))
+            .put("alarm", streamJson(am, AudioManager.STREAM_ALARM))
+            .put("call", streamJson(am, AudioManager.STREAM_VOICE_CALL))
+
+        return JSONObject().apply {
+            put("canWriteSettings", canWrite)
+            put("hasDndPolicy", hasDndPolicy)
+            put("ringerMode", ringerModeStr)
+            put("volumes", volumes)
+            put("brightness", brightness)
+            put("brightnessPercent", Math.round((brightness / 255.0) * 100.0).toInt())
+            put("autoBrightness", autoBrightness)
+            put("screenTimeoutMs", screenTimeoutMs)
+            put("autoRotate", autoRotate)
+            put("torchOn", torchState)
+            put("ts", System.currentTimeMillis())
+        }
+    }
+
+    fun set(context: Context, params: JSONObject): JSONObject {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        if (params.has("ringerMode")) {
+            val mode = when (params.optString("ringerMode").lowercase()) {
+                "silent" -> AudioManager.RINGER_MODE_SILENT
+                "vibrate" -> AudioManager.RINGER_MODE_VIBRATE
+                else -> AudioManager.RINGER_MODE_NORMAL
+            }
+            if (mode == AudioManager.RINGER_MODE_SILENT && !nm.isNotificationPolicyAccessGranted) {
+                throw SecurityException("Do Not Disturb policy access required on phone for Silent mode (use 'Open Sound / DND Settings' below or use Vibrate)")
+            }
+            am.ringerMode = mode
+        }
+
+        val volumes = params.optJSONObject("volumes")
+        if (volumes != null) {
+            val map = listOf(
+                "ring" to AudioManager.STREAM_RING,
+                "media" to AudioManager.STREAM_MUSIC,
+                "notification" to AudioManager.STREAM_NOTIFICATION,
+                "alarm" to AudioManager.STREAM_ALARM,
+                "call" to AudioManager.STREAM_VOICE_CALL
+            )
+            for ((key, stream) in map) {
+                if (volumes.has(key)) {
+                    val pct = volumes.optInt(key, -1)
+                    if (pct >= 0) {
+                        val max = am.getStreamMaxVolume(stream).coerceAtLeast(1)
+                        val target = Math.round((pct.coerceIn(0, 100) / 100.0) * max).toInt()
+                        am.setStreamVolume(stream, target, 0)
+                    }
+                }
+            }
+        }
+
+        val needsSystemWrite = params.has("brightnessPercent") ||
+            params.has("brightness") ||
+            params.has("autoBrightness") ||
+            params.has("screenTimeoutMs") ||
+            params.has("autoRotate")
+
+        if (needsSystemWrite) {
+            if (!Settings.System.canWrite(context)) {
+                throw SecurityException("Modify System Settings permission not granted on phone. Click 'Grant System Write' below to open the toggle on your phone.")
+            }
+            val cr = context.contentResolver
+            if (params.has("autoBrightness")) {
+                val auto = params.optBoolean("autoBrightness", false)
+                Settings.System.putInt(
+                    cr,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    if (auto) Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+                    else Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                )
+            }
+            if (params.has("brightnessPercent")) {
+                val pct = params.optInt("brightnessPercent", 50).coerceIn(1, 100)
+                val val255 = Math.round((pct / 100.0) * 255.0).toInt().coerceIn(1, 255)
+                Settings.System.putInt(
+                    cr,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                )
+                Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, val255)
+            } else if (params.has("brightness")) {
+                val val255 = params.optInt("brightness", 128).coerceIn(1, 255)
+                Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, val255)
+            }
+            if (params.has("screenTimeoutMs")) {
+                val ms = params.optInt("screenTimeoutMs", 60_000).coerceIn(15_000, 1_800_000)
+                Settings.System.putInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, ms)
+            }
+            if (params.has("autoRotate")) {
+                val rot = if (params.optBoolean("autoRotate", false)) 1 else 0
+                Settings.System.putInt(cr, Settings.System.ACCELEROMETER_ROTATION, rot)
+            }
+        }
+
+        return get(context)
+    }
+
+    fun torch(context: Context, enabled: Boolean): JSONObject {
+        val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        var targetId: String? = null
+        for (id in cm.cameraIdList) {
+            val chars = cm.getCameraCharacteristics(id)
+            val hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            val lens = chars.get(CameraCharacteristics.LENS_FACING)
+            if (hasFlash && lens == CameraCharacteristics.LENS_FACING_BACK) {
+                targetId = id
+                break
+            }
+            if (hasFlash && targetId == null) {
+                targetId = id
+            }
+        }
+        val camId = targetId ?: throw IllegalStateException("No camera flashlight found on device")
+        cm.setTorchMode(camId, enabled)
+        torchState = enabled
+        return JSONObject().put("torchOn", enabled)
+    }
+
+    fun buzz(context: Context, durationMs: Long): JSONObject {
+        val safeMs = durationMs.coerceIn(100L, 5000L)
+        val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+            vm.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vib.vibrate(VibrationEffect.createOneShot(safeMs, VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            @Suppress("DEPRECATION")
+            vib.vibrate(safeMs)
+        }
+        return JSONObject().put("buzzed", true).put("durationMs", safeMs)
+    }
+
+    fun openSystemSettings(context: Context, target: String): JSONObject {
+        val action = when (target.lowercase()) {
+            "wifi" -> Settings.ACTION_WIFI_SETTINGS
+            "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS
+            "location" -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
+            "sound" -> Settings.ACTION_SOUND_SETTINGS
+            "display" -> Settings.ACTION_DISPLAY_SETTINGS
+            "battery" -> Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+            "network", "wireless" -> Settings.ACTION_WIRELESS_SETTINGS
+            "write_settings" -> Settings.ACTION_MANAGE_WRITE_SETTINGS
+            "dnd" -> Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS
+            "accessibility" -> Settings.ACTION_ACCESSIBILITY_SETTINGS
+            "app_details" -> Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+            else -> Settings.ACTION_SETTINGS
+        }
+        val intent = Intent(action).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (action == Settings.ACTION_MANAGE_WRITE_SETTINGS ||
+                action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+            ) {
+                data = Uri.parse("package:${context.packageName}")
+            }
+        }
+        context.startActivity(intent)
+        return JSONObject().put("opened", true).put("target", target)
     }
 }

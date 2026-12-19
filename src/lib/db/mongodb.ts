@@ -387,6 +387,21 @@ export async function clearDeviceHistory(
   return { deletedCount, lastLocation };
 }
 
+export async function deleteDeviceMessage(
+  deviceId: string,
+  key: string,
+  postedAt?: number | null
+): Promise<number> {
+  const db = await getAirLinkDb();
+  if (!db || !deviceId || !key) return 0;
+  const query: Record<string, unknown> = { deviceId, key };
+  if (typeof postedAt === 'number' && Number.isFinite(postedAt)) {
+    query.postedAt = postedAt;
+  }
+  const res = await db.collection('messages').deleteMany(query);
+  return Number(res.deletedCount || 0);
+}
+
 export interface IngestEventInput {
   queueId?: string;
   event: string;

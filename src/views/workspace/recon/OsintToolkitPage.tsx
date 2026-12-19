@@ -437,8 +437,8 @@ export const OsintToolkitPage: React.FC = () => {
                 <span className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] mr-1">
                   DNS-Verified Stack:
                 </span>
-                {dossier.dns.techStack.map((t) => (
-                  <span key={t} className="px-2 py-0.5 text-[10px] font-mono bg-[#080A09] border border-[#1F2A23] text-[#E6F0E8] rounded-[2px]">
+                {dossier.dns.techStack.map((t, idx) => (
+                  <span key={`${t}-${idx}`} className="px-2 py-0.5 text-[10px] font-mono bg-[#080A09] border border-[#1F2A23] text-[#E6F0E8] rounded-[2px]">
                     {t}
                   </span>
                 ))}
@@ -455,9 +455,9 @@ export const OsintToolkitPage: React.FC = () => {
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {dossier.ipIntel.internetDb.vulns.slice(0, 24).map((cve) => (
+                  {dossier.ipIntel.internetDb.vulns.slice(0, 24).map((cve, idx) => (
                     <button
-                      key={cve}
+                      key={`${cve}-${idx}`}
                       type="button"
                       onClick={() => openTool('cve-lookup', cve)}
                       className="px-2 py-1 text-[10px] font-mono bg-[#FF5555]/10 border border-[#FF5555]/35 text-[#FF5555] hover:bg-[#FF5555]/20 rounded-[2px] cursor-pointer"
@@ -482,8 +482,8 @@ export const OsintToolkitPage: React.FC = () => {
                   <CopyButton value={uniqueCtHosts.join('\n')} label="Copy hosts" />
                 </div>
                 <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
-                  {uniqueCtHosts.map((h) => (
-                    <span key={h} className="px-2 py-0.5 bg-[#080A09] border border-[#1F2A23] text-[#45D6FF] rounded-[2px]">
+                  {uniqueCtHosts.map((h, idx) => (
+                    <span key={`${h}-${idx}`} className="px-2 py-0.5 bg-[#080A09] border border-[#1F2A23] text-[#45D6FF] rounded-[2px]">
                       {h}
                     </span>
                   ))}

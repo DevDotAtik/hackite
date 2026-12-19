@@ -1,4 +1,4 @@
-package com.hackite.airlink
+package com.android.airlink
 
 import android.Manifest
 import android.content.ComponentName
@@ -25,6 +25,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -427,6 +428,18 @@ private fun AirLinkCompanionScreen(
             null
         }
         safTreeLauncher.launch(initialUri)
+    }
+
+    val launchSystemFiles: (String?) -> Unit = { relPath ->
+        onBeforeExternalLaunch()
+        try {
+            val res = FileController.openSystemFilesUi(context, relPath)
+            AirLinkState.addLog(
+                "Opened System Files (${res.optString("targetPath")}) via ${res.optString("packageName")}"
+            )
+        } catch (t: Throwable) {
+            AirLinkState.addLog("System Files UI error: ${t.message ?: "unavailable"}")
+        }
     }
 
     val collectMissingRuntimePerms: () -> List<String> = {
@@ -1200,6 +1213,56 @@ private fun AirLinkCompanionScreen(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold
                         )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, BorderCol, RoundedCornerShape(4.dp))
+                    .background(BgSub, RoundedCornerShape(4.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "System Files Shortcut (DocumentsUI — Android/data & OBB)",
+                    color = TextMain,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Opens Android's built-in DocumentsUI directly (like com.marc.files) for on-device browsing of Android/data & Android/obb on Android 13+.",
+                    color = TextMuted,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val targets = listOf(
+                        "FILES ROOT" to null,
+                        "ANDROID/DATA" to "Android/data",
+                        "ANDROID/OBB" to "Android/obb"
+                    )
+                    for ((label, relTarget) in targets) {
+                        OutlinedButton(
+                            onClick = { launchSystemFiles(relTarget) },
+                            modifier = Modifier.weight(1f),
+                            border = BorderStroke(1.dp, Lime.copy(alpha = 0.45f)),
+                            shape = RoundedCornerShape(3.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                color = Lime,
+                                fontSize = 9.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }

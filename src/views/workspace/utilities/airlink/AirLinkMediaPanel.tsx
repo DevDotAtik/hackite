@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
   Download,
+  Film,
   Image as ImageIcon,
   Laptop,
   Loader2,
@@ -12,9 +13,13 @@ import {
   Play,
   Radio,
   Square,
+  Volume2,
+  VolumeX,
+  X,
 } from 'lucide-react';
 import { useAirLink } from '@/context/AirLinkContext';
-import type { MediaFramePayload } from '@/lib/deviceLink/protocol';
+import { base64ToUint8Array } from '@/lib/deviceLink/client';
+import type { CameraRecordingInfo, MediaFramePayload } from '@/lib/deviceLink/protocol';
 import { AirLinkDateDeleteControl } from './AirLinkDateDeleteControl';
 import { formatBytes, formatTime } from './airlinkHelpers';
 
@@ -43,6 +48,9 @@ export const AirLinkMediaPanel: React.FC<{
     setScreenActive,
     cameraFrame,
     screenFrame,
+    cameraRecordings,
+    addCameraRecording,
+    subscribeAudioChunks,
     screenshots,
     voiceRecordings,
     audioRecording,
@@ -59,6 +67,13 @@ export const AirLinkMediaPanel: React.FC<{
   const [cameraFacing, setCameraFacing] = useState<'back' | 'front'>(defaultCameraFacing);
   const [streamFps, setStreamFps] = useState(4);
   const [streamQuality, setStreamQuality] = useState(65);
+  const [withAudio, setWithAudio] = useState(true);
+  const [recordMp4, setRecordMp4] = useState(true);
+  const [audioMuted, setAudioMuted] = useState(false);
+  const [mp4BusyPath, setMp4BusyPath] = useState<string | null>(null);
+  const [mp4Player, setMp4Player] = useState<{ rec: CameraRecordingInfo; url: string } | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const nextPlayTimeRef = useRef(0);
   const [screenMaxWidth, setScreenMaxWidth] = useState(1080);
   const [maxRecSec, setMaxRecSec] = useState(180);
   const [recElapsedMs, setRecElapsedMs] = useState(0);
@@ -71,6 +86,50 @@ export const AirLinkMediaPanel: React.FC<{
   useEffect(() => {
     setCameraFacing(defaultCameraFacing);
   }, [defaultCameraFacing]);
+
+  // Real-time Web Audio API PCM16 playback for environment sound & voice during camera stream
+  useEffect(() => {
+    if (!cameraActive || audioMuted) {
+      nextPlayTimeRef.current = 0;
+      return;
+    }
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = audioCtxRef.current ?? new AudioCtx({ sampleRate: 16000 });
+    audioCtxRef.current = ctx;
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+
+    const unsub = subscribeAudioChunks((chunk) => {
+      if (!chunk?.dataBase64) return;
+      try {
+        const bytes = base64ToUint8Array(chunk.dataBase64);
+        const sampleCount = Math.floor(bytes.byteLength / 2);
+        if (sampleCount <= 0) return;
+        const view = new DataView(bytes.buffer, bytes.byteOffset, sampleCount * 2);
+        const sr = chunk.sampleRate || 16000;
+        const audioBuf = ctx.createBuffer(1, sampleCount, sr);
+        const channel = audioBuf.getChannelData(0);
+        for (let i = 0; i < sampleCount; i++) {
+          channel[i] = view.getInt16(i * 2, true) / 32768;
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = audioBuf;
+        src.connect(ctx.destination);
+        const now = ctx.currentTime;
+        const startAt = Math.max(now + 0.02, nextPlayTimeRef.current);
+        src.start(startAt);
+        nextPlayTimeRef.current = startAt + audioBuf.duration;
+      } catch {
+        // ignore malformed chunk
+      }
+    });
+
+    return () => {
+      unsub();
+    };
+  }, [cameraActive, audioMuted, subscribeAudioChunks]);
 
   useEffect(() => {
     if (!audioRecording || !audioRecordingStartedAt) {
@@ -129,10 +188,22 @@ export const AirLinkMediaPanel: React.FC<{
     setBusy(true);
     setErrorBanner(null);
     try {
+      if (withAudio && !audioMuted) {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = audioCtxRef.current ?? new AudioCtx({ sampleRate: 16000 });
+          audioCtxRef.current = ctx;
+          if (ctx.state === 'suspended') {
+            await ctx.resume().catch(() => {});
+          }
+        }
+      }
       await client.call('camera.start', {
         facing: cameraFacing,
         fps: streamFps,
         quality: streamQuality,
+        withAudio,
+        recordMp4,
       });
       setCameraActive(true);
     } catch (err) {
@@ -145,11 +216,68 @@ export const AirLinkMediaPanel: React.FC<{
   const handleStopCamera = async () => {
     if (!client) return;
     try {
-      await client.call('camera.stop');
+      const res = await client.call<{ recording?: CameraRecordingInfo }>('camera.stop');
+      if (res?.recording?.path) {
+        addCameraRecording(res.recording);
+      }
     } catch {
       // ignore
     } finally {
       setCameraActive(false);
+    }
+  };
+
+  const fetchMp4BlobUrl = async (rec: CameraRecordingInfo): Promise<string> => {
+    if (!client) throw new Error('Device not attached');
+    const chunkSize = 512 * 1024;
+    let offset = 0;
+    const parts: BlobPart[] = [];
+    while (true) {
+      const res = await client.call<{
+        dataBase64: string;
+        bytesRead: number;
+        eof: boolean;
+      }>('files.read_chunk', { path: rec.path, offset, length: chunkSize }, 30_000);
+      if (res.dataBase64) {
+        const bytes = base64ToUint8Array(res.dataBase64);
+        parts.push(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+      }
+      offset += res.bytesRead;
+      if (res.eof || res.bytesRead === 0) break;
+    }
+    return URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }));
+  };
+
+  const handlePlayMp4 = async (rec: CameraRecordingInfo) => {
+    setMp4BusyPath(rec.path);
+    setErrorBanner(null);
+    try {
+      if (mp4Player?.url) URL.revokeObjectURL(mp4Player.url);
+      const url = await fetchMp4BlobUrl(rec);
+      setMp4Player({ rec, url });
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : `Failed to load ${rec.fileName}`);
+    } finally {
+      setMp4BusyPath(null);
+    }
+  };
+
+  const handleDownloadMp4 = async (rec: CameraRecordingInfo) => {
+    setMp4BusyPath(rec.path);
+    setErrorBanner(null);
+    try {
+      const url = await fetchMp4BlobUrl(rec);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = rec.fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : `Failed to download ${rec.fileName}`);
+    } finally {
+      setMp4BusyPath(null);
     }
   };
 
@@ -363,11 +491,47 @@ export const AirLinkMediaPanel: React.FC<{
                 <select
                   value={cameraFacing}
                   onChange={(e) => setCameraFacing(e.target.value as 'back' | 'front')}
-                  className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2 py-1 text-[#E6F0E8]"
+                  disabled={cameraActive}
+                  className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2 py-1 text-[#E6F0E8] disabled:opacity-50"
                 >
                   <option value="back">Rear Camera</option>
                   <option value="front">Front Camera</option>
                 </select>
+                <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={withAudio}
+                    disabled={cameraActive}
+                    onChange={(e) => setWithAudio(e.target.checked)}
+                    className="accent-[#A3FF6F]"
+                  />
+                  <span>With Audio</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={recordMp4}
+                    disabled={cameraActive}
+                    onChange={(e) => setRecordMp4(e.target.checked)}
+                    className="accent-[#A3FF6F]"
+                  />
+                  <span>Save MP4</span>
+                </label>
+                {cameraActive && withAudio && (
+                  <button
+                    type="button"
+                    onClick={() => setAudioMuted((m) => !m)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[3px] border cursor-pointer ${
+                      audioMuted
+                        ? 'border-[#F5C451]/40 bg-[#F5C451]/10 text-[#F5C451]'
+                        : 'border-[#45D6FF]/40 bg-[#45D6FF]/10 text-[#45D6FF]'
+                    }`}
+                    title={audioMuted ? 'Unmute live audio' : 'Mute live audio'}
+                  >
+                    {audioMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                    <span>{audioMuted ? 'Muted' : 'Live Audio'}</span>
+                  </button>
+                )}
                 {!cameraActive ? (
                   <button
                     type="button"
@@ -512,6 +676,84 @@ export const AirLinkMediaPanel: React.FC<{
             </div>
           )}
         </div>
+        )}
+      </div>
+
+      {/* Saved Camera + Audio MP4 Recordings */}
+      <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Film className="w-4 h-4 text-[#45D6FF]" />
+            <span className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+              Saved Video+Audio MP4 Recordings ({cameraRecordings.length})
+            </span>
+          </div>
+        </div>
+
+        {mp4Player && (
+          <div className="rounded-[4px] border border-[#45D6FF]/40 bg-[#030404] p-3 space-y-2">
+            <div className="flex items-center justify-between text-xs font-mono">
+              <span className="text-[#45D6FF] truncate">{mp4Player.rec.fileName}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  URL.revokeObjectURL(mp4Player.url);
+                  setMp4Player(null);
+                }}
+                className="text-[#FF6B6B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <video src={mp4Player.url} controls autoPlay className="w-full max-h-[420px] rounded-[3px]" />
+          </div>
+        )}
+
+        {cameraRecordings.length === 0 ? (
+          <div className="text-xs font-mono text-[#84958B] py-4 text-center border border-[#1F2A23] rounded-[3px] bg-[#080A09]">
+            Start a Remote Camera stream with &quot;Save MP4&quot; enabled, then click Stop to save the full H.264 + AAC MP4 file on your phone and download or play it here.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {cameraRecordings.map((rec, idx) => (
+              <div
+                key={`${rec.id}-${idx}`}
+                className="p-3 rounded-[3px] border border-[#1F2A23] bg-[#080A09] flex items-center justify-between gap-3 font-mono text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="text-[#E6F0E8] font-semibold truncate">{rec.fileName}</div>
+                  <div className="text-[10px] text-[#84958B] truncate">
+                    {formatRecDuration(rec.durationMs)} · {formatBytes(rec.sizeBytes)} ·{' '}
+                    {rec.hasAudio ? 'Video + Audio' : 'Video Only'} · {formatTime(rec.ts)}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    disabled={!isAttached || mp4BusyPath === rec.path}
+                    onClick={() => void handlePlayMp4(rec)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] border border-[#45D6FF]/40 bg-[#45D6FF]/10 text-[#45D6FF] disabled:opacity-40 cursor-pointer"
+                  >
+                    {mp4BusyPath === rec.path ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <Play className="w-3 h-3" />
+                    )}
+                    <span>Play</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!isAttached || mp4BusyPath === rec.path}
+                    onClick={() => void handleDownloadMp4(rec)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] border border-[#A3FF6F]/40 bg-[#A3FF6F]/10 text-[#A3FF6F] disabled:opacity-40 cursor-pointer"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>MP4</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </div>
 

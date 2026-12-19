@@ -661,7 +661,7 @@ export const AirLinkLocationPanel: React.FC = () => {
               }
               return (
                 <button
-                  key={pt.id || `${pt.ts}-${idx}`}
+                  key={pt.id ? `${pt.id}-${idx}` : `${pt.ts}-${idx}`}
                   type="button"
                   onClick={() => handleSelectPoint(pt)}
                   title={`${formatDateTime(pt.ts)} · ±${Math.round(pt.accuracy)}m`}
@@ -1009,12 +1009,12 @@ export const AirLinkLocationPanel: React.FC = () => {
             </div>
           ) : (
             filteredHistory.map((pt, idx) => {
-              const id = pt.id || `${pt.ts}-${idx}`;
+              const rowKey = pt.id ? `${pt.id}-${idx}` : `${pt.ts}-${idx}`;
               const isSelected = focusedPoint && (focusedPoint.id || String(focusedPoint.ts)) === (pt.id || String(pt.ts));
               const badge = formatSourceLabel(pt.source);
               return (
                 <button
-                  key={id}
+                  key={rowKey}
                   type="button"
                   onClick={() => handleSelectPoint(pt)}
                   className={`w-full text-left px-3 py-2 rounded-[3px] border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 cursor-pointer ${

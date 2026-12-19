@@ -265,7 +265,7 @@ export const AirLinkCallLogsPanel: React.FC = () => {
     setMobileDetailOpen(true);
   };
 
-  const renderCallRow = (entry: CallLogEntry) => {
+  const renderCallRow = (entry: CallLogEntry, idx: number) => {
     const active = selectedCall?.id === entry.id;
     const badge = callTypeBadge(entry.type);
     const TypeIcon = badge.Icon;
@@ -273,7 +273,7 @@ export const AirLinkCallLogsPanel: React.FC = () => {
 
     return (
       <button
-        key={entry.id}
+        key={`${entry.id || entry.date}-${idx}`}
         type="button"
         onClick={() => handleSelectCall(entry.id)}
         className={`w-full text-left p-2.5 sm:p-3 rounded-[4px] border transition-colors cursor-pointer space-y-1.5 ${
@@ -347,12 +347,12 @@ export const AirLinkCallLogsPanel: React.FC = () => {
         </div>
 
         <div className="space-y-2">
-          {relatedCalls.map((item) => {
+          {relatedCalls.map((item, idx) => {
             const b = callTypeBadge(item.type);
             const Icon = b.Icon;
             return (
               <div
-                key={item.id}
+                key={`${item.id || item.date}-${idx}`}
                 className={`p-2.5 rounded-[3px] border bg-[#080A09] flex items-center justify-between gap-2 text-xs font-mono ${
                   item.id === entry.id ? 'border-[#A3FF6F]/50' : 'border-[#1F2A23]'
                 }`}
@@ -554,13 +554,13 @@ export const AirLinkCallLogsPanel: React.FC = () => {
                     </span>
                   </div>
                   <div className="p-2 space-y-1.5">
-                    {grp.items.map((item) => renderCallRow(item))}
+                    {grp.items.map((item, idx) => renderCallRow(item, idx))}
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            filteredAndSorted.map((entry) => renderCallRow(entry))
+            filteredAndSorted.map((entry, idx) => renderCallRow(entry, idx))
           )}
         </div>
 

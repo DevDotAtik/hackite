@@ -197,7 +197,7 @@ export const IocRegexPage: React.FC = () => {
                       </div>
                       <div className="divide-y divide-[#1F2A23]/50 max-h-48 overflow-y-auto scrollbar-thin">
                         {g.items.map((item, idx) => (
-                          <div key={item} className="px-3.5 py-2 flex items-center justify-between gap-2 font-mono text-[11px] hover:bg-[#121815]">
+                          <div key={`${item}-${idx}`} className="px-3.5 py-2 flex items-center justify-between gap-2 font-mono text-[11px] hover:bg-[#121815]">
                             <span className={`${g.tone} break-all`}>{formatted[idx]}</span>
                             <div className="flex items-center gap-1 shrink-0">
                               {g.pivot && (

@@ -1,4 +1,4 @@
-package com.hackite.airlink
+package com.android.airlink
 
 import android.app.Notification
 import android.app.Person
@@ -34,6 +34,9 @@ class AirLinkNotificationListener : NotificationListenerService() {
         if (AirLinkState.notificationServiceRef === this) {
             AirLinkState.notificationServiceRef = null
         }
+        if (AirLinkBridgeEngine.canAutoConnect(applicationContext)) {
+            AirLinkKeepaliveReceiver.scheduleNext(applicationContext, delayMs = 5_000L)
+        }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -67,6 +70,25 @@ class AirLinkNotificationListener : NotificationListenerService() {
             AirLinkState.recentNotifications.remove(key)
         } catch (_: Throwable) {
         }
+    }
+
+    fun dismissAllNonOngoing(): Int {
+        var count = 0
+        try {
+            val active = activeNotifications ?: return 0
+            for (sbn in active) {
+                if (sbn.packageName == packageName) continue
+                if (sbn.isOngoing) continue
+                try {
+                    cancelNotification(sbn.key)
+                    AirLinkState.recentNotifications.remove(sbn.key)
+                    count++
+                } catch (_: Throwable) {
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        return count
     }
 
     private fun toJson(sbn: StatusBarNotification): JSONObject? {

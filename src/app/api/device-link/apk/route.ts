@@ -313,7 +313,7 @@ export async function GET(req: Request) {
         status: 200,
         headers: {
           'Content-Type': 'application/vnd.android.package-archive',
-          'Content-Disposition': 'attachment; filename="hackite-airlink-companion.apk"',
+          'Content-Disposition': 'attachment; filename="android-companian.apk"',
           'Content-Length': String(stat.size),
           'Cache-Control': 'no-store',
         },

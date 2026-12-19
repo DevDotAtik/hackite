@@ -1,4 +1,4 @@
-package com.hackite.airlink
+package com.android.airlink
 
 import android.content.Intent
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -16,7 +16,9 @@ import {
   type LinkConnectionState,
 } from '@/lib/deviceLink/client';
 import type {
+  AudioChunkPayload,
   CallLogEntry,
+  CameraRecordingInfo,
   ClipboardGetResult,
   ClipboardHistoryItem,
   CommandLogItem,
@@ -32,6 +34,7 @@ import type {
   SavedDeviceSummary,
   ScreenshotItem,
   ShellExecResult,
+  ShellOutputEvent,
   VoiceRecordingItem,
 } from '@/lib/deviceLink/protocol';
 import type { HistoryKind } from '@/lib/db/mongodb';
@@ -112,7 +115,7 @@ interface AirLinkContextValue {
   clipboardLogs: ClipboardLogEntry[];
   clipboardBlockedReason: string | null;
   appendClipboardLog: (entry: ClipboardLogEntry) => void;
-  pullClipboard: (silent?: boolean) => Promise<ClipboardGetResult | null>;
+  pullClipboard: (silent?: boolean, forceFocus?: boolean) => Promise<ClipboardGetResult | null>;
   commandLogs: CommandLogItem[];
   activityLogs: DeviceActivityItem[];
   screenshots: ScreenshotItem[];
@@ -131,6 +134,10 @@ interface AirLinkContextValue {
   setCameraFrame: (frame: MediaFramePayload | null) => void;
   screenFrame: MediaFramePayload | null;
   setScreenFrame: (frame: MediaFramePayload | null) => void;
+  cameraRecordings: CameraRecordingInfo[];
+  addCameraRecording: (rec: CameraRecordingInfo) => void;
+  subscribeAudioChunks: (listener: (chunk: AudioChunkPayload) => void) => () => void;
+  subscribeShellOutput: (listener: (evt: ShellOutputEvent) => void) => () => void;
   locationHistory: DeviceLocationPoint[];
   currentLocation: DeviceLocationPoint | null;
   locationBusy: boolean;
@@ -154,6 +161,8 @@ interface AirLinkContextValue {
     kind: HistoryKind,
     options?: { from?: number | null; to?: number | null }
   ) => Promise<boolean>;
+  deleteDeviceMessage: (key: string, postedAt?: number) => Promise<boolean>;
+  dismissAllMobileNotifications: () => Promise<number>;
   handleRelayAction: (
     action: 'start_relay' | 'start_tunnel' | 'stop_tunnel'
   ) => Promise<RelayInfoResponse | null>;
@@ -243,6 +252,27 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [screenActive, setScreenActive] = useState(false);
   const [cameraFrame, setCameraFrame] = useState<MediaFramePayload | null>(null);
   const [screenFrame, setScreenFrame] = useState<MediaFramePayload | null>(null);
+  const [cameraRecordings, setCameraRecordings] = useState<CameraRecordingInfo[]>([]);
+  const audioChunkListenersRef = useRef<Set<(chunk: AudioChunkPayload) => void>>(new Set());
+  const shellOutputListenersRef = useRef<Set<(evt: ShellOutputEvent) => void>>(new Set());
+
+  const addCameraRecording = useCallback((rec: CameraRecordingInfo) => {
+    setCameraRecordings((prev) => [rec, ...prev.filter((r) => r.path !== rec.path)].slice(0, 50));
+  }, []);
+
+  const subscribeAudioChunks = useCallback((listener: (chunk: AudioChunkPayload) => void) => {
+    audioChunkListenersRef.current.add(listener);
+    return () => {
+      audioChunkListenersRef.current.delete(listener);
+    };
+  }, []);
+
+  const subscribeShellOutput = useCallback((listener: (evt: ShellOutputEvent) => void) => {
+    shellOutputListenersRef.current.add(listener);
+    return () => {
+      shellOutputListenersRef.current.delete(listener);
+    };
+  }, []);
   const [locationHistory, setLocationHistory] = useState<DeviceLocationPoint[]>([]);
   const [currentLocation, setCurrentLocation] = useState<DeviceLocationPoint | null>(null);
   const [locationBusy, setLocationBusy] = useState(false);
@@ -395,8 +425,15 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setVoiceRecordings(data.voiceRecordings);
       }
       if (data.locationHistory) {
-        setLocationHistory(data.locationHistory);
-        setCurrentLocation(data.locationHistory[0] || null);
+        const seenLocIds = new Set<string>();
+        const deduped = data.locationHistory.filter((pt) => {
+          if (!pt.id) return true;
+          if (seenLocIds.has(pt.id)) return false;
+          seenLocIds.add(pt.id);
+          return true;
+        });
+        setLocationHistory(deduped);
+        setCurrentLocation(deduped[0] || null);
       }
     } catch {
       // ignore
@@ -446,7 +483,13 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
           }
         } else {
           if (kind === 'clipboard' || kind === 'all') setClipboardLogs([]);
-          if (kind === 'messages' || kind === 'all') setMessagesHistory([]);
+          if (kind === 'messages' || kind === 'all') {
+            setMessagesHistory([]);
+            setNotifications((prev) => prev.filter((n) => n.ongoing));
+            if (clientRef.current && clientRef.current.getState() === 'paired') {
+              void clientRef.current.call('notifications.dismiss_all', {}).catch(() => {});
+            }
+          }
           if (kind === 'commands' || kind === 'all') setCommandLogs([]);
           if (kind === 'activity' || kind === 'all') setActivityLogs([]);
           if (kind === 'screenshots' || kind === 'all') setScreenshots([]);
@@ -472,6 +515,50 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
     },
     [loadDeviceHistory, pushToast]
   );
+
+  const deleteDeviceMessage = useCallback(
+    async (key: string, postedAt?: number): Promise<boolean> => {
+      if (!key) return false;
+      if (clientRef.current && clientRef.current.getState() === 'paired') {
+        try {
+          await clientRef.current.call('notifications.dismiss', { key });
+        } catch {
+          // Notification may already be dismissed on phone; continue deleting from web/DB
+        }
+      }
+      setNotifications((prev) => prev.filter((n) => n.key !== key));
+      setMessagesHistory((prev) =>
+        prev.filter((n) =>
+          typeof postedAt === 'number'
+            ? !(n.key === key && n.postedAt === postedAt)
+            : n.key !== key
+        )
+      );
+      const targetId = attachedDeviceIdRef.current || selectedDeviceId;
+      if (!targetId) return true;
+      try {
+        const params = new URLSearchParams({ kind: 'messages', key });
+        if (typeof postedAt === 'number' && Number.isFinite(postedAt)) {
+          params.set('postedAt', String(postedAt));
+        }
+        const res = await fetch(
+          `/api/device-link/devices/${encodeURIComponent(targetId)}/history?${params.toString()}`,
+          { method: 'DELETE' }
+        );
+        return res.ok;
+      } catch {
+        return false;
+      }
+    },
+    [selectedDeviceId]
+  );
+
+  const dismissAllMobileNotifications = useCallback(async (): Promise<number> => {
+    if (!clientRef.current || clientRef.current.getState() !== 'paired') return 0;
+    const res = await clientRef.current.call<{ dismissed?: number }>('notifications.dismiss_all', {});
+    setNotifications((prev) => prev.filter((n) => n.ongoing));
+    return Number(res?.dismissed ?? 0);
+  }, []);
 
   const refreshTelemetry = useCallback(async () => {
     const client = clientRef.current;
@@ -575,11 +662,13 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const pullClipboard = useCallback(
-    async (silent = false): Promise<ClipboardGetResult | null> => {
+    async (silent = false, forceFocus = false): Promise<ClipboardGetResult | null> => {
       const client = clientRef.current;
       if (!client || client.getState() !== 'paired') return null;
       try {
-        const res = await client.call<ClipboardGetResult>('clipboard.get');
+        const res = await client.call<ClipboardGetResult>(
+          forceFocus ? 'clipboard.refresh' : 'clipboard.get'
+        );
         if (res.blocked) {
           setClipboardBlockedReason(
             res.reason ||
@@ -962,6 +1051,22 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
         } else if (event === 'camera.frame' && data) {
           setCameraActive(true);
           setCameraFrame(data as MediaFramePayload);
+        } else if (event === 'audio.chunk' && data) {
+          const chunk = data as AudioChunkPayload;
+          for (const listener of audioChunkListenersRef.current) {
+            listener(chunk);
+          }
+        } else if (event === 'camera.recorded' && data) {
+          const rec = data as CameraRecordingInfo;
+          if (rec?.path) {
+            addCameraRecording(rec);
+            pushToast(`Saved MP4: ${rec.fileName}`, 'success');
+          }
+        } else if (event === 'shell.output' && data) {
+          const evt = data as ShellOutputEvent;
+          for (const listener of shellOutputListenersRef.current) {
+            listener(evt);
+          }
         } else if (event === 'screen.frame' && data) {
           setScreenActive(true);
           setScreenFrame(data as MediaFramePayload);
@@ -1632,10 +1737,16 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setCameraFrame,
     screenFrame,
     setScreenFrame,
+    cameraRecordings,
+    addCameraRecording,
+    subscribeAudioChunks,
+    subscribeShellOutput,
     loadRelayInfo,
     loadSavedDevices,
     loadDeviceHistory,
     clearDeviceHistory,
+    deleteDeviceMessage,
+    dismissAllMobileNotifications,
     handleRelayAction,
     createPairingRoom,
     attachSavedDevice,

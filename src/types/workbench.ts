@@ -34,6 +34,7 @@ export type ToolId =
   | 'port-scanner'
   | 'cve-lookup'
   | 'http-inspector'
+  | 'route-discovery'
   | 'security-headers'
   | 'ssl-checker'
   | 'web-checklist'

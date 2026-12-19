@@ -445,8 +445,8 @@ export const DomainLookupPage: React.FC = () => {
                         Nameservers ({data.rdap.nameservers.length})
                       </div>
                       <div className="space-y-1.5 font-mono text-[11px]">
-                        {data.rdap.nameservers.map((ns) => (
-                          <div key={ns} className="flex items-center justify-between px-3 py-2 bg-[#080A09] border border-[#1F2A23] rounded-[3px] text-[#45D6FF]">
+                        {data.rdap.nameservers.map((ns, idx) => (
+                          <div key={`${ns}-${idx}`} className="flex items-center justify-between px-3 py-2 bg-[#080A09] border border-[#1F2A23] rounded-[3px] text-[#45D6FF]">
                             <span>{ns}</span>
                             <CopyButton value={ns} />
                           </div>
@@ -458,8 +458,8 @@ export const DomainLookupPage: React.FC = () => {
                         EPP Status Flags
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {data.rdap.statusFlags.map((flag) => (
-                          <span key={flag} className="px-2 py-1 text-[10px] font-mono bg-[#080A09] border border-[#4ADE80]/30 text-[#4ADE80] rounded-[2px]">
+                        {data.rdap.statusFlags.map((flag, idx) => (
+                          <span key={`${flag}-${idx}`} className="px-2 py-1 text-[10px] font-mono bg-[#080A09] border border-[#4ADE80]/30 text-[#4ADE80] rounded-[2px]">
                             {flag}
                           </span>
                         ))}
