@@ -39,22 +39,22 @@ const IDLE_LINES: Omit<LogLine, 'id'>[] = [
 ];
 
 const STATUS_LABEL: Record<Phase, { text: string; className: string; dot: string }> = {
-  idle: { text: 'AWAITING CREDENTIALS', className: 'text-[#84958B]', dot: 'bg-[#84958B]' },
+  idle: { text: 'AWAITING CREDENTIALS', className: 'text-[#8C96A6]', dot: 'bg-[#8C96A6]' },
   verifying: { text: 'VERIFYING IDENTITY', className: 'text-[#45D6FF]', dot: 'bg-[#45D6FF] animate-pulse' },
-  granted: { text: 'ACCESS GRANTED', className: 'text-[#A3FF6F]', dot: 'bg-[#A3FF6F]' },
+  granted: { text: 'ACCESS GRANTED', className: 'text-[#34D399]', dot: 'bg-[#34D399]' },
   denied: { text: 'ACCESS DENIED', className: 'text-[#FF5555]', dot: 'bg-[#FF5555]' },
 };
 
 const TONE_CLASS: Record<LineTone, string> = {
-  cmd: 'text-[#E6F0E8]',
+  cmd: 'text-[#E8EDF4]',
   ok: 'text-[#4ADE80]',
   info: 'text-[#45D6FF]',
   err: 'text-[#FF5555]',
-  muted: 'text-[#84958B]',
+  muted: 'text-[#8C96A6]',
 };
 
 const INPUT_CLASS =
-  'w-full bg-[#030404] border border-[#1F2A23] focus:border-[#A3FF6F]/70 rounded-[3px] py-2.5 text-sm font-mono text-[#E6F0E8] placeholder:text-[#84958B]/55 transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
+  'w-full bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/70 rounded-[3px] py-2.5 text-sm font-mono text-[#E8EDF4] placeholder:text-[#8C96A6]/55 transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
 
 const SIGIL_TICKS = Array.from({ length: 72 }, (_, i) => {
   const angle = (i / 72) * Math.PI * 2;
@@ -80,18 +80,18 @@ function stepLine(n: number, label: string, status: StepStatus): Omit<LogLine, '
 // Rotating cipher-lock sigil that reflects the current authentication phase.
 const AccessSigil: React.FC<{ phase: Phase }> = ({ phase }) => {
   const denied = phase === 'denied';
-  const accent = denied ? '#FF5555' : '#A3FF6F';
+  const accent = denied ? '#FF5555' : '#34D399';
   const spin = phase === 'verifying' ? '2.6s' : phase === 'granted' ? '16s' : '38s';
   const Icon = phase === 'granted' ? LockOpen : denied ? ShieldAlert : Lock;
 
   const badge =
     phase === 'granted'
-      ? 'border-[#A3FF6F] bg-[#A3FF6F]/10 text-[#A3FF6F]'
+      ? 'border-[#34D399] bg-[#34D399]/10 text-[#34D399]'
       : denied
       ? 'border-[#FF5555] bg-[#FF5555]/10 text-[#FF5555]'
       : phase === 'verifying'
-      ? 'border-[#A3FF6F]/60 bg-[#030404] text-[#A3FF6F]'
-      : 'border-[#2A362E] bg-[#080A09] text-[#A3FF6F]';
+      ? 'border-[#34D399]/60 bg-[#07080B] text-[#34D399]'
+      : 'border-[#2C3645] bg-[#0D1015] text-[#34D399]';
 
   return (
     <div className="relative w-[240px] h-[240px] xl:w-[280px] xl:h-[280px]">
@@ -103,12 +103,12 @@ const AccessSigil: React.FC<{ phase: Phase }> = ({ phase }) => {
             y1={t.y1}
             x2={t.x2}
             y2={t.y2}
-            stroke={t.major ? accent : '#2A362E'}
+            stroke={t.major ? accent : '#2C3645'}
             strokeWidth={t.major ? 1.5 : 1}
             strokeOpacity={t.major ? 0.85 : 0.9}
           />
         ))}
-        <circle cx="160" cy="160" r="138" stroke="#1F2A23" strokeWidth="1" />
+        <circle cx="160" cy="160" r="138" stroke="#222B38" strokeWidth="1" />
 
         <g className="animate-spin origin-center" style={{ animationDuration: spin }}>
           <circle cx="160" cy="160" r="127" stroke={accent} strokeOpacity="0.5" strokeWidth="1.2" strokeDasharray="2 11" />
@@ -121,7 +121,7 @@ const AccessSigil: React.FC<{ phase: Phase }> = ({ phase }) => {
           <circle cx="160" cy="160" r="108" stroke="#45D6FF" strokeOpacity="0.22" strokeWidth="1" strokeDasharray="2 9" strokeDashoffset="-200" />
         </g>
 
-        <circle cx="160" cy="160" r="86" stroke="#1F2A23" strokeWidth="1" />
+        <circle cx="160" cy="160" r="86" stroke="#222B38" strokeWidth="1" />
         <path
           d="M98 114V98h16M206 98h16v16M222 206v16h-16M114 222H98v-16"
           stroke={accent}
@@ -132,7 +132,7 @@ const AccessSigil: React.FC<{ phase: Phase }> = ({ phase }) => {
           cx="160"
           cy="160"
           r="46"
-          fill="#030404"
+          fill="#07080B"
           stroke={accent}
           strokeOpacity={phase === 'idle' ? 0.5 : 1}
           strokeWidth="1.2"
@@ -146,13 +146,13 @@ const AccessSigil: React.FC<{ phase: Phase }> = ({ phase }) => {
         style={{
           animationDuration: phase === 'verifying' ? '1.4s' : '6s',
           background:
-            'conic-gradient(from 0deg, rgba(163,255,111,0) 0deg, rgba(163,255,111,0) 250deg, rgba(163,255,111,0.24) 360deg)',
+            'conic-gradient(from 0deg, rgba(52,211,153,0) 0deg, rgba(52,211,153,0) 250deg, rgba(52,211,153,0.24) 360deg)',
           opacity: phase === 'verifying' ? 1 : 0.5,
         }}
       />
 
       {phase === 'granted' && (
-        <div className="absolute inset-[26%] rounded-full border border-[#A3FF6F] animate-ping pointer-events-none" />
+        <div className="absolute inset-[26%] rounded-full border border-[#34D399] animate-ping pointer-events-none" />
       )}
 
       <div className="absolute inset-0 flex items-center justify-center">
@@ -179,10 +179,10 @@ const AuthLog: React.FC<{ lines: LogLine[]; className?: string }> = ({ lines, cl
           {line.text}
         </div>
       ))}
-      <div className="flex items-center text-[#E6F0E8]">
-        <span className="text-[#A3FF6F]">admin@hackite</span>
-        <span className="text-[#84958B]">:~$&nbsp;</span>
-        <span className="inline-block w-2 h-3.5 bg-[#A3FF6F] animate-cursor" />
+      <div className="flex items-center text-[#E8EDF4]">
+        <span className="text-[#34D399]">admin@hackite</span>
+        <span className="text-[#8C96A6]">:~$&nbsp;</span>
+        <span className="inline-block w-2 h-3.5 bg-[#34D399] animate-cursor" />
       </div>
     </div>
   );
@@ -195,7 +195,7 @@ const Field: React.FC<{ label: string; hint?: React.ReactNode; children: React.R
 }) => (
   <div>
     <div className="flex items-center justify-between gap-3 mb-1.5">
-      <span className="font-mono text-xs uppercase tracking-[0.12em] text-[#84958B]">{label}</span>
+      <span className="font-mono text-xs uppercase tracking-[0.12em] text-[#8C96A6]">{label}</span>
       {hint}
     </div>
     {children}
@@ -338,7 +338,7 @@ export const LoginPage: React.FC = () => {
   const status = STATUS_LABEL[phase];
 
   return (
-    <div className="min-h-screen bg-[#030404] text-[#E6F0E8] relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#07080B] text-[#E8EDF4] relative overflow-x-hidden">
       <div
         className="fixed inset-0 bg-tactical-grid opacity-20 pointer-events-none"
         style={{
@@ -348,7 +348,7 @@ export const LoginPage: React.FC = () => {
       />
 
       <div className="relative z-10 min-h-screen flex flex-col">
-        <header className="h-14 px-4 sm:px-6 lg:px-10 flex items-center justify-between border-b border-[#1F2A23] bg-[#030404]/90 backdrop-blur-md">
+        <header className="h-14 px-4 sm:px-6 lg:px-10 flex items-center justify-between border-b border-[#222B38] bg-[#07080B]/90 backdrop-blur-md">
           <button
             type="button"
             onClick={() => goHome()}
@@ -358,9 +358,9 @@ export const LoginPage: React.FC = () => {
             <BrandMark size="sm" />
           </button>
           <div className="flex items-center gap-3 font-mono text-xs">
-            <span className="hidden sm:inline text-[#84958B] tracking-[0.14em]">AUTH GATEWAY</span>
-            <span className="inline-flex items-center gap-2 border border-[#1F2A23] bg-[#080A09] px-2.5 py-1 rounded-[3px] text-[#A3FF6F]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#A3FF6F] animate-status-dot" />
+            <span className="hidden sm:inline text-[#8C96A6] tracking-[0.14em]">AUTH GATEWAY</span>
+            <span className="inline-flex items-center gap-2 border border-[#222B38] bg-[#0D1015] px-2.5 py-1 rounded-[3px] text-[#34D399]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] animate-status-dot" />
               SECURE CHANNEL
             </span>
           </div>
@@ -371,17 +371,17 @@ export const LoginPage: React.FC = () => {
             {/* Access-control telemetry (desktop) */}
             <aside className="hidden lg:flex lg:col-span-7 flex-col gap-4 py-1" aria-hidden="true">
               <div className="flex items-center justify-between font-mono text-xs">
-                <span className="text-[#84958B]">
-                  ACCESS CONTROL <span className="text-[#2A362E]">//</span>{' '}
-                  <span className="text-[#E6F0E8]">TERMINAL 02</span>
+                <span className="text-[#8C96A6]">
+                  ACCESS CONTROL <span className="text-[#2C3645]">//</span>{' '}
+                  <span className="text-[#E8EDF4]">TERMINAL 02</span>
                 </span>
-                <span className="text-[#84958B]">NODE FRA-04</span>
+                <span className="text-[#8C96A6]">NODE FRA-04</span>
               </div>
 
-              <div className="relative flex-1 min-h-[280px] flex flex-col items-center justify-center rounded-[4px] border border-[#1F2A23] bg-[#080A09]/70 bg-tactical-dots overflow-hidden">
+              <div className="relative flex-1 min-h-[280px] flex flex-col items-center justify-center rounded-[4px] border border-[#222B38] bg-[#0D1015]/70 bg-tactical-dots overflow-hidden">
                 <div
                   className="absolute left-0 right-0 h-px animate-vertical-scan pointer-events-none"
-                  style={{ background: 'linear-gradient(90deg, transparent, rgba(163,255,111,0.45), transparent)' }}
+                  style={{ background: 'linear-gradient(90deg, transparent, rgba(52,211,153,0.45), transparent)' }}
                 />
                 <AccessSigil phase={phase} />
                 <div
@@ -393,22 +393,22 @@ export const LoginPage: React.FC = () => {
               </div>
 
               <div
-                className={`h-[168px] bg-[#030404] border border-[#1F2A23] rounded-[4px] px-4 py-3 ${
+                className={`h-[168px] bg-[#07080B] border border-[#222B38] rounded-[4px] px-4 py-3 ${
                   settings.terminalScanlines ? 'terminal-scanlines' : ''
                 }`}
               >
                 <AuthLog lines={lines} className="h-full" />
               </div>
 
-              <div className="grid grid-cols-3 gap-px bg-[#1F2A23] border border-[#1F2A23]">
+              <div className="grid grid-cols-3 gap-px bg-[#222B38] border border-[#222B38]">
                 {[
                   ['UPLINK', 'TLS 1.3 · Local'],
                   ['REGISTRY', `${ACTIVE_TOOLS.length} free tools`],
                   ['DATA SOURCE', 'Public · Local'],
                 ].map(([k, v]) => (
-                  <div key={k} className="bg-[#080A09] px-4 py-3">
-                    <div className="font-mono text-xs tracking-[0.14em] text-[#84958B]">{k}</div>
-                    <div className="text-sm text-[#E6F0E8] mt-0.5">{v}</div>
+                  <div key={k} className="bg-[#0D1015] px-4 py-3">
+                    <div className="font-mono text-xs tracking-[0.14em] text-[#8C96A6]">{k}</div>
+                    <div className="text-sm text-[#E8EDF4] mt-0.5">{v}</div>
                   </div>
                 ))}
               </div>
@@ -423,30 +423,30 @@ export const LoginPage: React.FC = () => {
                 onAnimationEnd={(e) => {
                   if (e.animationName.includes('shake')) setShaking(false);
                 }}
-                className={`w-full bg-[#080A09] border border-[#1F2A23] rounded-[4px] p-6 sm:p-7 corner-brackets shadow-[0_30px_80px_rgba(0,0,0,0.7)]${
+                className={`w-full bg-[#0D1015] border border-[#222B38] rounded-[4px] p-6 sm:p-7 corner-brackets shadow-[0_30px_80px_rgba(0,0,0,0.7)]${
                   shaking ? ' animate-shake' : ''
                 }`}
               >
                 <div className="flex items-center justify-between gap-3">
                   <BrandMark size="sm" />
-                  <span className="font-mono text-xs text-[#84958B]">v2.4-MVP</span>
+                  <span className="font-mono text-xs text-[#8C96A6]">v2.4-MVP</span>
                 </div>
 
-                <p className="mt-6 font-mono text-xs font-semibold tracking-[0.16em] text-[#A3FF6F]">
+                <p className="mt-6 font-mono text-xs font-semibold tracking-[0.16em] text-[#34D399]">
                   ADMIN ACCESS
                 </p>
-                <h1 className="mt-2 text-[28px] sm:text-[32px] font-bold tracking-[-0.03em] leading-[1.1] text-[#E6F0E8]">
-                  Identify yourself.
+                <h1 className="mt-2 text-[28px] sm:text-[32px] font-bold tracking-[-0.03em] leading-[1.1] text-[#E8EDF4]">
+                  Operator Sign-In
                 </h1>
-                <p className="mt-2.5 text-sm text-[#84958B] leading-relaxed">
-                  Sign in with the administrator account to open your security workspace.
+                <p className="mt-2.5 text-sm text-[#8C96A6] leading-relaxed">
+                  Administrator credentials required.
                 </p>
 
                 {continueLabel && (
-                  <div className="mt-4 flex items-center gap-2 px-3 py-2 bg-[#45D6FF]/10 border border-[#45D6FF]/30 rounded-[3px] text-xs font-mono text-[#84958B]">
+                  <div className="mt-4 flex items-center gap-2 px-3 py-2 bg-[#45D6FF]/10 border border-[#45D6FF]/30 rounded-[3px] text-xs font-mono text-[#8C96A6]">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#45D6FF] shrink-0" />
                     <span className="truncate">
-                      Sign in to continue to <span className="text-[#E6F0E8]">{continueLabel}</span>
+                      Sign in to continue to <span className="text-[#E8EDF4]">{continueLabel}</span>
                     </span>
                   </div>
                 )}
@@ -458,7 +458,7 @@ export const LoginPage: React.FC = () => {
                 >
                   <Field label="Admin Username">
                     <div className="relative">
-                      <User className="w-4 h-4 text-[#84958B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <User className="w-4 h-4 text-[#8C96A6] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         ref={handleRef}
                         type="text"
@@ -477,7 +477,7 @@ export const LoginPage: React.FC = () => {
 
                   <Field label="Password">
                     <div className="relative">
-                      <KeyRound className="w-4 h-4 text-[#84958B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <KeyRound className="w-4 h-4 text-[#8C96A6] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         ref={passRef}
                         type={showPass ? 'text' : 'password'}
@@ -496,7 +496,7 @@ export const LoginPage: React.FC = () => {
                         type="button"
                         onClick={() => setShowPass((v) => !v)}
                         aria-label={showPass ? 'Hide password' : 'Show password'}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer"
                       >
                         {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -516,13 +516,13 @@ export const LoginPage: React.FC = () => {
                     aria-checked={remember}
                     disabled={busy}
                     onClick={() => setRemember((v) => !v)}
-                    className="inline-flex items-center gap-2.5 text-sm text-[#84958B] hover:text-[#E6F0E8] cursor-pointer transition-colors disabled:opacity-60"
+                    className="inline-flex items-center gap-2.5 text-sm text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer transition-colors disabled:opacity-60"
                   >
                     <span
                       className={`w-4 h-4 rounded-[2px] border flex items-center justify-center transition-colors ${
                         remember
-                          ? 'bg-[#A3FF6F] border-[#A3FF6F] text-[#030404]'
-                          : 'border-[#2A362E] bg-[#030404]'
+                          ? 'bg-[#34D399] border-[#34D399] text-[#07080B]'
+                          : 'border-[#2C3645] bg-[#07080B]'
                       }`}
                     >
                       {remember && <Check className="w-3 h-3" strokeWidth={3} />}
@@ -533,7 +533,7 @@ export const LoginPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full inline-flex items-center justify-center gap-2 h-11 bg-[#A3FF6F] hover:bg-[#b8ff8f] active:bg-[#8fe85a] disabled:opacity-75 text-[#030404] font-mono text-sm font-semibold rounded-[3px] transition-colors cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-2 h-11 bg-[#34D399] hover:bg-[#6EE7B7] active:bg-[#10B981] disabled:opacity-75 text-[#07080B] font-mono text-sm font-semibold rounded-[3px] transition-colors cursor-pointer"
                   >
                     {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
                     <span>
@@ -560,7 +560,7 @@ export const LoginPage: React.FC = () => {
                 {/* Compact verification log for screens where the telemetry panel is hidden */}
                 {attempted && (
                   <div
-                    className={`mt-4 bg-[#030404] border border-[#1F2A23] rounded-[3px] px-3.5 py-2.5 lg:hidden ${
+                    className={`mt-4 bg-[#07080B] border border-[#222B38] rounded-[3px] px-3.5 py-2.5 lg:hidden ${
                       settings.terminalScanlines ? 'terminal-scanlines' : ''
                     }`}
                   >
@@ -568,23 +568,23 @@ export const LoginPage: React.FC = () => {
                   </div>
                 )}
 
-                <div className="mt-6 pt-4 border-t border-[#1F2A23] flex items-center justify-between gap-3">
+                <div className="mt-6 pt-4 border-t border-[#222B38] flex items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => goHome()}
-                    className="inline-flex items-center gap-1.5 text-sm text-[#84958B] hover:text-[#E6F0E8] cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 text-sm text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer transition-colors"
                   >
                     <ArrowLeft className="w-4 h-4" />
                     Back to overview
                   </button>
-                  <span className="hidden sm:inline font-mono text-xs text-[#84958B]">SINGLE-ADMIN AUTH</span>
+                  <span className="hidden sm:inline font-mono text-xs text-[#8C96A6]">SINGLE-ADMIN AUTH</span>
                 </div>
               </motion.div>
             </section>
           </div>
         </main>
 
-        <footer className="px-4 sm:px-6 lg:px-10 py-3 border-t border-[#1F2A23] flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[#84958B]">
+        <footer className="px-4 sm:px-6 lg:px-10 py-3 border-t border-[#222B38] flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[#8C96A6]">
           <span>SINGLE-ADMIN GATEWAY · SIGNED HTTP-ONLY SESSION</span>
           <span>BUILD 2.4</span>
         </footer>

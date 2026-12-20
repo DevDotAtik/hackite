@@ -249,7 +249,7 @@ export const OsintToolkitPage: React.FC = () => {
               downloadJson(`osint-${dossier.target.replace(/[^a-z0-9.-]/gi, '_')}.json`, dossier);
               pushToast('Exported live JSON dossier', 'success');
             }}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#0C100E] text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#222B38] bg-[#11151C] text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">JSON</span>
@@ -263,7 +263,7 @@ export const OsintToolkitPage: React.FC = () => {
             e.preventDefault();
             void runScan();
           }}
-          className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-3"
+          className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-3"
         >
           <div className="flex flex-col sm:flex-row gap-2.5">
             <input
@@ -271,12 +271,12 @@ export const OsintToolkitPage: React.FC = () => {
               value={target}
               onChange={(e) => setTarget(e.target.value)}
               placeholder="Domain, public IP, email, or username (e.g. cloudflare.com, 45.33.32.156, torvalds)"
-              className="flex-1 bg-[#030404] border border-[#1F2A23] focus:border-[#A3FF6F]/60 rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E6F0E8] placeholder:text-[#84958B]/65"
+              className="flex-1 bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E8EDF4] placeholder:text-[#8C96A6]/65"
             />
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#A3FF6F] hover:bg-[#b8ff8f] disabled:opacity-50 text-[#030404] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#34D399] hover:bg-[#6EE7B7] disabled:opacity-50 text-[#07080B] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>{loading ? 'Collecting...' : 'Collect Live Intel'}</span>
@@ -284,12 +284,12 @@ export const OsintToolkitPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-            <span className="text-[10px] uppercase tracking-wider text-[#84958B]">Domain feeds:</span>
+            <span className="text-[10px] uppercase tracking-wider text-[#8C96A6]">Domain feeds:</span>
             <button
               type="button"
               onClick={() => setIncludeCt((v) => !v)}
               className={`px-2 py-1 rounded-[2px] border cursor-pointer ${
-                includeCt ? 'bg-[#121815] border-[#A3FF6F]/50 text-[#A3FF6F]' : 'bg-[#030404] border-[#1F2A23] text-[#84958B]'
+                includeCt ? 'bg-[#171D26] border-[#34D399]/50 text-[#34D399]' : 'bg-[#07080B] border-[#222B38] text-[#8C96A6]'
               }`}
             >
               {includeCt ? '✓ ' : '+ '}Cert Spotter CT (10/hr)
@@ -298,12 +298,12 @@ export const OsintToolkitPage: React.FC = () => {
               type="button"
               onClick={() => setIncludeObs((v) => !v)}
               className={`px-2 py-1 rounded-[2px] border cursor-pointer ${
-                includeObs ? 'bg-[#121815] border-[#A3FF6F]/50 text-[#A3FF6F]' : 'bg-[#030404] border-[#1F2A23] text-[#84958B]'
+                includeObs ? 'bg-[#171D26] border-[#34D399]/50 text-[#34D399]' : 'bg-[#07080B] border-[#222B38] text-[#8C96A6]'
               }`}
             >
               {includeObs ? '✓ ' : '+ '}MDN Observatory Grade
             </button>
-            <span className="text-[10px] text-[#84958B]/75 ml-auto hidden md:inline">
+            <span className="text-[10px] text-[#8C96A6]/75 ml-auto hidden md:inline">
               Results cached in sessionStorage to conserve free quotas
             </span>
           </div>
@@ -336,16 +336,16 @@ export const OsintToolkitPage: React.FC = () => {
         {!loading && dossier && (
           <div className="space-y-4">
             {/* Dossier header */}
-            <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-5 corner-brackets space-y-3">
+            <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-5 corner-brackets space-y-3">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
-                  <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-[#84958B] uppercase tracking-wider">
-                    <span className="text-[#A3FF6F]">● LIVE</span>
+                  <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-[#8C96A6] uppercase tracking-wider">
+                    <span className="text-[#34D399]">● LIVE</span>
                     <span>TYPE: {dossier.kind}</span>
                     <span>//</span>
                     <span>{dossier.sources.join(' · ')}</span>
                   </div>
-                  <h2 className="text-xl font-mono font-bold text-[#E6F0E8] mt-1 break-all">
+                  <h2 className="text-xl font-mono font-bold text-[#E8EDF4] mt-1 break-all">
                     {dossier.target}
                   </h2>
                 </div>
@@ -354,7 +354,7 @@ export const OsintToolkitPage: React.FC = () => {
 
               {/* Partial warnings (e.g. Cert Spotter 429) */}
               {dossier.notes.length > 0 && (
-                <div className="bg-[#080A09] border border-[#F5C451]/30 rounded-[3px] px-3 py-2 space-y-0.5 text-[11px] font-mono text-[#F5C451]">
+                <div className="bg-[#0D1015] border border-[#F5C451]/30 rounded-[3px] px-3 py-2 space-y-0.5 text-[11px] font-mono text-[#F5C451]">
                   {dossier.notes.map((n, i) => (
                     <div key={i}>[note] {n}</div>
                   ))}
@@ -362,20 +362,20 @@ export const OsintToolkitPage: React.FC = () => {
               )}
 
               {/* Quick Pivot Bar */}
-              <div className="pt-2 border-t border-[#1F2A23] flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                <span className="text-[10px] uppercase tracking-wider text-[#84958B]">Pivot →</span>
+              <div className="pt-2 border-t border-[#222B38] flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                <span className="text-[10px] uppercase tracking-wider text-[#8C96A6]">Pivot →</span>
                 {dossier.kind === 'Domain' && (
                   <>
-                    <button type="button" onClick={() => openTool('domain-lookup', dossier.target)} className="px-2 py-1 bg-[#030404] border border-[#1F2A23] hover:border-[#45D6FF]/60 text-[#E6F0E8] hover:text-[#45D6FF] rounded-[2px] cursor-pointer inline-flex items-center gap-1">Domain <ArrowUpRight className="w-3 h-3" /></button>
-                    <button type="button" onClick={() => openTool('subdomain-finder', dossier.target)} className="px-2 py-1 bg-[#030404] border border-[#1F2A23] hover:border-[#45D6FF]/60 text-[#E6F0E8] hover:text-[#45D6FF] rounded-[2px] cursor-pointer inline-flex items-center gap-1">Subdomains <ArrowUpRight className="w-3 h-3" /></button>
-                    <button type="button" onClick={() => openTool('security-headers', dossier.target)} className="px-2 py-1 bg-[#030404] border border-[#1F2A23] hover:border-[#45D6FF]/60 text-[#E6F0E8] hover:text-[#45D6FF] rounded-[2px] cursor-pointer inline-flex items-center gap-1">Headers <ArrowUpRight className="w-3 h-3" /></button>
-                    <button type="button" onClick={() => openTool('ssl-checker', dossier.target)} className="px-2 py-1 bg-[#030404] border border-[#1F2A23] hover:border-[#45D6FF]/60 text-[#E6F0E8] hover:text-[#45D6FF] rounded-[2px] cursor-pointer inline-flex items-center gap-1">SSL/TLS <ArrowUpRight className="w-3 h-3" /></button>
+                    <button type="button" onClick={() => openTool('domain-lookup', dossier.target)} className="px-2 py-1 bg-[#07080B] border border-[#222B38] hover:border-[#45D6FF]/60 text-[#E8EDF4] hover:text-[#45D6FF] rounded-[2px] cursor-pointer inline-flex items-center gap-1">Domain <ArrowUpRight className="w-3 h-3" /></button>
+                    <button type="button" onClick={() => openTool('subdomain-finder', dossier.target)} className="px-2 py-1 bg-[#07080B] border border-[#222B38] hover:border-[#45D6FF]/60 text-[#E8EDF4] hover:text-[#45D6FF] rounded-[2px] cursor-pointer inline-flex items-center gap-1">Subdomains <ArrowUpRight className="w-3 h-3" /></button>
+                    <button type="button" onClick={() => openTool('security-headers', dossier.target)} className="px-2 py-1 bg-[#07080B] border border-[#222B38] hover:border-[#45D6FF]/60 text-[#E8EDF4] hover:text-[#45D6FF] rounded-[2px] cursor-pointer inline-flex items-center gap-1">Headers <ArrowUpRight className="w-3 h-3" /></button>
+                    <button type="button" onClick={() => openTool('ssl-checker', dossier.target)} className="px-2 py-1 bg-[#07080B] border border-[#222B38] hover:border-[#45D6FF]/60 text-[#E8EDF4] hover:text-[#45D6FF] rounded-[2px] cursor-pointer inline-flex items-center gap-1">SSL/TLS <ArrowUpRight className="w-3 h-3" /></button>
                   </>
                 )}
                 {dossier.ipIntel && !dossier.ipIntel.isPrivate && (
                   <>
-                    <button type="button" onClick={() => openTool('ip-lookup', dossier.ipIntel!.ip)} className="px-2 py-1 bg-[#030404] border border-[#1F2A23] hover:border-[#A3FF6F]/60 text-[#E6F0E8] hover:text-[#A3FF6F] rounded-[2px] cursor-pointer inline-flex items-center gap-1">IP {dossier.ipIntel.ip} <ArrowUpRight className="w-3 h-3" /></button>
-                    <button type="button" onClick={() => openTool('port-scanner', dossier.ipIntel!.ip)} className="px-2 py-1 bg-[#030404] border border-[#1F2A23] hover:border-[#A3FF6F]/60 text-[#E6F0E8] hover:text-[#A3FF6F] rounded-[2px] cursor-pointer inline-flex items-center gap-1">Ports &amp; CVEs <ArrowUpRight className="w-3 h-3" /></button>
+                    <button type="button" onClick={() => openTool('ip-lookup', dossier.ipIntel!.ip)} className="px-2 py-1 bg-[#07080B] border border-[#222B38] hover:border-[#34D399]/60 text-[#E8EDF4] hover:text-[#34D399] rounded-[2px] cursor-pointer inline-flex items-center gap-1">IP {dossier.ipIntel.ip} <ArrowUpRight className="w-3 h-3" /></button>
+                    <button type="button" onClick={() => openTool('port-scanner', dossier.ipIntel!.ip)} className="px-2 py-1 bg-[#07080B] border border-[#222B38] hover:border-[#34D399]/60 text-[#E8EDF4] hover:text-[#34D399] rounded-[2px] cursor-pointer inline-flex items-center gap-1">Ports &amp; CVEs <ArrowUpRight className="w-3 h-3" /></button>
                   </>
                 )}
               </div>
@@ -384,26 +384,26 @@ export const OsintToolkitPage: React.FC = () => {
             {/* Domain / IP cards */}
             {(dossier.dns || dossier.ipIntel || dossier.rdap) && (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 font-mono">
-                <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-3.5">
-                  <div className="text-[10px] text-[#84958B] uppercase">Primary IP / ASN</div>
+                <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-3.5">
+                  <div className="text-[10px] text-[#8C96A6] uppercase">Primary IP / ASN</div>
                   <div className="text-sm font-bold text-[#45D6FF] mt-1 truncate">
                     {dossier.ipIntel?.ip ?? '—'}
                   </div>
-                  <div className="text-[10px] text-[#84958B] mt-0.5 truncate">
+                  <div className="text-[10px] text-[#8C96A6] mt-0.5 truncate">
                     {dossier.ipIntel?.asn ?? '—'} {dossier.ipIntel?.org !== '—' ? `· ${dossier.ipIntel?.org}` : ''}
                   </div>
                 </div>
-                <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-3.5">
-                  <div className="text-[10px] text-[#84958B] uppercase">Open Ports (Shodan)</div>
-                  <div className="text-xl font-bold text-[#A3FF6F] mt-1 tabular-nums">
+                <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-3.5">
+                  <div className="text-[10px] text-[#8C96A6] uppercase">Open Ports (Shodan)</div>
+                  <div className="text-xl font-bold text-[#34D399] mt-1 tabular-nums">
                     {dossier.ipIntel?.internetDb?.ports.length ?? 0}
                   </div>
-                  <div className="text-[10px] text-[#84958B] truncate">
+                  <div className="text-[10px] text-[#8C96A6] truncate">
                     {dossier.ipIntel?.internetDb?.ports.slice(0, 5).join(', ') || 'None indexed'}
                   </div>
                 </div>
-                <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-3.5">
-                  <div className="text-[10px] text-[#84958B] uppercase">Indexed CVEs</div>
+                <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-3.5">
+                  <div className="text-[10px] text-[#8C96A6] uppercase">Indexed CVEs</div>
                   <div
                     className={`text-xl font-bold mt-1 tabular-nums ${
                       (dossier.ipIntel?.internetDb?.vulns.length ?? 0) > 0 ? 'text-[#FF5555]' : 'text-[#4ADE80]'
@@ -411,18 +411,18 @@ export const OsintToolkitPage: React.FC = () => {
                   >
                     {dossier.ipIntel?.internetDb?.vulns.length ?? 0}
                   </div>
-                  <div className="text-[10px] text-[#84958B]">from InternetDB</div>
+                  <div className="text-[10px] text-[#8C96A6]">from InternetDB</div>
                 </div>
-                <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-3.5">
-                  <div className="text-[10px] text-[#84958B] uppercase">
+                <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-3.5">
+                  <div className="text-[10px] text-[#8C96A6] uppercase">
                     {dossier.observatory ? 'MDN Security Grade' : 'DNS Records'}
                   </div>
-                  <div className="text-xl font-bold text-[#E6F0E8] mt-1 tabular-nums">
+                  <div className="text-xl font-bold text-[#E8EDF4] mt-1 tabular-nums">
                     {dossier.observatory
                       ? `${dossier.observatory.grade} (${dossier.observatory.score})`
                       : dossier.dns?.records.length ?? '—'}
                   </div>
-                  <div className="text-[10px] text-[#84958B] truncate">
+                  <div className="text-[10px] text-[#8C96A6] truncate">
                     {dossier.rdap?.registrar && dossier.rdap.registrar !== '—'
                       ? dossier.rdap.registrar
                       : dossier.ipIntel?.country ?? '—'}
@@ -433,12 +433,12 @@ export const OsintToolkitPage: React.FC = () => {
 
             {/* Tech Stack detected from real DNS */}
             {dossier.dns && dossier.dns.techStack.length > 0 && (
-              <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] mr-1">
+              <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6] mr-1">
                   DNS-Verified Stack:
                 </span>
                 {dossier.dns.techStack.map((t, idx) => (
-                  <span key={`${t}-${idx}`} className="px-2 py-0.5 text-[10px] font-mono bg-[#080A09] border border-[#1F2A23] text-[#E6F0E8] rounded-[2px]">
+                  <span key={`${t}-${idx}`} className="px-2 py-0.5 text-[10px] font-mono bg-[#0D1015] border border-[#222B38] text-[#E8EDF4] rounded-[2px]">
                     {t}
                   </span>
                 ))}
@@ -447,7 +447,7 @@ export const OsintToolkitPage: React.FC = () => {
 
             {/* Shodan CVEs clickable to MITRE CVE Lookup */}
             {dossier.ipIntel?.internetDb && dossier.ipIntel.internetDb.vulns.length > 0 && (
-              <div className="bg-[#0C100E] border border-[#FF5555]/35 rounded-[4px] p-4 space-y-2.5">
+              <div className="bg-[#11151C] border border-[#FF5555]/35 rounded-[4px] p-4 space-y-2.5">
                 <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#FF5555]">
                   <span className="inline-flex items-center gap-1.5">
                     <Bug className="w-3.5 h-3.5" />
@@ -466,7 +466,7 @@ export const OsintToolkitPage: React.FC = () => {
                     </button>
                   ))}
                   {dossier.ipIntel.internetDb.vulns.length > 24 && (
-                    <span className="text-[10px] font-mono text-[#84958B] self-center px-2">
+                    <span className="text-[10px] font-mono text-[#8C96A6] self-center px-2">
                       +{dossier.ipIntel.internetDb.vulns.length - 24} more in Port Scanner
                     </span>
                   )}
@@ -476,14 +476,14 @@ export const OsintToolkitPage: React.FC = () => {
 
             {/* Unexpired CT hostnames */}
             {uniqueCtHosts.length > 0 && (
-              <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-2.5">
-                <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
+              <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-2.5">
+                <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#8C96A6]">
                   <span>Unexpired CT Log Hostnames ({uniqueCtHosts.length} shown)</span>
                   <CopyButton value={uniqueCtHosts.join('\n')} label="Copy hosts" />
                 </div>
                 <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
                   {uniqueCtHosts.map((h, idx) => (
-                    <span key={`${h}-${idx}`} className="px-2 py-0.5 bg-[#080A09] border border-[#1F2A23] text-[#45D6FF] rounded-[2px]">
+                    <span key={`${h}-${idx}`} className="px-2 py-0.5 bg-[#0D1015] border border-[#222B38] text-[#45D6FF] rounded-[2px]">
                       {h}
                     </span>
                   ))}
@@ -493,8 +493,8 @@ export const OsintToolkitPage: React.FC = () => {
 
             {/* Email Intel summary */}
             {dossier.emailIntel && (
-              <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-2 text-xs">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] pb-2 border-b border-[#1F2A23]">
+              <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-2 text-xs">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6] pb-2 border-b border-[#222B38]">
                   Live Email Intelligence
                 </div>
                 {[
@@ -505,9 +505,9 @@ export const OsintToolkitPage: React.FC = () => {
                   ['DMARC Policy', dossier.emailIntel.dmarcPolicy],
                   ['Gravatar Profile', dossier.emailIntel.gravatar.found ? dossier.emailIntel.gravatar.displayName || 'Found' : 'Not found'],
                 ].map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-3 py-1 border-b border-[#1F2A23]/45 last:border-b-0">
-                    <span className="text-[#84958B] shrink-0">{k}</span>
-                    <span className="font-mono text-[11px] text-[#E6F0E8] text-right break-all">{v}</span>
+                  <div key={k} className="flex justify-between gap-3 py-1 border-b border-[#222B38]/45 last:border-b-0">
+                    <span className="text-[#8C96A6] shrink-0">{k}</span>
+                    <span className="font-mono text-[11px] text-[#E8EDF4] text-right break-all">{v}</span>
                   </div>
                 ))}
               </div>
@@ -520,16 +520,16 @@ export const OsintToolkitPage: React.FC = () => {
                   <div
                     key={p.platform}
                     className={`p-3 rounded-[4px] border text-xs ${
-                      p.status === 'found' ? 'bg-[#0C100E] border-[#A3FF6F]/35' : 'bg-[#080A09] border-[#1F2A23] opacity-55'
+                      p.status === 'found' ? 'bg-[#11151C] border-[#34D399]/35' : 'bg-[#0D1015] border-[#222B38] opacity-55'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-[#E6F0E8]">{p.platform}</span>
-                      <span className={`text-[9px] font-mono ${p.status === 'found' ? 'text-[#A3FF6F]' : 'text-[#84958B]'}`}>
+                      <span className="font-medium text-[#E8EDF4]">{p.platform}</span>
+                      <span className={`text-[9px] font-mono ${p.status === 'found' ? 'text-[#34D399]' : 'text-[#8C96A6]'}`}>
                         {p.status.toUpperCase()}
                       </span>
                     </div>
-                    <p className="text-[11px] font-mono text-[#84958B] mt-1 truncate">{p.detail}</p>
+                    <p className="text-[11px] font-mono text-[#8C96A6] mt-1 truncate">{p.detail}</p>
                     {p.status === 'found' && p.url && (
                       <a href={p.url} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-mono text-[#45D6FF] hover:underline">
                         Open profile <ExternalLink className="w-2.5 h-2.5" />
@@ -541,7 +541,7 @@ export const OsintToolkitPage: React.FC = () => {
             )}
 
             {/* Grayed-out paid OSINT feeds strip */}
-            <div className="bg-[#080A09] border border-dashed border-[#1F2A23] rounded-[4px] p-3.5 flex flex-wrap items-center justify-between gap-2 opacity-60 text-[11px] font-mono text-[#84958B]">
+            <div className="bg-[#0D1015] border border-dashed border-[#222B38] rounded-[4px] p-3.5 flex flex-wrap items-center justify-between gap-2 opacity-60 text-[11px] font-mono text-[#8C96A6]">
               <span className="inline-flex items-center gap-2">
                 <Lock className="w-3.5 h-3.5" />
                 Dark-web leak dumps, HIBP v3 email breaches, and VirusTotal multi-AV APIs require paid API keys (disabled).
@@ -549,7 +549,7 @@ export const OsintToolkitPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openTool('breach-lookup')}
-                className="underline hover:text-[#E6F0E8] cursor-pointer"
+                className="underline hover:text-[#E8EDF4] cursor-pointer"
               >
                 Why?
               </button>

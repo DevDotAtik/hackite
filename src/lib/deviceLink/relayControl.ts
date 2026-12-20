@@ -7,6 +7,16 @@ export const RELAY_BASE_URL = (
   process.env.AIRLINK_RELAY_HTTP_URL || `http://127.0.0.1:${DEFAULT_RELAY_PORT}`
 ).replace(/\/+$/, '');
 
+export function getRelayControlHeaders(extra?: Record<string, string>): Record<string, string> {
+  const token = (
+    process.env.AIRLINK_RELAY_CONTROL_TOKEN || process.env.RELAY_CONTROL_TOKEN || ''
+  ).trim();
+  return {
+    ...(extra || {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 export function normalizeWsUrl(raw: string | undefined | null): string | null {
   const trimmed = (raw || '').trim().replace(/\/+$/, '');
   if (!trimmed) return null;
@@ -81,7 +91,7 @@ export async function revokeDeviceOnRelay(deviceId: string): Promise<void> {
   try {
     await fetch(`${RELAY_BASE_URL}/devices/revoke`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getRelayControlHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ deviceId }),
       cache: 'no-store',
     });
@@ -146,6 +156,7 @@ export async function fetchLiveDevicesFromRelay(timeoutMs = 1200): Promise<Recor
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const res = await fetch(`${RELAY_BASE_URL}/devices/live`, {
+      headers: getRelayControlHeaders(),
       signal: controller.signal,
       cache: 'no-store',
     });

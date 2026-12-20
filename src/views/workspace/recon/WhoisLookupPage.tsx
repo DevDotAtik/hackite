@@ -70,19 +70,19 @@ export const WhoisLookupPage: React.FC = () => {
       <div className="space-y-5">
         <form
           onSubmit={(e) => { e.preventDefault(); void run(); }}
-          className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 flex flex-col sm:flex-row gap-2.5"
+          className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 flex flex-col sm:flex-row gap-2.5"
         >
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Domain (github.com, github.io, web.dev), IP (1.1.1.1), or ASN (AS13335)"
-            className="flex-1 bg-[#030404] border border-[#1F2A23] rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E6F0E8]"
+            className="flex-1 bg-[#07080B] border border-[#222B38] rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E8EDF4]"
           />
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#A3FF6F] hover:bg-[#b8ff8f] disabled:opacity-50 text-[#030404] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#34D399] hover:bg-[#6EE7B7] disabled:opacity-50 text-[#07080B] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
             <span>{loading ? 'Querying...' : 'Query RDAP'}</span>
@@ -119,8 +119,8 @@ export const WhoisLookupPage: React.FC = () => {
 
         {!loading && data && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-5 bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-2 text-xs">
-              <div className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] pb-2 border-b border-[#1F2A23]">
+            <div className="lg:col-span-5 bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-2 text-xs">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6] pb-2 border-b border-[#222B38]">
                 {data.objectClass.toUpperCase()} Registration Summary
               </div>
               {[
@@ -139,18 +139,18 @@ export const WhoisLookupPage: React.FC = () => {
                 ...(data.nameservers.length ? [['Nameservers', data.nameservers.join(', ')]] : []),
                 ...(data.statusFlags.length ? [['EPP Status', data.statusFlags.join(', ')]] : []),
               ].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-3 py-1.5 border-b border-[#1F2A23]/45 last:border-b-0">
-                  <span className="text-[#84958B] shrink-0">{k}</span>
-                  <span className="font-mono text-[11px] text-[#E6F0E8] text-right break-all">{v}</span>
+                <div key={k} className="flex justify-between gap-3 py-1.5 border-b border-[#222B38]/45 last:border-b-0">
+                  <span className="text-[#8C96A6] shrink-0">{k}</span>
+                  <span className="font-mono text-[11px] text-[#E8EDF4] text-right break-all">{v}</span>
                 </div>
               ))}
             </div>
-            <div className="lg:col-span-7 bg-[#030404] border border-[#1F2A23] rounded-[4px] overflow-hidden">
-              <div className="px-4 py-2 border-b border-[#1F2A23] bg-[#0C100E] flex items-center justify-between gap-2">
-                <span className="text-[10px] font-mono text-[#84958B] truncate">{data.sourceUrl}</span>
+            <div className="lg:col-span-7 bg-[#07080B] border border-[#222B38] rounded-[4px] overflow-hidden">
+              <div className="px-4 py-2 border-b border-[#222B38] bg-[#11151C] flex items-center justify-between gap-2">
+                <span className="text-[10px] font-mono text-[#8C96A6] truncate">{data.sourceUrl}</span>
                 <CopyButton value={data.rawJson} label="Copy JSON" />
               </div>
-              <pre className="p-4 font-mono text-[11px] text-[#E6F0E8] overflow-x-auto leading-relaxed max-h-[460px]">
+              <pre className="p-4 font-mono text-[11px] text-[#E8EDF4] overflow-x-auto leading-relaxed max-h-[460px]">
                 {data.rawJson}
               </pre>
             </div>

@@ -62,10 +62,10 @@ export const Sidebar: React.FC = () => {
   const normalizedFilter = filter.trim().toLowerCase();
 
   const renderNavBody = (isCollapsed: boolean, isMobile = false) => (
-    <div className="flex flex-col h-full bg-[#080A09] border-r border-[#1F2A23] select-none">
+    <div className="flex flex-col h-full bg-[#0D1015] border-r border-[#222B38] select-none">
       {/* Brand header */}
       <div
-        className={`h-14 border-b border-[#1F2A23] flex items-center shrink-0 ${
+        className={`h-14 border-b border-[#222B38] flex items-center shrink-0 ${
           isCollapsed ? 'justify-center px-2' : 'justify-between px-3.5'
         }`}
       >
@@ -83,7 +83,7 @@ export const Sidebar: React.FC = () => {
             type="button"
             onClick={() => setSidebarCollapsed(true)}
             title="Collapse sidebar"
-            className="p-1.5 rounded-[3px] text-[#84958B] hover:text-[#E6F0E8] hover:bg-[#121815] transition-colors cursor-pointer"
+            className="p-1.5 rounded-[3px] text-[#8C96A6] hover:text-[#E8EDF4] hover:bg-[#171D26] transition-colors cursor-pointer"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
@@ -94,7 +94,7 @@ export const Sidebar: React.FC = () => {
             type="button"
             onClick={() => setMobileMenuOpen(false)}
             aria-label="Close navigation drawer"
-            className="p-1.5 rounded-[3px] text-[#84958B] hover:text-[#E6F0E8] hover:bg-[#121815] border border-[#1F2A23] cursor-pointer"
+            className="p-1.5 rounded-[3px] text-[#8C96A6] hover:text-[#E8EDF4] hover:bg-[#171D26] border border-[#222B38] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -103,23 +103,23 @@ export const Sidebar: React.FC = () => {
 
       {/* Sidebar compact tool filter */}
       {!isCollapsed && (
-        <div className="p-2.5 border-b border-[#1F2A23]/70 shrink-0">
+        <div className="p-2.5 border-b border-[#222B38]/70 shrink-0">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#84958B] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-[#8C96A6] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Filter navigation..."
               aria-label="Filter navigation tools"
-              className="w-full bg-[#030404] border border-[#1F2A23] focus:border-[#A3FF6F]/60 rounded-[3px] pl-8 pr-7 py-1.5 text-[11px] font-mono text-[#E6F0E8] placeholder:text-[#84958B]/70 transition-colors"
+              className="w-full bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] pl-8 pr-7 py-1.5 text-[11px] font-mono text-[#E8EDF4] placeholder:text-[#8C96A6]/70 transition-colors"
             />
             {filter && (
               <button
                 type="button"
                 onClick={() => setFilter('')}
                 aria-label="Clear sidebar filter"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -143,7 +143,7 @@ export const Sidebar: React.FC = () => {
             return (
               <div
                 key={cat.id}
-                className="pb-2 border-b border-[#1F2A23]/60 last:border-b-0 space-y-1"
+                className="pb-2 border-b border-[#222B38]/60 last:border-b-0 space-y-1"
               >
                 {catTools
                   .filter(
@@ -163,10 +163,10 @@ export const Sidebar: React.FC = () => {
                         title={`${cat.shortLabel} · ${tool.name}`}
                         className={`w-full h-9 flex items-center justify-center rounded-[3px] transition-colors cursor-pointer relative ${
                           active
-                            ? 'bg-[#121815] text-[#A3FF6F] border border-[#A3FF6F]/40'
+                            ? 'bg-[#171D26] text-[#34D399] border border-[#34D399]/40'
                             : hasActive
-                            ? 'text-[#E6F0E8]/75 hover:text-[#E6F0E8] hover:bg-[#0C100E]'
-                            : 'text-[#84958B] hover:text-[#E6F0E8] hover:bg-[#0C100E]'
+                            ? 'text-[#E8EDF4]/75 hover:text-[#E8EDF4] hover:bg-[#11151C]'
+                            : 'text-[#8C96A6] hover:text-[#E8EDF4] hover:bg-[#11151C]'
                         }`}
                       >
                         <ToolIcon name={tool.icon} className="w-4 h-4" />
@@ -203,7 +203,7 @@ export const Sidebar: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => toggleGroup(cat.id)}
-                    className="w-full flex items-center justify-between px-2 py-1 text-[10px] font-mono font-semibold tracking-[0.13em] text-[#84958B] hover:text-[#E6F0E8] transition-colors cursor-pointer rounded-[2px]"
+                    className="w-full flex items-center justify-between px-2 py-1 text-[10px] font-mono font-semibold tracking-[0.13em] text-[#8C96A6] hover:text-[#E8EDF4] transition-colors cursor-pointer rounded-[2px]"
                   >
                     <span className="flex items-center gap-1.5 min-w-0 truncate">
                       <ToolIcon name={cat.icon} className="w-3 h-3 shrink-0 opacity-75" />
@@ -246,18 +246,18 @@ export const Sidebar: React.FC = () => {
                                 className={`group relative flex items-center rounded-[3px] transition-all ${
                                   isDisabled
                                     ? active
-                                      ? 'bg-[#0C100E] text-[#84958B] opacity-75'
-                                      : 'text-[#84958B]/75 opacity-45 hover:opacity-70 hover:bg-[#0C100E]/60 grayscale'
+                                      ? 'bg-[#11151C] text-[#8C96A6] opacity-75'
+                                      : 'text-[#8C96A6]/75 opacity-45 hover:opacity-70 hover:bg-[#11151C]/60 grayscale'
                                     : active
-                                    ? 'bg-[#121815] text-[#E6F0E8]'
-                                    : 'text-[#84958B] hover:bg-[#0C100E] hover:text-[#E6F0E8]'
+                                    ? 'bg-[#171D26] text-[#E8EDF4]'
+                                    : 'text-[#8C96A6] hover:bg-[#11151C] hover:text-[#E8EDF4]'
                                 }`}
                               >
                                 {/* Sharp accent bar for active item */}
                                 {active && (
                                   <span
                                     className={`absolute left-0 top-1 bottom-1 w-[2px] rounded-r ${
-                                      isDisabled ? 'bg-[#84958B]' : 'bg-[#A3FF6F]'
+                                      isDisabled ? 'bg-[#8C96A6]' : 'bg-[#34D399]'
                                     }`}
                                   />
                                 )}
@@ -271,18 +271,18 @@ export const Sidebar: React.FC = () => {
                                     name={tool.icon}
                                     className={`w-3.5 h-3.5 shrink-0 transition-colors ${
                                       isDisabled
-                                        ? 'text-[#84958B]/70'
+                                        ? 'text-[#8C96A6]/70'
                                         : active
-                                        ? 'text-[#A3FF6F]'
-                                        : 'text-[#84958B] group-hover:text-[#E6F0E8]'
+                                        ? 'text-[#34D399]'
+                                        : 'text-[#8C96A6] group-hover:text-[#E8EDF4]'
                                     }`}
                                   />
                                   <span
                                     className={`text-[12px] truncate ${
                                       isDisabled
-                                        ? 'text-[#84958B] line-through decoration-[#2A362E]'
+                                        ? 'text-[#8C96A6] line-through decoration-[#2C3645]'
                                         : active
-                                        ? 'font-medium text-[#E6F0E8]'
+                                        ? 'font-medium text-[#E8EDF4]'
                                         : ''
                                     }`}
                                   >
@@ -291,19 +291,19 @@ export const Sidebar: React.FC = () => {
                                 </Link>
 
                                 {isDisabled && (
-                                  <span className="mr-1.5 inline-flex items-center gap-0.5 px-1 py-0.5 text-[8px] font-mono tracking-wider rounded-[2px] border border-[#2A362E] bg-[#030404] text-[#84958B] shrink-0">
+                                  <span className="mr-1.5 inline-flex items-center gap-0.5 px-1 py-0.5 text-[8px] font-mono tracking-wider rounded-[2px] border border-[#2C3645] bg-[#07080B] text-[#8C96A6] shrink-0">
                                     <Lock className="w-2 h-2" />
                                     {tool.disabledTag ?? 'OFF'}
                                   </span>
                                 )}
 
                                 {tool.id === 'favorites' && favorites.length > 0 && (
-                                  <span className="mr-2 text-[10px] font-mono tabular-nums text-[#84958B] bg-[#030404] border border-[#1F2A23] px-1.5 rounded-[2px]">
+                                  <span className="mr-2 text-[10px] font-mono tabular-nums text-[#8C96A6] bg-[#07080B] border border-[#222B38] px-1.5 rounded-[2px]">
                                     {favorites.length}
                                   </span>
                                 )}
                                 {tool.id === 'recent-activity' && activity.length > 0 && (
-                                  <span className="mr-2 text-[10px] font-mono tabular-nums text-[#84958B]">
+                                  <span className="mr-2 text-[10px] font-mono tabular-nums text-[#8C96A6]">
                                     {activity.length}
                                   </span>
                                 )}
@@ -344,12 +344,12 @@ export const Sidebar: React.FC = () => {
                                     aria-label={isFav ? `Unpin ${tool.name}` : `Pin ${tool.name}`}
                                     className={`mr-1.5 p-1 rounded-[2px] transition-opacity cursor-pointer ${
                                       isFav
-                                        ? 'opacity-100 text-[#A3FF6F]'
-                                        : 'opacity-0 group-hover:opacity-100 text-[#84958B] hover:text-[#E6F0E8]'
+                                        ? 'opacity-100 text-[#34D399]'
+                                        : 'opacity-0 group-hover:opacity-100 text-[#8C96A6] hover:text-[#E8EDF4]'
                                     }`}
                                   >
                                     <Star
-                                      className={`w-3 h-3 ${isFav ? 'fill-[#A3FF6F]' : ''}`}
+                                      className={`w-3 h-3 ${isFav ? 'fill-[#34D399]' : ''}`}
                                     />
                                   </button>
                                 )}
@@ -371,12 +371,12 @@ export const Sidebar: React.FC = () => {
                   !t.description.toLowerCase().includes(normalizedFilter) &&
                   !t.tags.some((tag) => tag.includes(normalizedFilter))
               ) && (
-                <div className="px-3 py-6 text-center font-mono text-[11px] text-[#84958B]">
+                <div className="px-3 py-6 text-center font-mono text-[11px] text-[#8C96A6]">
                   No match for &quot;{filter}&quot;
                   <button
                     type="button"
                     onClick={() => setFilter('')}
-                    className="block mx-auto mt-2 text-[#A3FF6F] hover:underline cursor-pointer"
+                    className="block mx-auto mt-2 text-[#34D399] hover:underline cursor-pointer"
                   >
                     Reset filter
                   </button>
@@ -387,19 +387,19 @@ export const Sidebar: React.FC = () => {
       </nav>
 
       {/* Sidebar footer */}
-      <div className="border-t border-[#1F2A23] p-2.5 shrink-0">
+      <div className="border-t border-[#222B38] p-2.5 shrink-0">
         {isCollapsed ? (
           <button
             type="button"
             onClick={() => setSidebarCollapsed(false)}
             title="Expand sidebar"
-            className="w-full h-8 flex items-center justify-center rounded-[3px] text-[#84958B] hover:text-[#A3FF6F] hover:bg-[#121815] transition-colors cursor-pointer"
+            className="w-full h-8 flex items-center justify-center rounded-[3px] text-[#8C96A6] hover:text-[#34D399] hover:bg-[#171D26] transition-colors cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         ) : (
           <div className="flex items-center justify-between gap-2 px-1.5 py-1 text-[10px] font-mono">
-            <div className="flex items-center gap-1.5 text-[#84958B] min-w-0">
+            <div className="flex items-center gap-1.5 text-[#8C96A6] min-w-0">
               <span
                 className={`w-1.5 h-1.5 rounded-full animate-status-dot shrink-0 ${
                   connState === 'paired'
@@ -408,7 +408,7 @@ export const Sidebar: React.FC = () => {
                       : 'bg-[#F59E0B]'
                     : onlineSavedCount > 0
                       ? 'bg-[#45D6FF]'
-                      : 'bg-[#A3FF6F]'
+                      : 'bg-[#34D399]'
                 }`}
               />
               <span className="truncate">
@@ -428,7 +428,7 @@ export const Sidebar: React.FC = () => {
                 goHome();
               }}
               title="Back to Landing Page"
-              className="inline-flex items-center gap-1 text-[#84958B] hover:text-[#E6F0E8] transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1 text-[#8C96A6] hover:text-[#E8EDF4] transition-colors cursor-pointer shrink-0"
             >
               <span>Intro</span>
               <ExternalLink className="w-2.5 h-2.5" />

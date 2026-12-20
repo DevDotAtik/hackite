@@ -123,7 +123,7 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
 
   if (!isAttached) {
     return (
-      <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-8 text-center text-xs font-mono text-[#84958B]">
+      <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-8 text-center text-xs font-mono text-[#8C96A6]">
         Attach an online Android device to view and change phone settings.
       </div>
     );
@@ -132,15 +132,15 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Sliders className="w-4 h-4 text-[#A3FF6F]" />
+          <Sliders className="w-4 h-4 text-[#34D399]" />
           <div>
-            <div className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+            <div className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
               Remote Phone Settings &amp; Hardware Controls
             </div>
-            <div className="text-[11px] font-mono text-[#84958B]">
-              Adjust volume, ringer, brightness, screen timeout, auto-rotate, flashlight, or open Android system panels.
+            <div className="text-[11px] font-mono text-[#8C96A6]">
+              Audio, display, and system panels
             </div>
           </div>
         </div>
@@ -148,7 +148,7 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
           type="button"
           disabled={busy}
           onClick={() => void loadSettings()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#A3FF6F]/50 cursor-pointer disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] hover:border-[#34D399]/50 cursor-pointer disabled:opacity-40"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
           <span>Refresh State</span>
@@ -156,24 +156,24 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
       </div>
 
       {busy && !state ? (
-        <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-10 flex items-center justify-center gap-2 text-xs font-mono text-[#45D6FF]">
+        <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-10 flex items-center justify-center gap-2 text-xs font-mono text-[#45D6FF]">
           <Loader2 className="w-4 h-4 animate-spin" />
           <span>Reading device settings...</span>
         </div>
       ) : state ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Audio & Ringer */}
-          <div className="lg:col-span-6 rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-4">
+          <div className="lg:col-span-6 rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-4">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+              <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
                 <Volume2 className="w-4 h-4 text-[#45D6FF]" />
                 <span>Audio, Ringer &amp; Volumes</span>
               </span>
-              {savingKey?.startsWith('vol') && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#A3FF6F]" />}
+              {savingKey?.startsWith('vol') && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#34D399]" />}
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-[11px] font-mono text-[#84958B]">Ringer Mode</div>
+              <div className="text-[11px] font-mono text-[#8C96A6]">Ringer Mode</div>
               <div className="grid grid-cols-3 gap-2 font-mono text-xs">
                 {(
                   [
@@ -189,8 +189,8 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
                     onClick={() => void applySetting('ringer', { ringerMode: id })}
                     className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-[3px] border cursor-pointer ${
                       state.ringerMode === id
-                        ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/15 text-[#A3FF6F]'
-                        : 'border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8]'
+                        ? 'border-[#34D399]/60 bg-[#34D399]/15 text-[#34D399]'
+                        : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4]'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -226,8 +226,8 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
                 return (
                   <div key={key} className="space-y-1">
                     <div className="flex items-center justify-between text-[11px] font-mono">
-                      <span className="text-[#E6F0E8]">{label}</span>
-                      <span className="text-[#A3FF6F] tabular-nums">{stream.percent}%</span>
+                      <span className="text-[#E8EDF4]">{label}</span>
+                      <span className="text-[#34D399] tabular-nums">{stream.percent}%</span>
                     </div>
                     <input
                       type="range"
@@ -258,7 +258,7 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
                           volumes: { [key]: Number((e.target as HTMLInputElement).value) },
                         })
                       }
-                      className="w-full accent-[#A3FF6F] cursor-pointer"
+                      className="w-full accent-[#34D399] cursor-pointer"
                     />
                   </div>
                 );
@@ -268,9 +268,9 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
 
           {/* Display & Hardware */}
           <div className="lg:col-span-6 space-y-4">
-            <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-4">
+            <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-4">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+                <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
                   <Sun className="w-4 h-4 text-[#F5C451]" />
                   <span>Display &amp; Rotation</span>
                 </span>
@@ -288,8 +288,8 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px] font-mono">
-                  <span className="text-[#E6F0E8]">Screen Brightness</span>
-                  <span className="text-[#A3FF6F] tabular-nums">{state.brightnessPercent}%</span>
+                  <span className="text-[#E8EDF4]">Screen Brightness</span>
+                  <span className="text-[#34D399] tabular-nums">{state.brightnessPercent}%</span>
                 </div>
                 <input
                   type="range"
@@ -320,8 +320,8 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
                   onClick={() => void applySetting('autoBrightness', { autoBrightness: !state.autoBrightness })}
                   className={`flex items-center justify-between px-3 py-2 rounded-[3px] border cursor-pointer ${
                     state.autoBrightness
-                      ? 'border-[#A3FF6F]/50 bg-[#A3FF6F]/10 text-[#A3FF6F]'
-                      : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+                      ? 'border-[#34D399]/50 bg-[#34D399]/10 text-[#34D399]'
+                      : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
                   }`}
                 >
                   <span>Auto-Brightness</span>
@@ -333,8 +333,8 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
                   onClick={() => void applySetting('autoRotate', { autoRotate: !state.autoRotate })}
                   className={`flex items-center justify-between px-3 py-2 rounded-[3px] border cursor-pointer ${
                     state.autoRotate
-                      ? 'border-[#A3FF6F]/50 bg-[#A3FF6F]/10 text-[#A3FF6F]'
-                      : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+                      ? 'border-[#34D399]/50 bg-[#34D399]/10 text-[#34D399]'
+                      : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
                   }`}
                 >
                   <span className="inline-flex items-center gap-1.5">
@@ -346,11 +346,11 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
               </div>
 
               <div className="flex items-center justify-between gap-3 text-xs font-mono">
-                <span className="text-[#84958B]">Screen Timeout</span>
+                <span className="text-[#8C96A6]">Screen Timeout</span>
                 <select
                   value={state.screenTimeoutMs}
                   onChange={(e) => void applySetting('timeout', { screenTimeoutMs: Number(e.target.value) })}
-                  className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2.5 py-1.5 text-[#E6F0E8]"
+                  className="bg-[#07080B] border border-[#222B38] rounded-[3px] px-2.5 py-1.5 text-[#E8EDF4]"
                 >
                   {TIMEOUT_OPTIONS.map((opt) => (
                     <option key={opt.ms} value={opt.ms}>
@@ -362,8 +362,8 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
             </div>
 
             {/* Hardware Quick Actions */}
-            <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
-              <div className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+            <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3">
+              <div className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
                 Hardware Quick Actions
               </div>
               <div className="flex flex-wrap gap-2 text-xs font-mono">
@@ -374,7 +374,7 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
                   className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[3px] border cursor-pointer ${
                     state.torchOn
                       ? 'border-[#F5C451]/60 bg-[#F5C451]/20 text-[#F5C451]'
-                      : 'border-[#1F2A23] bg-[#080A09] text-[#E6F0E8]'
+                      : 'border-[#222B38] bg-[#0D1015] text-[#E8EDF4]'
                   }`}
                 >
                   <Flashlight className="w-3.5 h-3.5" />
@@ -394,8 +394,8 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
             </div>
 
             {/* Open System Settings Panels */}
-            <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
-              <div className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+            <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3">
+              <div className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
                 Open Android System Settings on Phone
               </div>
               <div className="flex flex-wrap gap-1.5 text-[11px] font-mono">
@@ -404,7 +404,7 @@ export const AirLinkPhoneSettingsPanel: React.FC = () => {
                     key={sc.id}
                     type="button"
                     onClick={() => void handleOpenSystem(sc.id)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#45D6FF]/50 hover:text-[#45D6FF] cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] hover:border-[#45D6FF]/50 hover:text-[#45D6FF] cursor-pointer"
                   >
                     <span>{sc.label}</span>
                     <ExternalLink className="w-3 h-3" />

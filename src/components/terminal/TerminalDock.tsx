@@ -18,7 +18,7 @@ export const TerminalDock: React.FC = () => {
           animate={{ y: 0 }}
           exit={{ y: '100%' }}
           transition={{ type: 'tween', duration: 0.2, ease: 'easeOut' }}
-          className={`fixed bottom-0 left-0 right-0 z-40 border-t border-[#1F2A23] shadow-[0_-18px_48px_rgba(0,0,0,0.7)] ${
+          className={`fixed bottom-0 left-0 right-0 z-40 border-t border-[#222B38] shadow-[0_-18px_48px_rgba(0,0,0,0.7)] ${
             sidebarCollapsed ? 'lg:left-[60px]' : 'lg:left-[258px]'
           }`}
           role="region"

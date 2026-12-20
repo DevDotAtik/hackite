@@ -23,7 +23,7 @@ const MODE_META: Record<ExecutionMode, { label: string; className: string }> = {
   },
   'live-free': {
     label: 'LIVE · PUBLIC SOURCE',
-    className: 'text-[#A3FF6F] border-[#A3FF6F]/35 bg-[#A3FF6F]/10',
+    className: 'text-[#34D399] border-[#34D399]/35 bg-[#34D399]/10',
   },
   educational: {
     label: 'EDUCATIONAL LAB',
@@ -31,11 +31,11 @@ const MODE_META: Record<ExecutionMode, { label: string; className: string }> = {
   },
   unavailable: {
     label: 'UNAVAILABLE · GRAYED OUT',
-    className: 'text-[#84958B] border-[#2A362E] bg-[#080A09]',
+    className: 'text-[#8C96A6] border-[#2C3645] bg-[#0D1015]',
   },
   system: {
     label: 'SYSTEM',
-    className: 'text-[#84958B] border-[#1F2A23] bg-[#080A09]',
+    className: 'text-[#8C96A6] border-[#222B38] bg-[#0D1015]',
   },
 };
 
@@ -57,19 +57,19 @@ export const ToolShell: React.FC<ToolShellProps> = ({
   return (
     <div className={settings.compactMode ? 'space-y-4' : 'space-y-5'}>
       {/* Header block */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-[#1F2A23]">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-[#222B38]">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono uppercase tracking-[0.14em]">
-            <span className="text-[#84958B]">{category.label}</span>
+            <span className="text-[#8C96A6]">{category.label}</span>
             {tool.shortcutCode && (
-              <span className="text-[#84958B]/70">// {tool.shortcutCode}</span>
+              <span className="text-[#8C96A6]/70">// {tool.shortcutCode}</span>
             )}
             {settings.showModeBadges && tool.mode !== 'system' && (
               <span
                 className={`inline-flex items-center gap-1 px-1.5 py-0.5 border rounded-[2px] text-[9px] tracking-[0.12em] ${modeMeta.className}`}
               >
                 {tool.mode === 'live-free' && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#A3FF6F]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" />
                 )}
                 {isDisabled && <Lock className="w-2.5 h-2.5" />}
                 {isDisabled && tool.disabledTag ? tool.disabledTag : modeMeta.label}
@@ -80,32 +80,32 @@ export const ToolShell: React.FC<ToolShellProps> = ({
             <div
               className={`w-8 h-8 rounded-[3px] border flex items-center justify-center shrink-0 ${
                 isDisabled
-                  ? 'bg-[#080A09] border-[#1F2A23] text-[#84958B] opacity-60'
-                  : 'bg-[#0C100E] border-[#1F2A23] text-[#A3FF6F]'
+                  ? 'bg-[#0D1015] border-[#222B38] text-[#8C96A6] opacity-60'
+                  : 'bg-[#11151C] border-[#222B38] text-[#34D399]'
               }`}
             >
               <ToolIcon name={tool.icon} className="w-4 h-4" />
             </div>
             <h1
               className={`text-xl sm:text-2xl font-semibold tracking-tight truncate ${
-                isDisabled ? 'text-[#84958B]' : 'text-[#E6F0E8]'
+                isDisabled ? 'text-[#8C96A6]' : 'text-[#E8EDF4]'
               }`}
             >
               {tool.name}
             </h1>
           </div>
-          <p className="text-xs sm:text-[13px] text-[#84958B] max-w-2xl leading-relaxed">
+          <p className="text-xs sm:text-[13px] text-[#8C96A6] max-w-2xl leading-relaxed">
             {tool.description}
           </p>
           {tool.providers && tool.providers.length > 0 && !isDisabled && (
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-[9px] font-mono uppercase tracking-wider text-[#84958B]/80">
+              <span className="text-[9px] font-mono uppercase tracking-wider text-[#8C96A6]/80">
                 Sources:
               </span>
               {tool.providers.map((p) => (
                 <span
                   key={p}
-                  className="px-1.5 py-0.5 text-[9px] font-mono bg-[#080A09] border border-[#1F2A23] text-[#84958B] rounded-[2px]"
+                  className="px-1.5 py-0.5 text-[9px] font-mono bg-[#0D1015] border border-[#222B38] text-[#8C96A6] rounded-[2px]"
                 >
                   {p}
                 </span>
@@ -121,7 +121,7 @@ export const ToolShell: React.FC<ToolShellProps> = ({
               type="button"
               onClick={onSave}
               disabled={!canSave}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#0C100E] text-[#E6F0E8] hover:border-[#45D6FF]/60 hover:text-[#45D6FF] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#222B38] bg-[#11151C] text-[#E8EDF4] hover:border-[#45D6FF]/60 hover:text-[#45D6FF] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <BookmarkPlus className="w-3.5 h-3.5" />
               <span>Save</span>
@@ -131,7 +131,7 @@ export const ToolShell: React.FC<ToolShellProps> = ({
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#0C100E] text-[#84958B] hover:text-[#E6F0E8] hover:border-[#2A362E] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#222B38] bg-[#11151C] text-[#8C96A6] hover:text-[#E8EDF4] hover:border-[#2C3645] transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Clear</span>
@@ -144,11 +144,11 @@ export const ToolShell: React.FC<ToolShellProps> = ({
               title={fav ? 'Remove from favorites' : 'Pin to favorites'}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border transition-colors cursor-pointer ${
                 fav
-                  ? 'border-[#A3FF6F]/50 bg-[#A3FF6F]/10 text-[#A3FF6F]'
-                  : 'border-[#1F2A23] bg-[#0C100E] text-[#84958B] hover:text-[#E6F0E8] hover:border-[#2A362E]'
+                  ? 'border-[#34D399]/50 bg-[#34D399]/10 text-[#34D399]'
+                  : 'border-[#222B38] bg-[#11151C] text-[#8C96A6] hover:text-[#E8EDF4] hover:border-[#2C3645]'
               }`}
             >
-              <Star className={`w-3.5 h-3.5 ${fav ? 'fill-[#A3FF6F]' : ''}`} />
+              <Star className={`w-3.5 h-3.5 ${fav ? 'fill-[#34D399]' : ''}`} />
               <span className="hidden sm:inline">{fav ? 'Pinned' : 'Pin'}</span>
             </button>
           )}

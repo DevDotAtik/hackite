@@ -55,19 +55,19 @@ export const EmailIntelligencePage: React.FC = () => {
       <div className="space-y-5">
         <form
           onSubmit={(e) => { e.preventDefault(); void run(); }}
-          className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 flex flex-col sm:flex-row gap-2.5"
+          className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 flex flex-col sm:flex-row gap-2.5"
         >
           <input
             type="text"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Email address (e.g. security@cloudflare.com, test@mailinator.com)"
-            className="flex-1 bg-[#030404] border border-[#1F2A23] rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E6F0E8]"
+            className="flex-1 bg-[#07080B] border border-[#222B38] rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E8EDF4]"
           />
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#A3FF6F] hover:bg-[#b8ff8f] disabled:opacity-50 text-[#030404] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#34D399] hover:bg-[#6EE7B7] disabled:opacity-50 text-[#07080B] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
             <span>{loading ? 'Analyzing...' : 'Analyze Live'}</span>
@@ -93,12 +93,12 @@ export const EmailIntelligencePage: React.FC = () => {
 
         {!loading && report && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-7 bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-2 text-xs">
-              <div className="flex items-center justify-between pb-2 border-b border-[#1F2A23]">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
+            <div className="lg:col-span-7 bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-2 text-xs">
+              <div className="flex items-center justify-between pb-2 border-b border-[#222B38]">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6]">
                   Live Deliverability &amp; Auth ({report.sources.join(' · ')})
                 </span>
-                <span className={`text-xs font-mono font-bold tabular-nums ${report.disposable ? 'text-[#FF5555]' : report.deliverabilityScore >= 75 ? 'text-[#A3FF6F]' : 'text-[#F5C451]'}`}>
+                <span className={`text-xs font-mono font-bold tabular-nums ${report.disposable ? 'text-[#FF5555]' : report.deliverabilityScore >= 75 ? 'text-[#34D399]' : 'text-[#F5C451]'}`}>
                   {report.deliverabilityScore}/100
                 </span>
               </div>
@@ -115,19 +115,19 @@ export const EmailIntelligencePage: React.FC = () => {
                 ['MTA-STS', report.mtaSts ?? 'Not published'],
                 ['Gravatar Profile', report.gravatar.found ? `${report.gravatar.displayName || 'Found'}` : 'Not found'],
               ].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-3 py-1.5 border-b border-[#1F2A23]/45 last:border-b-0">
-                  <span className="text-[#84958B] shrink-0">{k}</span>
-                  <span className="font-mono text-[11px] text-[#E6F0E8] text-right break-all">{v}</span>
+                <div key={k} className="flex justify-between gap-3 py-1.5 border-b border-[#222B38]/45 last:border-b-0">
+                  <span className="text-[#8C96A6] shrink-0">{k}</span>
+                  <span className="font-mono text-[11px] text-[#E8EDF4] text-right break-all">{v}</span>
                 </div>
               ))}
             </div>
 
             <div className="lg:col-span-5 space-y-4">
               {report.gravatar.found && report.gravatar.profileUrl && (
-                <div className="bg-[#0C100E] border border-[#A3FF6F]/35 rounded-[4px] p-4 flex items-center justify-between gap-3">
+                <div className="bg-[#11151C] border border-[#34D399]/35 rounded-[4px] p-4 flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-[10px] font-mono text-[#A3FF6F] uppercase">Public Gravatar Found</div>
-                    <div className="text-sm font-medium text-[#E6F0E8] mt-0.5">{report.gravatar.displayName || report.local}</div>
+                    <div className="text-[10px] font-mono text-[#34D399] uppercase">Public Gravatar Found</div>
+                    <div className="text-sm font-medium text-[#E8EDF4] mt-0.5">{report.gravatar.displayName || report.local}</div>
                   </div>
                   <a href={report.gravatar.profileUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-mono text-[#45D6FF] hover:underline inline-flex items-center gap-1">
                     View <ExternalLink className="w-3 h-3" />
@@ -136,15 +136,15 @@ export const EmailIntelligencePage: React.FC = () => {
               )}
 
               {/* Grayed-out paid HIBP email breach panel */}
-              <div className="bg-[#080A09] border border-dashed border-[#1F2A23] rounded-[4px] p-4 opacity-60 space-y-2">
-                <div className="flex items-center justify-between text-[10px] font-mono text-[#84958B] uppercase">
+              <div className="bg-[#0D1015] border border-dashed border-[#222B38] rounded-[4px] p-4 opacity-60 space-y-2">
+                <div className="flex items-center justify-between text-[10px] font-mono text-[#8C96A6] uppercase">
                   <span className="inline-flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5" />
                     Email Breach History (HIBP v3)
                   </span>
-                  <span className="px-1.5 py-0.5 border border-[#2A362E] rounded-[2px] text-[9px]">PAID API</span>
+                  <span className="px-1.5 py-0.5 border border-[#2C3645] rounded-[2px] text-[9px]">PAID API</span>
                 </div>
-                <p className="text-xs text-[#84958B] leading-relaxed">
+                <p className="text-xs text-[#8C96A6] leading-relaxed">
                   Searching an email address against breach corpuses requires a paid Have I Been Pwned API key. No fake breaches are shown here.
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1 font-mono text-[11px]">
@@ -156,19 +156,19 @@ export const EmailIntelligencePage: React.FC = () => {
                   >
                     haveibeenpwned.com <ExternalLink className="w-3 h-3" />
                   </a>
-                  <span className="text-[#2A362E]">·</span>
+                  <span className="text-[#2C3645]">·</span>
                   <button
                     type="button"
                     onClick={() => openTool('breach-lookup')}
-                    className="text-[#84958B] hover:text-[#E6F0E8] underline cursor-pointer"
+                    className="text-[#8C96A6] hover:text-[#E8EDF4] underline cursor-pointer"
                   >
                     Details
                   </button>
                 </div>
               </div>
 
-              <div className="bg-[#080A09] border border-[#1F2A23] rounded-[4px] p-3.5 text-[11px] font-mono text-[#84958B]">
-                Note: Browsers cannot perform raw port-25 SMTP <code className="text-[#E6F0E8]">RCPT TO</code> handshakes, so individual inbox existence cannot be verified client-side.
+              <div className="bg-[#0D1015] border border-[#222B38] rounded-[4px] p-3.5 text-[11px] font-mono text-[#8C96A6]">
+                Note: Browsers cannot perform raw port-25 SMTP <code className="text-[#E8EDF4]">RCPT TO</code> handshakes, so individual inbox existence cannot be verified client-side.
               </div>
             </div>
           </div>

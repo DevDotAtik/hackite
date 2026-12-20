@@ -20,9 +20,9 @@ export const RequireSession: React.FC<{ children: React.ReactNode }> = ({ childr
 
   if (!sessionReady || !session) {
     return (
-      <div className="min-h-screen bg-[#030404] text-[#84958B] flex items-center justify-center font-mono text-xs">
+      <div className="min-h-screen bg-[#07080B] text-[#8C96A6] flex items-center justify-center font-mono text-xs">
         <span className="inline-flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#A3FF6F] animate-pulse" />
+          <span className="w-2 h-2 rounded-full bg-[#34D399] animate-pulse" />
           VERIFYING SESSION...
         </span>
       </div>
@@ -51,9 +51,9 @@ export const RedirectIfSignedIn: React.FC<{ children: React.ReactNode }> = ({ ch
 
   if (sessionReady && session) {
     return (
-      <div className="min-h-screen bg-[#030404] text-[#84958B] flex items-center justify-center font-mono text-xs">
+      <div className="min-h-screen bg-[#07080B] text-[#8C96A6] flex items-center justify-center font-mono text-xs">
         <span className="inline-flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#A3FF6F] animate-pulse" />
+          <span className="w-2 h-2 rounded-full bg-[#34D399] animate-pulse" />
           ENTERING WORKSPACE...
         </span>
       </div>

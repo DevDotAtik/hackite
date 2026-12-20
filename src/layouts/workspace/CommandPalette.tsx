@@ -235,18 +235,18 @@ export const CommandPalette: React.FC = () => {
             exit={{ opacity: 0, y: -8, scale: 0.985 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
             onKeyDown={handleKeyDown}
-            className="relative w-full max-w-2xl bg-[#080A09] border border-[#1F2A23] rounded-[4px] shadow-[0_24px_72px_rgba(0,0,0,0.85)] overflow-hidden corner-brackets"
+            className="relative w-full max-w-2xl bg-[#0D1015] border border-[#222B38] rounded-[4px] shadow-[0_24px_72px_rgba(0,0,0,0.85)] overflow-hidden corner-brackets"
           >
             {/* Search input header */}
-            <div className="flex items-center gap-3 px-4 h-13 border-b border-[#1F2A23] bg-[#0C100E]/70">
-              <Search className="w-4 h-4 text-[#A3FF6F] shrink-0" />
+            <div className="flex items-center gap-3 px-4 h-13 border-b border-[#222B38] bg-[#11151C]/70">
+              <Search className="w-4 h-4 text-[#34D399] shrink-0" />
               <input
                 ref={inputRef}
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search tools, commands, categories... (type '>' for actions)"
-                className="flex-1 bg-transparent text-sm font-mono text-[#E6F0E8] placeholder:text-[#84958B]/75 focus:outline-none min-w-0"
+                className="flex-1 bg-transparent text-sm font-mono text-[#E8EDF4] placeholder:text-[#8C96A6]/75 focus:outline-none min-w-0"
               />
               {query && (
                 <button
@@ -256,34 +256,34 @@ export const CommandPalette: React.FC = () => {
                     inputRef.current?.focus();
                   }}
                   aria-label="Clear search query"
-                  className="p-1 text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
+                  className="p-1 text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
-              <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono text-[#84958B] border border-[#1F2A23] bg-[#030404] rounded-[2px]">
+              <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono text-[#8C96A6] border border-[#222B38] bg-[#07080B] rounded-[2px]">
                 ESC
               </kbd>
             </div>
 
             {/* Recent searches + quick suggestions when empty */}
             {!query && (
-              <div className="px-4 py-2.5 border-b border-[#1F2A23]/80 bg-[#030404]/60 space-y-2">
+              <div className="px-4 py-2.5 border-b border-[#222B38]/80 bg-[#07080B]/60 space-y-2">
                 {recentSearches.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#84958B] uppercase tracking-wider mr-1">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#8C96A6] uppercase tracking-wider mr-1">
                       <Clock className="w-3 h-3" />
                       Recent:
                     </span>
                     {recentSearches.map((term) => (
                       <span
                         key={term}
-                        className="inline-flex items-center gap-1 bg-[#0C100E] border border-[#1F2A23] rounded-[2px] pl-2 pr-1 py-0.5 text-[11px] font-mono text-[#E6F0E8]"
+                        className="inline-flex items-center gap-1 bg-[#11151C] border border-[#222B38] rounded-[2px] pl-2 pr-1 py-0.5 text-[11px] font-mono text-[#E8EDF4]"
                       >
                         <button
                           type="button"
                           onClick={() => setQuery(term)}
-                          className="hover:text-[#A3FF6F] cursor-pointer"
+                          className="hover:text-[#34D399] cursor-pointer"
                         >
                           {term}
                         </button>
@@ -291,7 +291,7 @@ export const CommandPalette: React.FC = () => {
                           type="button"
                           onClick={() => removeRecentSearch(term)}
                           aria-label={`Remove ${term}`}
-                          className="text-[#84958B] hover:text-[#FF5555] cursor-pointer"
+                          className="text-[#8C96A6] hover:text-[#FF5555] cursor-pointer"
                         >
                           <X className="w-2.5 h-2.5" />
                         </button>
@@ -300,7 +300,7 @@ export const CommandPalette: React.FC = () => {
                     <button
                       type="button"
                       onClick={clearRecentSearches}
-                      className="ml-auto text-[10px] font-mono text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
+                      className="ml-auto text-[10px] font-mono text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer"
                     >
                       Clear
                     </button>
@@ -308,7 +308,7 @@ export const CommandPalette: React.FC = () => {
                 )}
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-mono text-[#84958B] uppercase tracking-wider mr-1">
+                  <span className="text-[10px] font-mono text-[#8C96A6] uppercase tracking-wider mr-1">
                     Try:
                   </span>
                   {suggestionPills.map((pill) => (
@@ -316,7 +316,7 @@ export const CommandPalette: React.FC = () => {
                       key={pill}
                       type="button"
                       onClick={() => setQuery(pill)}
-                      className="px-1.5 py-0.5 text-[10px] font-mono bg-[#080A09] border border-[#1F2A23] text-[#84958B] hover:text-[#45D6FF] hover:border-[#45D6FF]/40 rounded-[2px] transition-colors cursor-pointer"
+                      className="px-1.5 py-0.5 text-[10px] font-mono bg-[#0D1015] border border-[#222B38] text-[#8C96A6] hover:text-[#45D6FF] hover:border-[#45D6FF]/40 rounded-[2px] transition-colors cursor-pointer"
                     >
                       {pill === '>' ? '> commands' : pill}
                     </button>
@@ -332,10 +332,10 @@ export const CommandPalette: React.FC = () => {
             >
               {results.length === 0 ? (
                 <div className="py-12 px-4 text-center space-y-2 font-mono">
-                  <div className="text-xs text-[#E6F0E8]">
+                  <div className="text-xs text-[#E8EDF4]">
                     No tools or commands matched &quot;{query}&quot;
                   </div>
-                  <p className="text-[11px] text-[#84958B]">
+                  <p className="text-[11px] text-[#8C96A6]">
                     Search by module name (e.g. &quot;Port Scanner&quot;), category (&quot;recon&quot;), or tag (&quot;sha256&quot;, &quot;nmap&quot;, &quot;csp&quot;).
                   </p>
                   <button
@@ -344,14 +344,14 @@ export const CommandPalette: React.FC = () => {
                       setQuery('');
                       inputRef.current?.focus();
                     }}
-                    className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] border border-[#1F2A23] bg-[#0C100E] text-[#A3FF6F] hover:border-[#A3FF6F]/50 rounded-[3px] cursor-pointer"
+                    className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] border border-[#222B38] bg-[#11151C] text-[#34D399] hover:border-[#34D399]/50 rounded-[3px] cursor-pointer"
                   >
                     Reset search
                   </button>
                 </div>
               ) : (
                 <div className="space-y-0.5">
-                  <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-[0.14em] text-[#84958B]">
+                  <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-[0.14em] text-[#8C96A6]">
                     {query
                       ? `${results.length} result${results.length === 1 ? '' : 's'}`
                       : 'Suggested tools & commands'}
@@ -369,18 +369,18 @@ export const CommandPalette: React.FC = () => {
                         className={`w-full flex items-center gap-3 px-2.5 py-2.5 rounded-[3px] text-left transition-colors cursor-pointer border ${
                           item.disabled
                             ? active
-                              ? 'bg-[#0C100E] border-[#2A362E] text-[#84958B] opacity-75 grayscale'
-                              : 'bg-transparent border-transparent text-[#84958B] opacity-45 grayscale hover:opacity-65'
+                              ? 'bg-[#11151C] border-[#2C3645] text-[#8C96A6] opacity-75 grayscale'
+                              : 'bg-transparent border-transparent text-[#8C96A6] opacity-45 grayscale hover:opacity-65'
                             : active
-                            ? 'bg-[#121815] border-[#A3FF6F]/45 text-[#E6F0E8]'
-                            : 'bg-transparent border-transparent text-[#84958B] hover:bg-[#0C100E]'
+                            ? 'bg-[#171D26] border-[#34D399]/45 text-[#E8EDF4]'
+                            : 'bg-transparent border-transparent text-[#8C96A6] hover:bg-[#11151C]'
                         }`}
                       >
                         <div
                           className={`w-8 h-8 rounded-[3px] border flex items-center justify-center shrink-0 ${
                             active
-                              ? 'bg-[#080A09] border-[#A3FF6F]/50 text-[#A3FF6F]'
-                              : 'bg-[#0C100E] border-[#1F2A23] text-[#84958B]'
+                              ? 'bg-[#0D1015] border-[#34D399]/50 text-[#34D399]'
+                              : 'bg-[#11151C] border-[#222B38] text-[#8C96A6]'
                           }`}
                         >
                           {item.kind === 'tool' ? (
@@ -394,16 +394,16 @@ export const CommandPalette: React.FC = () => {
                           <div className="flex items-center gap-2">
                             <span
                               className={`text-[13px] truncate ${
-                                active ? 'font-semibold text-[#E6F0E8]' : 'font-medium text-[#E6F0E8]/90'
+                                active ? 'font-semibold text-[#E8EDF4]' : 'font-medium text-[#E8EDF4]/90'
                               }`}
                             >
                               {item.title}
                             </span>
                             {item.isFav && (
-                              <Star className="w-3 h-3 text-[#A3FF6F] fill-[#A3FF6F] shrink-0" />
+                              <Star className="w-3 h-3 text-[#34D399] fill-[#34D399] shrink-0" />
                             )}
                           </div>
-                          <p className="text-[11px] text-[#84958B] truncate mt-0.5">
+                          <p className="text-[11px] text-[#8C96A6] truncate mt-0.5">
                             {item.subtitle}
                           </p>
                         </div>
@@ -412,14 +412,14 @@ export const CommandPalette: React.FC = () => {
                           className={`hidden sm:inline-block px-1.5 py-0.5 text-[9px] font-mono tracking-wider rounded-[2px] border shrink-0 ${
                             item.kind === 'command'
                               ? 'border-[#45D6FF]/35 text-[#45D6FF] bg-[#45D6FF]/10'
-                              : 'border-[#1F2A23] text-[#84958B] bg-[#030404]'
+                              : 'border-[#222B38] text-[#8C96A6] bg-[#07080B]'
                           }`}
                         >
                           {item.badge}
                         </span>
 
                         {active && (
-                          <ArrowRight className="w-3.5 h-3.5 text-[#A3FF6F] shrink-0" />
+                          <ArrowRight className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
                         )}
                       </button>
                     );
@@ -429,14 +429,14 @@ export const CommandPalette: React.FC = () => {
             </div>
 
             {/* Footer keymap hints */}
-            <div className="px-4 py-2 border-t border-[#1F2A23] bg-[#030404] flex items-center justify-between text-[10px] font-mono text-[#84958B]">
+            <div className="px-4 py-2 border-t border-[#222B38] bg-[#07080B] flex items-center justify-between text-[10px] font-mono text-[#8C96A6]">
               <div className="flex items-center gap-3">
                 <span className="inline-flex items-center gap-1">
-                  <kbd className="px-1 border border-[#1F2A23] rounded-[2px] text-[#E6F0E8]">↑↓</kbd>
+                  <kbd className="px-1 border border-[#222B38] rounded-[2px] text-[#E8EDF4]">↑↓</kbd>
                   <span>Navigate</span>
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <kbd className="px-1 border border-[#1F2A23] rounded-[2px] text-[#E6F0E8] inline-flex items-center">
+                  <kbd className="px-1 border border-[#222B38] rounded-[2px] text-[#E8EDF4] inline-flex items-center">
                     <CornerDownLeft className="w-2.5 h-2.5" />
                   </kbd>
                   <span>Open</span>

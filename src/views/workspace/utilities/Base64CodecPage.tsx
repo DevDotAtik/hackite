@@ -69,7 +69,7 @@ export const Base64CodecPage: React.FC = () => {
   return (
     <ToolShell toolId="base64-codec" onReset={() => setInput('')}>
       <div className="space-y-4">
-        <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-3 space-y-3">
+        <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-3 space-y-3">
           <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
             {CODECS.map((c) => (
               <button
@@ -78,8 +78,8 @@ export const Base64CodecPage: React.FC = () => {
                 onClick={() => setCodec(c.id)}
                 className={`px-2.5 py-1 rounded-[2px] border cursor-pointer transition-colors ${
                   codec === c.id
-                    ? 'bg-[#121815] border-[#A3FF6F]/55 text-[#A3FF6F]'
-                    : 'bg-[#030404] border-[#1F2A23] text-[#84958B] hover:text-[#E6F0E8]'
+                    ? 'bg-[#171D26] border-[#34D399]/55 text-[#34D399]'
+                    : 'bg-[#07080B] border-[#222B38] text-[#8C96A6] hover:text-[#E8EDF4]'
                 }`}
               >
                 {c.label}
@@ -87,13 +87,13 @@ export const Base64CodecPage: React.FC = () => {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#1F2A23]/60">
-            <div className="inline-flex bg-[#030404] border border-[#1F2A23] rounded-[3px] p-0.5 font-mono text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#222B38]/60">
+            <div className="inline-flex bg-[#07080B] border border-[#222B38] rounded-[3px] p-0.5 font-mono text-xs">
               <button
                 type="button"
                 onClick={() => setMode('encode')}
                 className={`px-3.5 py-1.5 rounded-[2px] cursor-pointer ${
-                  mode === 'encode' ? 'bg-[#A3FF6F] text-[#030404] font-semibold' : 'text-[#84958B]'
+                  mode === 'encode' ? 'bg-[#34D399] text-[#07080B] font-semibold' : 'text-[#8C96A6]'
                 }`}
               >
                 {codec === 'defang' ? 'Defang →' : codec === 'rot13' ? 'Transform →' : 'Encode →'}
@@ -102,7 +102,7 @@ export const Base64CodecPage: React.FC = () => {
                 type="button"
                 onClick={() => setMode('decode')}
                 className={`px-3.5 py-1.5 rounded-[2px] cursor-pointer ${
-                  mode === 'decode' ? 'bg-[#45D6FF] text-[#030404] font-semibold' : 'text-[#84958B]'
+                  mode === 'decode' ? 'bg-[#45D6FF] text-[#07080B] font-semibold' : 'text-[#8C96A6]'
                 }`}
               >
                 {codec === 'defang' ? '← Refang' : codec === 'rot13' ? '← Reverse' : '← Decode'}
@@ -113,7 +113,7 @@ export const Base64CodecPage: React.FC = () => {
               type="button"
               onClick={swap}
               disabled={!output || Boolean(error)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#030404] text-[#E6F0E8] disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#222B38] bg-[#07080B] text-[#E8EDF4] disabled:opacity-40 cursor-pointer"
             >
               <ArrowLeftRight className="w-3.5 h-3.5" />
               <span>Swap</span>
@@ -122,8 +122,8 @@ export const Base64CodecPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] overflow-hidden flex flex-col">
-            <div className="px-3.5 py-2 border-b border-[#1F2A23] bg-[#080A09] flex items-center justify-between font-mono text-[10px] text-[#84958B]">
+          <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] overflow-hidden flex flex-col">
+            <div className="px-3.5 py-2 border-b border-[#222B38] bg-[#0D1015] flex items-center justify-between font-mono text-[10px] text-[#8C96A6]">
               <span>INPUT ({codec.toUpperCase()})</span>
               <span className="tabular-nums">{inBytes} B</span>
             </div>
@@ -132,12 +132,12 @@ export const Base64CodecPage: React.FC = () => {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Enter text or encoded payload..."
-              className="flex-1 w-full bg-[#030404] p-3.5 text-xs sm:text-[13px] font-mono text-[#E6F0E8] focus:outline-none resize-y"
+              className="flex-1 w-full bg-[#07080B] p-3.5 text-xs sm:text-[13px] font-mono text-[#E8EDF4] focus:outline-none resize-y"
             />
           </div>
 
-          <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] overflow-hidden flex flex-col">
-            <div className="px-3.5 py-2 border-b border-[#1F2A23] bg-[#080A09] flex items-center justify-between font-mono text-[10px] text-[#84958B]">
+          <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] overflow-hidden flex flex-col">
+            <div className="px-3.5 py-2 border-b border-[#222B38] bg-[#0D1015] flex items-center justify-between font-mono text-[10px] text-[#8C96A6]">
               <span>OUTPUT</span>
               <div className="flex items-center gap-2">
                 <span className="tabular-nums">{outBytes} B</span>
@@ -145,20 +145,20 @@ export const Base64CodecPage: React.FC = () => {
               </div>
             </div>
             {error ? (
-              <div className="flex-1 bg-[#030404] p-4 font-mono text-xs text-[#FF5555]">
+              <div className="flex-1 bg-[#07080B] p-4 font-mono text-xs text-[#FF5555]">
                 [CODEC ERROR] {error}
               </div>
             ) : (
-              <pre className="flex-1 bg-[#030404] p-3.5 text-xs sm:text-[13px] font-mono text-[#A3FF6F] whitespace-pre-wrap break-all min-h-[210px] overflow-y-auto select-all">
-                {output || <span className="text-[#84958B]/55">Output updates live...</span>}
+              <pre className="flex-1 bg-[#07080B] p-3.5 text-xs sm:text-[13px] font-mono text-[#34D399] whitespace-pre-wrap break-all min-h-[210px] overflow-y-auto select-all">
+                {output || <span className="text-[#8C96A6]/55">Output updates live...</span>}
               </pre>
             )}
           </div>
         </div>
 
         {hexPreview && !error && (
-          <div className="bg-[#080A09] border border-[#1F2A23] rounded-[4px] p-3.5">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] mb-1">
+          <div className="bg-[#0D1015] border border-[#222B38] rounded-[4px] p-3.5">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6] mb-1">
               Raw Decoded Bytes (Hex · first 48 B)
             </div>
             <div className="font-mono text-[11px] text-[#45D6FF] break-all">{hexPreview}</div>

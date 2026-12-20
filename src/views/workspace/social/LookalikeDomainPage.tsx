@@ -72,18 +72,18 @@ export const LookalikeDomainPage: React.FC = () => {
             e.preventDefault();
             regenerate(domain);
           }}
-          className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 flex flex-col sm:flex-row gap-2.5"
+          className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 flex flex-col sm:flex-row gap-2.5"
         >
           <input
             type="text"
             value={domain}
             onChange={(e) => setDomain(e.target.value)}
             placeholder="Protected brand domain (e.g. github.com, cloudflare.com)"
-            className="flex-1 bg-[#030404] border border-[#1F2A23] rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E6F0E8]"
+            className="flex-1 bg-[#07080B] border border-[#222B38] rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E8EDF4]"
           />
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#080A09] border border-[#1F2A23] hover:border-[#A3FF6F]/55 text-[#E6F0E8] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#0D1015] border border-[#222B38] hover:border-[#34D399]/55 text-[#E8EDF4] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
           >
             <Play className="w-3.5 h-3.5" />
             <span>Generate</span>
@@ -92,7 +92,7 @@ export const LookalikeDomainPage: React.FC = () => {
             type="button"
             disabled={!variants.length || checking}
             onClick={() => void verifyAllLive()}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#A3FF6F] hover:bg-[#b8ff8f] disabled:opacity-50 text-[#030404] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#34D399] hover:bg-[#6EE7B7] disabled:opacity-50 text-[#07080B] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
           >
             <Globe className="w-3.5 h-3.5" />
             <span>{checking ? `Checking ${progress}%` : 'Verify Live DNS'}</span>
@@ -111,9 +111,9 @@ export const LookalikeDomainPage: React.FC = () => {
             onSelectSample={(v) => regenerate(v)}
           />
         ) : (
-          <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-[#1F2A23] bg-[#080A09] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
-              <span className="text-[#E6F0E8]">
+          <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-[#222B38] bg-[#0D1015] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+              <span className="text-[#E8EDF4]">
                 {variants.length} variants for {submitted}
                 {variants.some((v) => v.status === 'RESOLVES') && (
                   <span className="text-[#FF5555] ml-2">
@@ -126,7 +126,7 @@ export const LookalikeDomainPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse font-mono text-[11px] min-w-[600px]">
                 <thead>
-                  <tr className="border-b border-[#1F2A23] text-[10px] text-[#84958B]">
+                  <tr className="border-b border-[#222B38] text-[10px] text-[#8C96A6]">
                     <th className="py-2 px-4 font-normal">VARIANT DOMAIN</th>
                     <th className="py-2 px-3 font-normal">TECHNIQUE</th>
                     <th className="py-2 px-3 font-normal">LIVE DNS STATUS</th>
@@ -134,19 +134,19 @@ export const LookalikeDomainPage: React.FC = () => {
                     <th className="py-2 px-4 font-normal text-right">RISK</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#1F2A23]/60">
+                <tbody className="divide-y divide-[#222B38]/60">
                   {variants.map((v) => (
-                    <tr key={v.domain} className="hover:bg-[#121815]">
-                      <td className="py-2.5 px-4 text-[#E6F0E8]">
+                    <tr key={v.domain} className="hover:bg-[#171D26]">
+                      <td className="py-2.5 px-4 text-[#E8EDF4]">
                         {v.status === 'RESOLVES' ? (
-                          <button type="button" onClick={() => openTool('domain-lookup', v.domain)} className="text-[#E6F0E8] hover:text-[#45D6FF] hover:underline cursor-pointer">
+                          <button type="button" onClick={() => openTool('domain-lookup', v.domain)} className="text-[#E8EDF4] hover:text-[#45D6FF] hover:underline cursor-pointer">
                             {v.domain}
                           </button>
                         ) : (
                           v.domain
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-[#84958B]">{v.technique}</td>
+                      <td className="py-2.5 px-3 text-[#8C96A6]">{v.technique}</td>
                       <td className="py-2.5 px-3">
                         <span
                           className={
@@ -154,7 +154,7 @@ export const LookalikeDomainPage: React.FC = () => {
                               ? 'text-[#FF5555] font-semibold'
                               : v.status === 'NXDOMAIN'
                               ? 'text-[#4ADE80]'
-                              : 'text-[#84958B]'
+                              : 'text-[#8C96A6]'
                           }
                         >
                           {v.status}

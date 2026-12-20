@@ -71,19 +71,19 @@ export const Header: React.FC = () => {
   const toneDot = (tone: string) => {
     if (tone === 'alert') return 'bg-[#FF5555]';
     if (tone === 'warn') return 'bg-[#F5C451]';
-    if (tone === 'ok') return 'bg-[#A3FF6F]';
+    if (tone === 'ok') return 'bg-[#34D399]';
     return 'bg-[#45D6FF]';
   };
 
   return (
-    <header className="sticky top-0 z-20 h-14 bg-[#030404]/90 backdrop-blur-md border-b border-[#1F2A23] px-3 sm:px-5 flex items-center justify-between gap-2.5 sm:gap-4">
+    <header className="sticky top-0 z-20 h-14 bg-[#07080B]/90 backdrop-blur-md border-b border-[#222B38] px-3 sm:px-5 flex items-center justify-between gap-2.5 sm:gap-4">
       {/* Left: Drawer trigger + Breadcrumbs */}
       <div className="flex items-center gap-2 min-w-0 shrink-0">
         <button
           type="button"
           onClick={() => setMobileMenuOpen(true)}
           aria-label="Open navigation menu"
-          className="lg:hidden p-2 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#2A362E] cursor-pointer"
+          className="lg:hidden p-2 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] hover:border-[#2C3645] cursor-pointer"
         >
           <Menu className="w-4 h-4" />
         </button>
@@ -93,7 +93,7 @@ export const Header: React.FC = () => {
             type="button"
             onClick={() => setSidebarCollapsed(false)}
             title="Expand sidebar"
-            className="hidden lg:inline-flex p-1.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
+            className="hidden lg:inline-flex p-1.5 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer"
           >
             <PanelLeft className="w-4 h-4" />
           </button>
@@ -106,16 +106,16 @@ export const Header: React.FC = () => {
           <button
             type="button"
             onClick={() => openTool('overview')}
-            className="text-[#84958B] hover:text-[#A3FF6F] transition-colors cursor-pointer tracking-wider"
+            className="text-[#8C96A6] hover:text-[#34D399] transition-colors cursor-pointer tracking-wider"
           >
-            Hack<span className="text-[#A3FF6F]">ITE</span>
+            Hack<span className="text-[#34D399]">ITE</span>
           </button>
-          <ChevronRight className="w-3 h-3 text-[#1F2A23] shrink-0" />
-          <span className="text-[#84958B] hidden xl:inline truncate">
+          <ChevronRight className="w-3 h-3 text-[#222B38] shrink-0" />
+          <span className="text-[#8C96A6] hidden xl:inline truncate">
             {category.shortLabel.toUpperCase()}
           </span>
-          <ChevronRight className="w-3 h-3 text-[#1F2A23] hidden xl:inline shrink-0" />
-          <span className="text-[#E6F0E8] font-medium truncate max-w-[160px]">
+          <ChevronRight className="w-3 h-3 text-[#222B38] hidden xl:inline shrink-0" />
+          <span className="text-[#E8EDF4] font-medium truncate max-w-[160px]">
             {tool.shortName}
           </span>
         </nav>
@@ -125,16 +125,16 @@ export const Header: React.FC = () => {
       <button
         type="button"
         onClick={() => setPaletteOpen(true)}
-        className="flex-1 max-w-xl h-9 px-3 rounded-[3px] bg-[#080A09] border border-[#1F2A23] hover:border-[#2F3D33] text-left flex items-center gap-2.5 transition-colors cursor-pointer group min-w-0"
+        className="flex-1 max-w-xl h-9 px-3 rounded-[3px] bg-[#0D1015] border border-[#222B38] hover:border-[#2C3645] text-left flex items-center gap-2.5 transition-colors cursor-pointer group min-w-0"
       >
-        <Search className="w-3.5 h-3.5 text-[#84958B] group-hover:text-[#A3FF6F] transition-colors shrink-0" />
-        <span className="text-xs font-mono text-[#84958B] truncate flex-1">
+        <Search className="w-3.5 h-3.5 text-[#8C96A6] group-hover:text-[#34D399] transition-colors shrink-0" />
+        <span className="text-xs font-mono text-[#8C96A6] truncate flex-1">
           <span className="hidden md:inline">
             Search tools, commands, categories... (Ctrl + K)
           </span>
           <span className="md:hidden">Search tools...</span>
         </span>
-        <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono bg-[#0C100E] border border-[#1F2A23] rounded-[2px] text-[#E6F0E8] shrink-0">
+        <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono bg-[#11151C] border border-[#222B38] rounded-[2px] text-[#E8EDF4] shrink-0">
           Ctrl+K
         </kbd>
       </button>
@@ -150,7 +150,7 @@ export const Header: React.FC = () => {
               ? 'border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]'
               : onlineSavedCount > 0
                 ? 'border-[#45D6FF]/40 bg-[#45D6FF]/10 text-[#45D6FF]'
-                : 'border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8] hover:border-[#2A362E]'
+                : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4] hover:border-[#2C3645]'
           }`}
         >
           <Smartphone className="w-3.5 h-3.5 shrink-0" />
@@ -171,8 +171,8 @@ export const Header: React.FC = () => {
           aria-label="Toggle terminal"
           className={`relative p-2 rounded-[3px] border transition-colors cursor-pointer ${
             terminalOpen
-              ? 'border-[#A3FF6F]/50 bg-[#A3FF6F]/10 text-[#A3FF6F]'
-              : 'border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8] hover:border-[#2A362E]'
+              ? 'border-[#34D399]/50 bg-[#34D399]/10 text-[#34D399]'
+              : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4] hover:border-[#2C3645]'
           }`}
         >
           <SquareTerminal className="w-4 h-4" />
@@ -199,7 +199,7 @@ export const Header: React.FC = () => {
             className={`relative inline-flex items-center gap-1.5 h-9 px-2 rounded-[3px] border transition-colors cursor-pointer ${
               alertUnreadCount > 0
                 ? 'border-[#FF5555]/60 bg-[#FF5555]/15 text-[#FF5555] hover:bg-[#FF5555]/20'
-                : 'border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8] hover:border-[#2A362E]'
+                : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4] hover:border-[#2C3645]'
             }`}
           >
             <Bell className={`w-4 h-4 ${alertUnreadCount > 0 ? 'animate-pulse' : ''}`} />
@@ -214,16 +214,16 @@ export const Header: React.FC = () => {
               </span>
             ) : (
               unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#A3FF6F]" />
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#34D399]" />
               )
             )}
           </button>
 
           {notifOpen && (
-            <div className="absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] bg-[#0C100E] border border-[#1F2A23] rounded-[4px] shadow-[0_18px_48px_rgba(0,0,0,0.75)] overflow-hidden z-50">
-              <div className="px-3.5 py-2.5 border-b border-[#1F2A23] flex items-center justify-between gap-2 bg-[#080A09]">
+            <div className="absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] bg-[#11151C] border border-[#222B38] rounded-[4px] shadow-[0_18px_48px_rgba(0,0,0,0.75)] overflow-hidden z-50">
+              <div className="px-3.5 py-2.5 border-b border-[#222B38] flex items-center justify-between gap-2 bg-[#0D1015]">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[11px] font-mono font-semibold tracking-wider text-[#E6F0E8] truncate">
+                  <span className="text-[11px] font-mono font-semibold tracking-wider text-[#E8EDF4] truncate">
                     NOTIFICATIONS {unreadCount > 0 ? `(${unreadCount})` : ''}
                   </span>
                   {alertUnreadCount > 0 && (
@@ -237,7 +237,7 @@ export const Header: React.FC = () => {
                     <button
                       type="button"
                       onClick={markAllNotificationsRead}
-                      className="inline-flex items-center gap-1 text-[10px] font-mono text-[#A3FF6F] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[10px] font-mono text-[#34D399] hover:underline cursor-pointer"
                     >
                       <CheckCheck className="w-3 h-3" />
                       <span>Mark read</span>
@@ -248,16 +248,16 @@ export const Header: React.FC = () => {
                       type="button"
                       onClick={clearNotifications}
                       title="Clear all notifications"
-                      className="inline-flex items-center gap-1 text-[10px] font-mono text-[#84958B] hover:text-[#FF5555] cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[10px] font-mono text-[#8C96A6] hover:text-[#FF5555] cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
                   )}
                 </div>
               </div>
-              <div className="max-h-80 overflow-y-auto divide-y divide-[#1F2A23]/60">
+              <div className="max-h-80 overflow-y-auto divide-y divide-[#222B38]/60">
                 {notifications.length === 0 ? (
-                  <div className="px-4 py-6 text-center text-[11px] font-mono text-[#84958B]">
+                  <div className="px-4 py-6 text-center text-[11px] font-mono text-[#8C96A6]">
                     No notifications or alerts.
                   </div>
                 ) : (
@@ -280,7 +280,7 @@ export const Header: React.FC = () => {
                           className={`flex-1 min-w-0 ${n.toolId ? 'cursor-pointer' : ''}`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 font-medium text-[#E6F0E8] truncate">
+                            <span className="inline-flex items-center gap-1.5 font-medium text-[#E8EDF4] truncate">
                               {isAlert ? (
                                 <AlertTriangle className="w-3 h-3 text-[#FF5555] shrink-0" />
                               ) : (
@@ -290,7 +290,7 @@ export const Header: React.FC = () => {
                                 {n.title}
                               </span>
                             </span>
-                            <span className="text-[10px] font-mono text-[#84958B] shrink-0">
+                            <span className="text-[10px] font-mono text-[#8C96A6] shrink-0">
                               {n.time}
                             </span>
                           </div>
@@ -305,7 +305,7 @@ export const Header: React.FC = () => {
                             dismissNotification(n.id);
                           }}
                           aria-label="Dismiss notification"
-                          className="p-1 text-[#84958B] hover:text-[#FF5555] rounded-[2px] cursor-pointer shrink-0"
+                          className="p-1 text-[#8C96A6] hover:text-[#FF5555] rounded-[2px] cursor-pointer shrink-0"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -327,9 +327,9 @@ export const Header: React.FC = () => {
               setNotifOpen(false);
             }}
             aria-label="Operator profile and settings"
-            className="flex items-center gap-2 h-9 px-2.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] hover:border-[#2A362E] text-[#E6F0E8] transition-colors cursor-pointer"
+            className="flex items-center gap-2 h-9 px-2.5 rounded-[3px] border border-[#222B38] bg-[#0D1015] hover:border-[#2C3645] text-[#E8EDF4] transition-colors cursor-pointer"
           >
-            <div className="w-5 h-5 rounded-[2px] bg-[#121815] border border-[#A3FF6F]/40 flex items-center justify-center text-[#A3FF6F]">
+            <div className="w-5 h-5 rounded-[2px] bg-[#171D26] border border-[#34D399]/40 flex items-center justify-center text-[#34D399]">
               <User className="w-3 h-3" />
             </div>
             <span className="hidden md:inline text-[11px] font-mono truncate max-w-[96px]">
@@ -338,12 +338,12 @@ export const Header: React.FC = () => {
           </button>
 
           {profileOpen && (
-            <div className="absolute right-0 mt-2 w-56 bg-[#0C100E] border border-[#1F2A23] rounded-[4px] shadow-[0_18px_48px_rgba(0,0,0,0.75)] overflow-hidden z-50 font-mono text-xs">
-              <div className="px-3.5 py-3 border-b border-[#1F2A23] bg-[#080A09]">
-                <div className="text-[#E6F0E8] font-semibold truncate">
+            <div className="absolute right-0 mt-2 w-56 bg-[#11151C] border border-[#222B38] rounded-[4px] shadow-[0_18px_48px_rgba(0,0,0,0.75)] overflow-hidden z-50 font-mono text-xs">
+              <div className="px-3.5 py-3 border-b border-[#222B38] bg-[#0D1015]">
+                <div className="text-[#E8EDF4] font-semibold truncate">
                   {settings.operatorHandle}
                 </div>
-                <div className="flex items-center gap-1.5 text-xs text-[#A3FF6F] mt-1">
+                <div className="flex items-center gap-1.5 text-xs text-[#34D399] mt-1">
                   <Shield className="w-3.5 h-3.5" />
                   <span>{session ? 'ADMIN SESSION' : 'OPERATOR SESSION'}</span>
                 </div>
@@ -355,9 +355,9 @@ export const Header: React.FC = () => {
                     openTool('settings');
                     setProfileOpen(false);
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[2px] text-[#E6F0E8] hover:bg-[#121815] transition-colors cursor-pointer text-left"
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[2px] text-[#E8EDF4] hover:bg-[#171D26] transition-colors cursor-pointer text-left"
                 >
-                  <Settings className="w-3.5 h-3.5 text-[#84958B]" />
+                  <Settings className="w-3.5 h-3.5 text-[#8C96A6]" />
                   <span>Workspace Settings</span>
                 </button>
                 <button
@@ -366,12 +366,12 @@ export const Header: React.FC = () => {
                     setProfileOpen(false);
                     goHome();
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[2px] text-[#84958B] hover:text-[#E6F0E8] hover:bg-[#121815] transition-colors cursor-pointer text-left"
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[2px] text-[#8C96A6] hover:text-[#E8EDF4] hover:bg-[#171D26] transition-colors cursor-pointer text-left"
                 >
                   <Home className="w-3.5 h-3.5" />
                   <span>Landing Page</span>
                 </button>
-                <div className="my-1 border-t border-[#1F2A23]" />
+                <div className="my-1 border-t border-[#222B38]" />
                 <button
                   type="button"
                   onClick={() => {

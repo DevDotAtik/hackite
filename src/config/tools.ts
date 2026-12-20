@@ -603,6 +603,21 @@ export const TOOLS: ToolDefinition[] = [
     priority: true,
     shortcutCode: 'U-08',
   },
+  {
+    id: 'media-downloader',
+    name: 'Social Media Downloader',
+    shortName: 'Media DL',
+    category: 'utilities',
+    description:
+      'Download YouTube videos, Instagram Reels, TikTok, and X media in high quality or extract exact start-to-end timeline clips.',
+    icon: 'Film',
+    tags: ['youtube', 'instagram', 'reels', 'tiktok', 'twitter', 'video', 'download', 'mp4', 'mp3', 'trim', 'clip'],
+    mode: 'live-free',
+    providers: ['yt-dlp', 'FFmpeg'],
+    featured: true,
+    priority: true,
+    shortcutCode: 'U-09',
+  },
 
   // SYSTEM
   {

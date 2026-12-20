@@ -80,7 +80,7 @@ function formatSourceLabel(source?: string): { label: string; tone: string } {
     case 'manual':
       return {
         label: 'MANUAL',
-        tone: 'border-[#A3FF6F]/50 bg-[#A3FF6F]/15 text-[#A3FF6F]',
+        tone: 'border-[#34D399]/50 bg-[#34D399]/15 text-[#34D399]',
       };
     case 'phone_push':
       return {
@@ -90,7 +90,7 @@ function formatSourceLabel(source?: string): { label: string; tone: string } {
     default:
       return {
         label: 'AUTO BEACON',
-        tone: 'border-[#1F2A23] bg-[#080A09] text-[#84958B]',
+        tone: 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]',
       };
   }
 }
@@ -420,13 +420,13 @@ export const AirLinkLocationPanel: React.FC = () => {
         className={`rounded-[4px] border p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3 ${
           effectiveLostMode
             ? 'border-[#FF5A5A]/55 bg-[#190B0B]'
-            : 'border-[#1F2A23] bg-[#0C100E]'
+            : 'border-[#222B38] bg-[#11151C]'
         }`}
       >
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <MapPin className={`w-4 h-4 ${effectiveLostMode ? 'text-[#FF5A5A]' : 'text-[#A3FF6F]'}`} />
-            <span className="text-xs font-mono uppercase tracking-wider font-semibold text-[#E6F0E8]">
+            <MapPin className={`w-4 h-4 ${effectiveLostMode ? 'text-[#FF5A5A]' : 'text-[#34D399]'}`} />
+            <span className="text-xs font-mono uppercase tracking-wider font-semibold text-[#E8EDF4]">
               Device Location &amp; Anti-Theft Recovery
             </span>
             {effectiveLostMode && (
@@ -442,7 +442,7 @@ export const AirLinkLocationPanel: React.FC = () => {
               </span>
             )}
           </div>
-          <p className="text-[11px] font-mono text-[#84958B]">
+          <p className="text-[11px] font-mono text-[#8C96A6]">
             {isAttached
               ? 'Capture real-time GPS/Network coordinates, stream live movement, or arm Lost Mode so the phone sends its location automatically even when your browser is closed.'
               : 'Device is offline — showing last persisted coordinates and movement trail from MongoDB.'}
@@ -454,24 +454,24 @@ export const AirLinkLocationPanel: React.FC = () => {
             type="button"
             disabled={!isAttached || locationBusy}
             onClick={() => void captureLocation(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-semibold rounded-[3px] bg-[#A3FF6F] hover:bg-[#b8ff91] text-[#030404] disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-semibold rounded-[3px] bg-[#34D399] hover:bg-[#6EE7B7] text-[#07080B] disabled:opacity-40 cursor-pointer"
           >
             {locationBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Crosshair className="w-3.5 h-3.5" />}
             <span>Capture Location</span>
           </button>
 
-          <div className="inline-flex items-center rounded-[3px] border border-[#1F2A23] bg-[#080A09] overflow-hidden">
+          <div className="inline-flex items-center rounded-[3px] border border-[#222B38] bg-[#0D1015] overflow-hidden">
             <select
               aria-label="Live tracking interval"
               value={intervalSec}
               onChange={(e) => setIntervalSec(Number(e.target.value))}
               disabled={locationTracking}
-              className="bg-transparent px-2 py-1.5 text-[11px] font-mono text-[#84958B] border-r border-[#1F2A23] focus:outline-none disabled:opacity-60"
+              className="bg-transparent px-2 py-1.5 text-[11px] font-mono text-[#8C96A6] border-r border-[#222B38] focus:outline-none disabled:opacity-60"
             >
-              <option value={5} className="bg-[#0C100E]">5s</option>
-              <option value={10} className="bg-[#0C100E]">10s</option>
-              <option value={30} className="bg-[#0C100E]">30s</option>
-              <option value={60} className="bg-[#0C100E]">60s</option>
+              <option value={5} className="bg-[#11151C]">5s</option>
+              <option value={10} className="bg-[#11151C]">10s</option>
+              <option value={30} className="bg-[#11151C]">30s</option>
+              <option value={60} className="bg-[#11151C]">60s</option>
             </select>
             {locationTracking ? (
               <button
@@ -502,7 +502,7 @@ export const AirLinkLocationPanel: React.FC = () => {
             onClick={() => void handleToggleLostMode()}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border disabled:opacity-40 cursor-pointer ${
               effectiveLostMode
-                ? 'border-[#FF5A5A] bg-[#FF5A5A] text-[#030404] font-semibold hover:bg-[#ff7474]'
+                ? 'border-[#FF5A5A] bg-[#FF5A5A] text-[#07080B] font-semibold hover:bg-[#ff7474]'
                 : 'border-[#FF5A5A]/45 bg-[#FF5A5A]/12 text-[#FF8A8A] hover:bg-[#FF5A5A]/20'
             }`}
           >
@@ -525,7 +525,7 @@ export const AirLinkLocationPanel: React.FC = () => {
                 <div>Phone GPS / Location toggle is turned OFF in Android Quick Settings.</div>
               )}
               {hasLocationPerm !== false && hasBgPerm === false && (
-                <div className="text-[#E6F0E8]/85">
+                <div className="text-[#E8EDF4]/85">
                   Background Location is set to &ldquo;While using&rdquo;. Grant <span className="text-[#F5C451]">Allow all the time</span> in the Android app for 24/7 anti-theft tracking when the screen is off.
                 </div>
               )}
@@ -534,7 +534,7 @@ export const AirLinkLocationPanel: React.FC = () => {
           <button
             type="button"
             onClick={() => void refreshLocationStatus()}
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] rounded-[3px] border border-[#F5C451]/40 bg-[#080A09] text-[#F5C451] shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] rounded-[3px] border border-[#F5C451]/40 bg-[#0D1015] text-[#F5C451] shrink-0 cursor-pointer"
           >
             <RefreshCw className="w-3 h-3" />
             <span>Recheck</span>
@@ -545,13 +545,13 @@ export const AirLinkLocationPanel: React.FC = () => {
       {/* MAIN GRID: MAP + DETAILS */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         {/* INTERACTIVE TACTICAL MAP */}
-        <div className="xl:col-span-8 rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-3 space-y-3 flex flex-col">
+        <div className="xl:col-span-8 rounded-[4px] border border-[#222B38] bg-[#11151C] p-3 space-y-3 flex flex-col">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-mono text-[#E6F0E8]">
+            <div className="flex items-center gap-2 text-xs font-mono text-[#E8EDF4]">
               <Compass className="w-3.5 h-3.5 text-[#45D6FF]" />
               <span>Tactical Tracker Map</span>
               {trailPoints.length > 1 && (
-                <span className="text-[10px] text-[#84958B]">
+                <span className="text-[10px] text-[#8C96A6]">
                   · {trailPoints.length} pts ·{' '}
                   {trailDistanceMeters >= 1000
                     ? `${(trailDistanceMeters / 1000).toFixed(2)} km`
@@ -562,7 +562,7 @@ export const AirLinkLocationPanel: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <div className="inline-flex rounded-[3px] border border-[#1F2A23] bg-[#080A09] p-0.5 text-[10px] font-mono">
+              <div className="inline-flex rounded-[3px] border border-[#222B38] bg-[#0D1015] p-0.5 text-[10px] font-mono">
                 {(['dark', 'osm', 'grid'] as MapStyleMode[]).map((mode) => (
                   <button
                     key={mode}
@@ -570,8 +570,8 @@ export const AirLinkLocationPanel: React.FC = () => {
                     onClick={() => setMapStyle(mode)}
                     className={`px-2 py-0.5 rounded-[2px] cursor-pointer ${
                       mapStyle === mode
-                        ? 'bg-[#A3FF6F]/15 text-[#A3FF6F]'
-                        : 'text-[#84958B] hover:text-[#E6F0E8]'
+                        ? 'bg-[#34D399]/15 text-[#34D399]'
+                        : 'text-[#8C96A6] hover:text-[#E8EDF4]'
                     }`}
                   >
                     {mode === 'dark' ? 'Dark Map' : mode === 'osm' ? 'Street' : 'Grid'}
@@ -583,7 +583,7 @@ export const AirLinkLocationPanel: React.FC = () => {
                 onClick={handleCenterOnDevice}
                 disabled={!effectiveLocation}
                 title="Center on latest device location"
-                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#45D6FF] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#45D6FF] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
               >
                 <Crosshair className="w-3 h-3" />
                 <span>Center</span>
@@ -597,7 +597,7 @@ export const AirLinkLocationPanel: React.FC = () => {
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className="relative w-full h-[340px] sm:h-[410px] rounded-[3px] border border-[#1F2A23] bg-[#050706] bg-tactical-grid overflow-hidden select-none cursor-grab active:cursor-grabbing"
+            className="relative w-full h-[340px] sm:h-[410px] rounded-[3px] border border-[#222B38] bg-[#050706] bg-tactical-grid overflow-hidden select-none cursor-grab active:cursor-grabbing"
           >
             {/* Map Tiles Layer */}
             {mapGeometry.tiles.map((t) => (
@@ -643,8 +643,8 @@ export const AirLinkLocationPanel: React.FC = () => {
                     cx={focusedScreen.x}
                     cy={focusedScreen.y}
                     r={accuracyPx}
-                    fill={effectiveLostMode ? 'rgba(255, 90, 90, 0.14)' : 'rgba(163, 255, 111, 0.12)'}
-                    stroke={effectiveLostMode ? 'rgba(255, 90, 90, 0.55)' : 'rgba(163, 255, 111, 0.55)'}
+                    fill={effectiveLostMode ? 'rgba(255, 90, 90, 0.14)' : 'rgba(52, 211, 153, 0.12)'}
+                    stroke={effectiveLostMode ? 'rgba(255, 90, 90, 0.55)' : 'rgba(52, 211, 153, 0.55)'}
                     strokeWidth="1.5"
                   />
                 )}
@@ -675,18 +675,18 @@ export const AirLinkLocationPanel: React.FC = () => {
                     <span className="relative flex h-5 w-5 items-center justify-center">
                       <span
                         className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-60 ${
-                          effectiveLostMode ? 'bg-[#FF5A5A]' : 'bg-[#A3FF6F]'
+                          effectiveLostMode ? 'bg-[#FF5A5A]' : 'bg-[#34D399]'
                         }`}
                       />
                       <span
-                        className={`relative inline-flex rounded-full h-3.5 w-3.5 border-2 border-[#030404] ${
-                          effectiveLostMode ? 'bg-[#FF5A5A]' : 'bg-[#A3FF6F]'
+                        className={`relative inline-flex rounded-full h-3.5 w-3.5 border-2 border-[#07080B] ${
+                          effectiveLostMode ? 'bg-[#FF5A5A]' : 'bg-[#34D399]'
                         }`}
                       />
                     </span>
                   ) : (
                     <span
-                      className={`block rounded-full border border-[#030404] transition-transform group-hover:scale-125 ${
+                      className={`block rounded-full border border-[#07080B] transition-transform group-hover:scale-125 ${
                         isSelected ? 'w-3 h-3 bg-[#F5C451]' : 'w-2.5 h-2.5 bg-[#45D6FF]/85'
                       }`}
                     />
@@ -697,15 +697,13 @@ export const AirLinkLocationPanel: React.FC = () => {
 
             {/* Empty State Overlay */}
             {!focusedPoint && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#030404]/70 backdrop-blur-[1px]">
+              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#07080B]/70 backdrop-blur-[1px]">
                 <MapPin className="w-8 h-8 text-[#45D6FF] mb-2" />
-                <div className="text-xs font-mono text-[#E6F0E8] font-semibold">
-                  No Location Captured Yet
+                <div className="text-xs font-mono text-[#E8EDF4] font-semibold">
+                  No Location Fixes
                 </div>
-                <div className="text-[11px] font-mono text-[#84958B] max-w-sm mt-1">
-                  {isAttached
-                    ? 'Click "Capture Location" above to fetch live GPS & Network coordinates from your Android device.'
-                    : 'Attach your online Android device to request a live GPS fix.'}
+                <div className="text-[11px] font-mono text-[#8C96A6] max-w-sm mt-1">
+                  {isAttached ? 'Ready to capture GPS fix.' : 'Device offline'}
                 </div>
               </div>
             )}
@@ -716,7 +714,7 @@ export const AirLinkLocationPanel: React.FC = () => {
                 type="button"
                 aria-label="Zoom in"
                 onClick={() => setZoom((z) => Math.min(19, z + 1))}
-                className="w-7 h-7 rounded-[3px] border border-[#1F2A23] bg-[#0C100E]/90 text-[#E6F0E8] hover:border-[#A3FF6F]/60 flex items-center justify-center cursor-pointer"
+                className="w-7 h-7 rounded-[3px] border border-[#222B38] bg-[#11151C]/90 text-[#E8EDF4] hover:border-[#34D399]/60 flex items-center justify-center cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
@@ -724,7 +722,7 @@ export const AirLinkLocationPanel: React.FC = () => {
                 type="button"
                 aria-label="Zoom out"
                 onClick={() => setZoom((z) => Math.max(3, z - 1))}
-                className="w-7 h-7 rounded-[3px] border border-[#1F2A23] bg-[#0C100E]/90 text-[#E6F0E8] hover:border-[#A3FF6F]/60 flex items-center justify-center cursor-pointer"
+                className="w-7 h-7 rounded-[3px] border border-[#222B38] bg-[#11151C]/90 text-[#E8EDF4] hover:border-[#34D399]/60 flex items-center justify-center cursor-pointer"
               >
                 <Minus className="w-3.5 h-3.5" />
               </button>
@@ -732,11 +730,11 @@ export const AirLinkLocationPanel: React.FC = () => {
 
             {/* Bottom Map HUD */}
             <div className="absolute bottom-2 left-2 right-2 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-              <div className="px-2 py-1 rounded-[2px] border border-[#1F2A23] bg-[#030404]/85 text-[10px] font-mono text-[#84958B]">
+              <div className="px-2 py-1 rounded-[2px] border border-[#222B38] bg-[#07080B]/85 text-[10px] font-mono text-[#8C96A6]">
                 Z{zoom} · {mapCenter.lat.toFixed(4)}, {mapCenter.lon.toFixed(4)}
               </div>
               {mapStyle !== 'grid' && (
-                <div className="px-2 py-0.5 rounded-[2px] bg-[#030404]/80 text-[9px] font-mono text-[#84958B]">
+                <div className="px-2 py-0.5 rounded-[2px] bg-[#07080B]/80 text-[9px] font-mono text-[#8C96A6]">
                   {mapStyle === 'dark' ? '© CARTO · © OpenStreetMap' : '© OpenStreetMap'}
                 </div>
               )}
@@ -762,14 +760,14 @@ export const AirLinkLocationPanel: React.FC = () => {
                   href={osmUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#A3FF6F]/50"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] hover:border-[#34D399]/50"
                 >
-                  <Layers className="w-3 h-3 text-[#A3FF6F]" />
+                  <Layers className="w-3 h-3 text-[#34D399]" />
                   <span>OpenStreetMap</span>
                 </a>
               )}
               {coordsString && (
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] border border-[#1F2A23] bg-[#030404] text-[11px] font-mono text-[#E6F0E8]">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] border border-[#222B38] bg-[#07080B] text-[11px] font-mono text-[#E8EDF4]">
                   <span>{coordsString}</span>
                   <CopyButton value={coordsString} />
                 </div>
@@ -781,16 +779,16 @@ export const AirLinkLocationPanel: React.FC = () => {
                 type="button"
                 disabled={trailPoints.length === 0}
                 onClick={() => handleExportTrail('gpx')}
-                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#A3FF6F]/50 disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] hover:border-[#34D399]/50 disabled:opacity-40 cursor-pointer"
               >
-                <Download className="w-3 h-3 text-[#A3FF6F]" />
+                <Download className="w-3 h-3 text-[#34D399]" />
                 <span>GPX</span>
               </button>
               <button
                 type="button"
                 disabled={trailPoints.length === 0}
                 onClick={() => handleExportTrail('json')}
-                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
               >
                 <Download className="w-3 h-3 text-[#45D6FF]" />
                 <span>JSON</span>
@@ -802,9 +800,9 @@ export const AirLinkLocationPanel: React.FC = () => {
         {/* RIGHT SIDE: FIX TELEMETRY + THIEF EVIDENCE + SETTINGS */}
         <div className="xl:col-span-4 space-y-4">
           {/* Fix Details Card */}
-          <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
+          <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+              <span className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
                 Focused Fix Telemetry
               </span>
               {focusedPoint && (
@@ -819,38 +817,38 @@ export const AirLinkLocationPanel: React.FC = () => {
             </div>
 
             {!focusedPoint ? (
-              <div className="p-4 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-xs font-mono text-[#84958B] text-center">
+              <div className="p-4 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-xs font-mono text-[#8C96A6] text-center">
                 Waiting for first location fix...
               </div>
             ) : (
               <div className="space-y-2.5 text-xs font-mono">
                 {focusedPoint.address && (
-                  <div className="p-2.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] leading-relaxed">
+                  <div className="p-2.5 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] leading-relaxed">
                     {focusedPoint.address}
                   </div>
                 )}
 
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="p-2 rounded-[3px] border border-[#1F2A23] bg-[#080A09]">
-                    <div className="text-[9px] text-[#84958B] uppercase">Accuracy</div>
-                    <div className="text-[#A3FF6F] font-semibold">±{Math.round(focusedPoint.accuracy)} m</div>
+                  <div className="p-2 rounded-[3px] border border-[#222B38] bg-[#0D1015]">
+                    <div className="text-[9px] text-[#8C96A6] uppercase">Accuracy</div>
+                    <div className="text-[#34D399] font-semibold">±{Math.round(focusedPoint.accuracy)} m</div>
                   </div>
-                  <div className="p-2 rounded-[3px] border border-[#1F2A23] bg-[#080A09]">
-                    <div className="text-[9px] text-[#84958B] uppercase">Provider</div>
+                  <div className="p-2 rounded-[3px] border border-[#222B38] bg-[#0D1015]">
+                    <div className="text-[9px] text-[#8C96A6] uppercase">Provider</div>
                     <div className="text-[#45D6FF] uppercase">{focusedPoint.provider}</div>
                   </div>
-                  <div className="p-2 rounded-[3px] border border-[#1F2A23] bg-[#080A09]">
-                    <div className="text-[9px] text-[#84958B] uppercase">Speed / Heading</div>
-                    <div className="text-[#E6F0E8]">
+                  <div className="p-2 rounded-[3px] border border-[#222B38] bg-[#0D1015]">
+                    <div className="text-[9px] text-[#8C96A6] uppercase">Speed / Heading</div>
+                    <div className="text-[#E8EDF4]">
                       {focusedPoint.speed !== undefined && focusedPoint.speed !== null
                         ? `${(focusedPoint.speed * 3.6).toFixed(1)} km/h`
                         : '0 km/h'}{' '}
                       · {formatBearing(focusedPoint.bearing)}
                     </div>
                   </div>
-                  <div className="p-2 rounded-[3px] border border-[#1F2A23] bg-[#080A09]">
-                    <div className="text-[9px] text-[#84958B] uppercase">Altitude</div>
-                    <div className="text-[#E6F0E8]">
+                  <div className="p-2 rounded-[3px] border border-[#222B38] bg-[#0D1015]">
+                    <div className="text-[9px] text-[#8C96A6] uppercase">Altitude</div>
+                    <div className="text-[#E8EDF4]">
                       {focusedPoint.altitude !== undefined && focusedPoint.altitude !== null
                         ? `${Math.round(focusedPoint.altitude)} m`
                         : '—'}
@@ -858,24 +856,24 @@ export const AirLinkLocationPanel: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="p-2.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] space-y-1 text-[11px]">
+                <div className="p-2.5 rounded-[3px] border border-[#222B38] bg-[#0D1015] space-y-1 text-[11px]">
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-[#84958B]">
-                      <BatteryCharging className="w-3.5 h-3.5 text-[#A3FF6F]" />
+                    <span className="inline-flex items-center gap-1.5 text-[#8C96A6]">
+                      <BatteryCharging className="w-3.5 h-3.5 text-[#34D399]" />
                       <span>Battery</span>
                     </span>
-                    <span className="text-[#E6F0E8]">
+                    <span className="text-[#E8EDF4]">
                       {focusedPoint.batteryLevel !== undefined && focusedPoint.batteryLevel !== null
                         ? `${focusedPoint.batteryLevel}% ${focusedPoint.isCharging ? '(Charging)' : ''}`
                         : '—'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-[#84958B]">
+                    <span className="inline-flex items-center gap-1.5 text-[#8C96A6]">
                       <Wifi className="w-3.5 h-3.5 text-[#45D6FF]" />
                       <span>Network</span>
                     </span>
-                    <span className="text-[#E6F0E8] truncate max-w-[170px]">
+                    <span className="text-[#E8EDF4] truncate max-w-[170px]">
                       {focusedPoint.networkType || '—'}
                       {focusedPoint.wifiSsid && focusedPoint.wifiSsid !== focusedPoint.networkType
                         ? ` · ${focusedPoint.wifiSsid}`
@@ -883,13 +881,13 @@ export const AirLinkLocationPanel: React.FC = () => {
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[10px]">
-                    <span className="text-[#84958B]">Captured</span>
-                    <span className="text-[#E6F0E8]">
+                    <span className="text-[#8C96A6]">Captured</span>
+                    <span className="text-[#E8EDF4]">
                       {formatDateTime(focusedPoint.ts)} ({formatLastSeen(focusedPoint.ts)})
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[10px]">
-                    <span className="text-[#84958B]">Freshness</span>
+                    <span className="text-[#8C96A6]">Freshness</span>
                     <span className={focusedPoint.isFresh === false ? 'text-[#F5C451]' : 'text-[#4ADE80]'}>
                       {focusedPoint.isFresh === false ? 'LAST KNOWN CACHE' : 'LIVE OS FIX'}
                     </span>
@@ -900,15 +898,15 @@ export const AirLinkLocationPanel: React.FC = () => {
           </div>
 
           {/* Anti-Theft Auto-Beacon & Thief Evidence */}
-          <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
-            <div className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+          <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3">
+            <div className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
               Anti-Theft Beacon &amp; Evidence
             </div>
 
-            <label className="flex items-center justify-between gap-2 p-2.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] cursor-pointer">
+            <label className="flex items-center justify-between gap-2 p-2.5 rounded-[3px] border border-[#222B38] bg-[#0D1015] cursor-pointer">
               <div>
-                <div className="text-xs font-mono text-[#E6F0E8]">Auto Location Beacon</div>
-                <div className="text-[10px] font-mono text-[#84958B]">
+                <div className="text-xs font-mono text-[#E8EDF4]">Auto Location Beacon</div>
+                <div className="text-[10px] font-mono text-[#8C96A6]">
                   Send GPS fix on connect &amp; every {locationConfig?.intervalSec ?? (effectiveLostMode ? 15 : 120)}s
                 </div>
               </div>
@@ -917,7 +915,7 @@ export const AirLinkLocationPanel: React.FC = () => {
                 disabled={!isAttached || locationBusy}
                 checked={locationConfig?.autoBeaconEnabled ?? true}
                 onChange={(e) => void updateLocationConfig({ autoBeaconEnabled: e.target.checked })}
-                className="accent-[#A3FF6F] w-4 h-4"
+                className="accent-[#34D399] w-4 h-4"
               />
             </label>
 
@@ -926,16 +924,16 @@ export const AirLinkLocationPanel: React.FC = () => {
                 type="button"
                 disabled={!isAttached || evidenceBusy}
                 onClick={() => void handleQuickThiefCam('front')}
-                className="inline-flex flex-col items-center justify-center gap-1 p-2 rounded-[3px] border border-[#1F2A23] bg-[#080A09] hover:border-[#A3FF6F]/50 text-[10px] font-mono text-[#E6F0E8] disabled:opacity-40 cursor-pointer"
+                className="inline-flex flex-col items-center justify-center gap-1 p-2 rounded-[3px] border border-[#222B38] bg-[#0D1015] hover:border-[#34D399]/50 text-[10px] font-mono text-[#E8EDF4] disabled:opacity-40 cursor-pointer"
               >
-                <Camera className="w-3.5 h-3.5 text-[#A3FF6F]" />
+                <Camera className="w-3.5 h-3.5 text-[#34D399]" />
                 <span>Front Cam</span>
               </button>
               <button
                 type="button"
                 disabled={!isAttached || evidenceBusy}
                 onClick={() => void handleQuickThiefCam('back')}
-                className="inline-flex flex-col items-center justify-center gap-1 p-2 rounded-[3px] border border-[#1F2A23] bg-[#080A09] hover:border-[#45D6FF]/50 text-[10px] font-mono text-[#E6F0E8] disabled:opacity-40 cursor-pointer"
+                className="inline-flex flex-col items-center justify-center gap-1 p-2 rounded-[3px] border border-[#222B38] bg-[#0D1015] hover:border-[#45D6FF]/50 text-[10px] font-mono text-[#E8EDF4] disabled:opacity-40 cursor-pointer"
               >
                 <Camera className="w-3.5 h-3.5 text-[#45D6FF]" />
                 <span>Back Cam</span>
@@ -944,15 +942,15 @@ export const AirLinkLocationPanel: React.FC = () => {
                 type="button"
                 disabled={!isAttached || evidenceBusy}
                 onClick={() => void handleQuickScreenshot()}
-                className="inline-flex flex-col items-center justify-center gap-1 p-2 rounded-[3px] border border-[#1F2A23] bg-[#080A09] hover:border-[#A3FF6F]/50 text-[10px] font-mono text-[#E6F0E8] disabled:opacity-40 cursor-pointer"
+                className="inline-flex flex-col items-center justify-center gap-1 p-2 rounded-[3px] border border-[#222B38] bg-[#0D1015] hover:border-[#34D399]/50 text-[10px] font-mono text-[#E8EDF4] disabled:opacity-40 cursor-pointer"
               >
-                <ImageIcon className="w-3.5 h-3.5 text-[#A3FF6F]" />
+                <ImageIcon className="w-3.5 h-3.5 text-[#34D399]" />
                 <span>Screen</span>
               </button>
             </div>
 
             {lastThiefSnap && (
-              <div className="rounded-[3px] border border-[#1F2A23] bg-[#030404] overflow-hidden">
+              <div className="rounded-[3px] border border-[#222B38] bg-[#07080B] overflow-hidden">
                 <img src={lastThiefSnap} alt="Evidence capture" className="w-full max-h-40 object-contain" />
               </div>
             )}
@@ -961,24 +959,24 @@ export const AirLinkLocationPanel: React.FC = () => {
       </div>
 
       {/* LOCATION HISTORY TIMELINE (MONGODB PERSISTED) */}
-      <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
+      <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <MapPin className="w-4 h-4 text-[#45D6FF]" />
-            <span className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+            <span className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
               MongoDB Location Trail ({filteredHistory.length}
               {filterDate ? `/${locationHistory.length}` : ''})
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[10px] font-mono">
-              <span className="text-[#84958B]">View Date:</span>
+            <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[2px] border border-[#222B38] bg-[#0D1015] text-[10px] font-mono">
+              <span className="text-[#8C96A6]">View Date:</span>
               <input
                 type="date"
                 aria-label="Filter location trail by date"
                 value={filterDate}
                 onChange={(e) => setFilterDate(e.target.value)}
-                className="bg-transparent text-[#E6F0E8] focus:outline-none"
+                className="bg-transparent text-[#E8EDF4] focus:outline-none"
               />
               {filterDate && (
                 <button
@@ -1002,7 +1000,7 @@ export const AirLinkLocationPanel: React.FC = () => {
 
         <div className="space-y-1.5 max-h-72 overflow-y-auto pr-0.5">
           {filteredHistory.length === 0 ? (
-            <div className="p-5 text-xs font-mono text-[#84958B] text-center rounded-[3px] border border-[#1F2A23] bg-[#080A09]">
+            <div className="p-5 text-xs font-mono text-[#8C96A6] text-center rounded-[3px] border border-[#222B38] bg-[#0D1015]">
               {filterDate
                 ? `No GPS fixes recorded on ${filterDate}.`
                 : 'Every GPS fix captured manually, via Live Track, or automatically (even offline) is stored here until you delete it by date.'}
@@ -1019,26 +1017,26 @@ export const AirLinkLocationPanel: React.FC = () => {
                   onClick={() => handleSelectPoint(pt)}
                   className={`w-full text-left px-3 py-2 rounded-[3px] border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 cursor-pointer ${
                     isSelected
-                      ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/10'
-                      : 'border-[#1F2A23] bg-[#080A09] hover:border-[#2A362E]'
+                      ? 'border-[#34D399]/60 bg-[#34D399]/10'
+                      : 'border-[#222B38] bg-[#0D1015] hover:border-[#2C3645]'
                   }`}
                 >
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                      <span className="text-[#E6F0E8] font-semibold">
+                      <span className="text-[#E8EDF4] font-semibold">
                         {pt.latitude.toFixed(6)}, {pt.longitude.toFixed(6)}
                       </span>
-                      <span className="text-[10px] text-[#A3FF6F]">±{Math.round(pt.accuracy)}m</span>
+                      <span className="text-[10px] text-[#34D399]">±{Math.round(pt.accuracy)}m</span>
                       <span className={`px-1.5 py-0.2 text-[9px] rounded-[2px] border ${badge.tone}`}>
                         {badge.label}
                       </span>
                       <span className="text-[10px] text-[#45D6FF] uppercase">{pt.provider}</span>
                     </div>
                     {pt.address && (
-                      <div className="text-[11px] font-mono text-[#84958B] truncate">{pt.address}</div>
+                      <div className="text-[11px] font-mono text-[#8C96A6] truncate">{pt.address}</div>
                     )}
                   </div>
-                  <div className="flex items-center gap-3 text-[10px] font-mono text-[#84958B] shrink-0">
+                  <div className="flex items-center gap-3 text-[10px] font-mono text-[#8C96A6] shrink-0">
                     {pt.batteryLevel !== undefined && pt.batteryLevel !== null && (
                       <span>{pt.batteryLevel}% bat</span>
                     )}

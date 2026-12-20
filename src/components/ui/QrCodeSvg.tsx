@@ -23,8 +23,8 @@ export const QrCodeSvg: React.FC<QrCodeSvgProps> = ({ value, size = 192, classNa
       width: size,
       margin: 2,
       color: {
-        dark: '#030404',
-        light: '#E6F0E8',
+        dark: '#07080B',
+        light: '#E8EDF4',
       },
       errorCorrectionLevel: 'M',
     })
@@ -47,7 +47,7 @@ export const QrCodeSvg: React.FC<QrCodeSvgProps> = ({ value, size = 192, classNa
     return (
       <div
         style={{ width: size, height: size }}
-        className={`flex items-center justify-center rounded-[4px] border border-[#FF5A5A]/40 bg-[#080A09] p-3 text-center text-[11px] font-mono text-[#FF5A5A] ${className}`}
+        className={`flex items-center justify-center rounded-[4px] border border-[#FF5A5A]/40 bg-[#0D1015] p-3 text-center text-[11px] font-mono text-[#FF5A5A] ${className}`}
       >
         {error}
       </div>
@@ -58,7 +58,7 @@ export const QrCodeSvg: React.FC<QrCodeSvgProps> = ({ value, size = 192, classNa
     return (
       <div
         style={{ width: size, height: size }}
-        className={`flex items-center justify-center rounded-[4px] border border-[#1F2A23] bg-[#080A09] text-[11px] font-mono text-[#84958B] ${className}`}
+        className={`flex items-center justify-center rounded-[4px] border border-[#222B38] bg-[#0D1015] text-[11px] font-mono text-[#8C96A6] ${className}`}
       >
         Generating QR...
       </div>
@@ -71,7 +71,7 @@ export const QrCodeSvg: React.FC<QrCodeSvgProps> = ({ value, size = 192, classNa
       width={size}
       height={size}
       alt="AirLink Pairing QR Code"
-      className={`rounded-[4px] border border-[#1F2A23] bg-[#E6F0E8] ${className}`}
+      className={`rounded-[4px] border border-[#222B38] bg-[#E8EDF4] ${className}`}
     />
   );
 };

@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#030404',
+  themeColor: '#07080B',
   colorScheme: 'dark',
 };
 
@@ -39,7 +39,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`dark ${inter.variable} ${jetbrainsMono.variable}`}>
-      <body className="bg-[#030404] text-[#E6F0E8] antialiased selection:bg-[#A3FF6F]/25 selection:text-[#A3FF6F]">
+      <body className="bg-[#07080B] text-[#E8EDF4] antialiased selection:bg-[#34D399]/25 selection:text-[#34D399]">
         <WorkbenchProvider>
           {children}
           <ToastContainer />

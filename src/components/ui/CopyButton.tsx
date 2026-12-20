@@ -52,11 +52,11 @@ export const CopyButton: React.FC<CopyButtonProps> = ({
       title={label ?? 'Copy'}
       className={`inline-flex items-center gap-1.5 font-mono border rounded-[3px] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
         copied
-          ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/10 text-[#A3FF6F]'
-          : 'border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8] hover:border-[#2A362E]'
+          ? 'border-[#34D399]/60 bg-[#34D399]/10 text-[#34D399]'
+          : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4] hover:border-[#2C3645]'
       } ${size === 'sm' ? 'px-2.5 py-1.5 text-[11px]' : 'px-2 py-1 text-[10px]'} ${className}`}
     >
-      {copied ? <Check className="w-3 h-3 text-[#A3FF6F]" /> : <Copy className="w-3 h-3" />}
+      {copied ? <Check className="w-3 h-3 text-[#34D399]" /> : <Copy className="w-3 h-3" />}
       {label && <span>{copied ? 'COPIED' : label}</span>}
     </button>
   );

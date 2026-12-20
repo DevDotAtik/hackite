@@ -1,17 +1,17 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-obsidian: #030404;
-  --color-sidebar: #080A09;
-  --color-surface: #0C100E;
-  --color-elevated: #121815;
-  --color-acid: #A3FF6F;
+  --color-obsidian: #07080B;
+  --color-sidebar: #0D1015;
+  --color-surface: #11151C;
+  --color-elevated: #171D26;
+  --color-acid: #34D399;
   --color-signal: #4ADE80;
   --color-cyan: #45D6FF;
-  --color-ink: #E6F0E8;
-  --color-muted: #84958B;
-  --color-line: #1F2A23;
-  --color-line-strong: #2A362E;
+  --color-ink: #E8EDF4;
+  --color-muted: #8C96A6;
+  --color-line: #222B38;
+  --color-line-strong: #2C3645;
   --color-danger: #FF5555;
   --color-warn: #F5C451;
 
@@ -21,30 +21,30 @@
 
 :root {
   color-scheme: dark;
-  --bg-primary: #030404;
-  --bg-sidebar: #080A09;
-  --bg-card: #0C100E;
-  --bg-elevated: #121815;
-  --accent-green: #A3FF6F;
+  --bg-primary: #07080B;
+  --bg-sidebar: #0D1015;
+  --bg-card: #11151C;
+  --bg-elevated: #171D26;
+  --accent-green: #34D399;
   --accent-green-dim: #4ADE80;
   --accent-cyan: #45D6FF;
-  --text-primary: #E6F0E8;
-  --text-muted: #84958B;
-  --border-subtle: #1F2A23;
+  --text-primary: #E8EDF4;
+  --text-muted: #8C96A6;
+  --border-subtle: #222B38;
   --status-danger: #FF5555;
   --status-warning: #F5C451;
 }
 
 html {
   scroll-behavior: smooth;
-  background-color: #030404;
+  background-color: #07080B;
   overflow-x: hidden;
 }
 
 body {
   font-family: var(--font-sans);
-  background-color: #030404;
-  color: #E6F0E8;
+  background-color: #07080B;
+  color: #E8EDF4;
   overflow-x: hidden;
   min-height: 100vh;
 }
@@ -52,20 +52,20 @@ body {
 /* Fine tactical grid overlay */
 .bg-tactical-grid {
   background-image:
-    linear-gradient(to right, rgba(31, 42, 35, 0.30) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(31, 42, 35, 0.30) 1px, transparent 1px);
+    linear-gradient(to right, rgba(34, 43, 56, 0.30) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 43, 56, 0.30) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 
 .bg-tactical-grid-sm {
   background-image:
-    linear-gradient(to right, rgba(31, 42, 35, 0.20) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(31, 42, 35, 0.20) 1px, transparent 1px);
+    linear-gradient(to right, rgba(34, 43, 56, 0.20) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 43, 56, 0.20) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
 .bg-tactical-dots {
-  background-image: radial-gradient(rgba(132, 149, 139, 0.16) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(140, 150, 166, 0.16) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
@@ -91,7 +91,7 @@ body {
   width: 8px;
   height: 8px;
   pointer-events: none;
-  border-color: rgba(163, 255, 111, 0.45);
+  border-color: rgba(52, 211, 153, 0.45);
 }
 .corner-brackets::before {
   top: -1px;
@@ -136,11 +136,11 @@ body {
 
 @keyframes status-pulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(163, 255, 111, 0.5);
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.5);
     opacity: 1;
   }
   50% {
-    box-shadow: 0 0 0 5px rgba(163, 255, 111, 0);
+    box-shadow: 0 0 0 5px rgba(52, 211, 153, 0);
     opacity: 0.85;
   }
 }
@@ -154,20 +154,20 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #030404;
+  background: #07080B;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1F2A23;
+  background: #222B38;
   border-radius: 2px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #2C3A31;
+  background: #323D4E;
 }
 
 /* Thin scrollbar utility for sidebar and tables */
 .scrollbar-thin {
   scrollbar-width: thin;
-  scrollbar-color: #1F2A23 transparent;
+  scrollbar-color: #222B38 transparent;
 }
 
 /* Accessible crisp focus ring */
@@ -176,7 +176,7 @@ textarea:focus-visible,
 select:focus-visible,
 button:focus-visible,
 a:focus-visible {
-  outline: 1px solid rgba(163, 255, 111, 0.65);
+  outline: 1px solid rgba(52, 211, 153, 0.65);
   outline-offset: 1px;
 }
 
@@ -211,7 +211,7 @@ a:focus-visible {
   }
 }
 #terminal-output:focus-visible {
-  outline: 1px solid rgba(163, 255, 111, 0.55);
+  outline: 1px solid rgba(52, 211, 153, 0.55);
   outline-offset: -1px;
 }
 

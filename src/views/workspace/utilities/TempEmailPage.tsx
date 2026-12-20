@@ -96,13 +96,13 @@ const SAMPLE_SECURITY_MAIL: TempMailMessageDetail = {
     '',
     'If you did not request this code, inspect the raw SMTP headers before trusting the sender.',
   ].join('\n'),
-  html: `<!doctype html><html><body style="background:#080A09;color:#E6F0E8;font-family:Inter,system-ui,sans-serif;padding:20px;line-height:1.55;">
-    <div style="border:1px solid #1F2A23;border-radius:6px;padding:20px;background:#0C100E;">
-      <p style="color:#A3FF6F;font-family:monospace;font-size:12px;margin:0 0 8px;">LOCAL SANDBOX PREVIEW // SAMPLE MESSAGE</p>
-      <h2 style="margin:0 0 12px;font-size:18px;color:#E6F0E8;">Verification Code Requested</h2>
-      <p style="color:#84958B;font-size:14px;">Enter this one-time verification code to complete your test workflow:</p>
-      <div style="margin:14px 0;padding:12px 16px;background:#030404;border:1px solid #A3FF6F;border-radius:4px;font-family:monospace;font-size:22px;letter-spacing:4px;color:#A3FF6F;display:inline-block;">849201</div>
-      <p style="color:#84958B;font-size:13px;">Or review session telemetry: <a href="https://example.com/security/review?session=demo_849201" style="color:#45D6FF;">https://example.com/security/review?session=demo_849201</a></p>
+  html: `<!doctype html><html><body style="background:#0D1015;color:#E8EDF4;font-family:Inter,system-ui,sans-serif;padding:20px;line-height:1.55;">
+    <div style="border:1px solid #222B38;border-radius:6px;padding:20px;background:#11151C;">
+      <p style="color:#34D399;font-family:monospace;font-size:12px;margin:0 0 8px;">LOCAL SANDBOX PREVIEW // SAMPLE MESSAGE</p>
+      <h2 style="margin:0 0 12px;font-size:18px;color:#E8EDF4;">Verification Code Requested</h2>
+      <p style="color:#8C96A6;font-size:14px;">Enter this one-time verification code to complete your test workflow:</p>
+      <div style="margin:14px 0;padding:12px 16px;background:#07080B;border:1px solid #34D399;border-radius:4px;font-family:monospace;font-size:22px;letter-spacing:4px;color:#34D399;display:inline-block;">849201</div>
+      <p style="color:#8C96A6;font-size:13px;">Or review session telemetry: <a href="https://example.com/security/review?session=demo_849201" style="color:#45D6FF;">https://example.com/security/review?session=demo_849201</a></p>
     </div>
   </body></html>`,
   rawSource: [
@@ -472,10 +472,10 @@ export const TempEmailPage: React.FC = () => {
   const sandboxedHtml = useMemo(() => {
     if (!detail?.html) return '';
     return `<!doctype html><html><head><meta charset="utf-8"><style>
-      body{margin:0;padding:16px;background:#080A09;color:#E6F0E8;font-family:Inter,system-ui,-apple-system,sans-serif;font-size:13px;line-height:1.55;word-break:break-word;}
+      body{margin:0;padding:16px;background:#0D1015;color:#E8EDF4;font-family:Inter,system-ui,-apple-system,sans-serif;font-size:13px;line-height:1.55;word-break:break-word;}
       a{color:#45D6FF;}
       img{max-width:100%;height:auto;}
-      pre,code{font-family:monospace;background:#030404;padding:2px 4px;border-radius:3px;}
+      pre,code{font-family:monospace;background:#07080B;padding:2px 4px;border-radius:3px;}
     </style></head><body>${detail.html}</body></html>`;
   }, [detail]);
 
@@ -495,9 +495,9 @@ export const TempEmailPage: React.FC = () => {
             type="button"
             onClick={() => void syncInbox()}
             disabled={syncing}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono border border-[#1F2A23] bg-[#080A09] hover:border-[#A3FF6F]/50 text-[#E6F0E8] rounded-[3px] cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono border border-[#222B38] bg-[#0D1015] hover:border-[#34D399]/50 text-[#E8EDF4] rounded-[3px] cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw className={`w-3 h-3 ${syncing ? 'animate-spin text-[#A3FF6F]' : 'text-[#A3FF6F]'}`} />
+            <RefreshCw className={`w-3 h-3 ${syncing ? 'animate-spin text-[#34D399]' : 'text-[#34D399]'}`} />
             <span>{syncing ? 'Syncing...' : pollSec > 0 ? `Sync (${countdown}s)` : 'Sync now'}</span>
           </button>
         ) : undefined
@@ -515,26 +515,26 @@ export const TempEmailPage: React.FC = () => {
                 onClick={() => setProvider(p.id)}
                 className={`text-left p-3.5 rounded-[4px] border transition-colors cursor-pointer ${
                   selected
-                    ? 'bg-[#0C100E] border-[#A3FF6F]/60 text-[#E6F0E8]'
-                    : 'bg-[#080A09] border-[#1F2A23] text-[#84958B] hover:border-[#2A362E] hover:text-[#E6F0E8]'
+                    ? 'bg-[#11151C] border-[#34D399]/60 text-[#E8EDF4]'
+                    : 'bg-[#0D1015] border-[#222B38] text-[#8C96A6] hover:border-[#2C3645] hover:text-[#E8EDF4]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold">
-                    <Server className={`w-3.5 h-3.5 ${selected ? 'text-[#A3FF6F]' : 'text-[#84958B]'}`} />
+                    <Server className={`w-3.5 h-3.5 ${selected ? 'text-[#34D399]' : 'text-[#8C96A6]'}`} />
                     {p.name}
                   </span>
                   <span
                     className={`text-[9px] font-mono px-1.5 py-0.5 rounded-[2px] border ${
                       selected
-                        ? 'border-[#A3FF6F]/40 bg-[#A3FF6F]/10 text-[#A3FF6F]'
-                        : 'border-[#1F2A23] text-[#84958B]'
+                        ? 'border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399]'
+                        : 'border-[#222B38] text-[#8C96A6]'
                     }`}
                   >
                     {p.protocol}
                   </span>
                 </div>
-                <p className="text-[11px] text-[#84958B] leading-relaxed">{p.description}</p>
+                <p className="text-[11px] text-[#8C96A6] leading-relaxed">{p.description}</p>
               </button>
             );
           })}
@@ -543,42 +543,42 @@ export const TempEmailPage: React.FC = () => {
         {/* Generator Form */}
         <form
           onSubmit={(e) => void createMailbox(e)}
-          className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-3"
+          className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-            <span className="text-[#84958B] uppercase tracking-wider">
-              Provision Cloud Mailbox · <span className="text-[#A3FF6F]">{activeProviderMeta.name}</span>
+            <span className="text-[#8C96A6] uppercase tracking-wider">
+              Provision Cloud Mailbox · <span className="text-[#34D399]">{activeProviderMeta.name}</span>
             </span>
-            <span className="text-[#84958B]">
+            <span className="text-[#8C96A6]">
               {domainsLoading ? 'Fetching domains...' : `${domains.length} domain(s) ready`}
             </span>
           </div>
 
           <div className="flex flex-col lg:flex-row gap-2.5">
-            <div className="flex-1 flex items-center bg-[#030404] border border-[#1F2A23] focus-within:border-[#A3FF6F]/60 rounded-[3px] overflow-hidden">
+            <div className="flex-1 flex items-center bg-[#07080B] border border-[#222B38] focus-within:border-[#34D399]/60 rounded-[3px] overflow-hidden">
               <input
                 type="text"
                 value={aliasInput}
                 onChange={(e) => setAliasInput(e.target.value)}
                 placeholder="Custom alias (leave blank for random)"
                 aria-label="Email alias"
-                className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm font-mono text-[#E6F0E8] placeholder:text-[#84958B]/60 focus:outline-none"
+                className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm font-mono text-[#E8EDF4] placeholder:text-[#8C96A6]/60 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setAliasInput(randomAlias())}
                 title="Generate random alias"
-                className="px-2.5 py-2 text-[#84958B] hover:text-[#A3FF6F] border-l border-[#1F2A23] cursor-pointer"
+                className="px-2.5 py-2 text-[#8C96A6] hover:text-[#34D399] border-l border-[#222B38] cursor-pointer"
               >
                 <Dices className="w-4 h-4" />
               </button>
-              <span className="px-2.5 text-sm font-mono text-[#84958B] select-none">@</span>
+              <span className="px-2.5 text-sm font-mono text-[#8C96A6] select-none">@</span>
               <select
                 value={selectedDomain}
                 onChange={(e) => setSelectedDomain(e.target.value)}
                 disabled={domainsLoading || domains.length <= 1}
                 aria-label="Email domain"
-                className="bg-[#080A09] border-l border-[#1F2A23] px-3 py-2.5 text-xs sm:text-sm font-mono text-[#45D6FF] focus:outline-none disabled:opacity-75"
+                className="bg-[#0D1015] border-l border-[#222B38] px-3 py-2.5 text-xs sm:text-sm font-mono text-[#45D6FF] focus:outline-none disabled:opacity-75"
               >
                 {domains.length === 0 ? (
                   <option value="">loading...</option>
@@ -595,7 +595,7 @@ export const TempEmailPage: React.FC = () => {
             <button
               type="submit"
               disabled={creating || domainsLoading}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#A3FF6F] hover:bg-[#b8ff8f] disabled:opacity-50 text-[#030404] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#34D399] hover:bg-[#6EE7B7] disabled:opacity-50 text-[#07080B] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
             >
               {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MailPlus className="w-3.5 h-3.5" />}
               <span>{creating ? 'Provisioning...' : 'Generate Inbox'}</span>
@@ -607,23 +607,23 @@ export const TempEmailPage: React.FC = () => {
 
         {/* Active Mailbox Banner + Saved Mailbox Switcher */}
         {activeBox ? (
-          <section className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 sm:p-5 space-y-4 corner-brackets">
+          <section className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 sm:p-5 space-y-4 corner-brackets">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono">
-                  <span className="inline-flex items-center gap-1.5 text-[#A3FF6F]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#A3FF6F] animate-status-dot" />
+                  <span className="inline-flex items-center gap-1.5 text-[#34D399]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] animate-status-dot" />
                     ACTIVE INBOX
                   </span>
-                  <span className="text-[#2A362E]">//</span>
+                  <span className="text-[#2C3645]">//</span>
                   <span className="text-[#45D6FF]">
                     {MAIL_PROVIDERS.find((p) => p.id === activeBox.provider)?.name ?? activeBox.provider}
                   </span>
-                  <span className="text-[#2A362E]">//</span>
-                  <span className="text-[#84958B]">Created {fmtTime(activeBox.createdAt)}</span>
+                  <span className="text-[#2C3645]">//</span>
+                  <span className="text-[#8C96A6]">Created {fmtTime(activeBox.createdAt)}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <code className="text-base sm:text-xl font-mono font-bold text-[#E6F0E8] break-all select-all">
+                  <code className="text-base sm:text-xl font-mono font-bold text-[#E8EDF4] break-all select-all">
                     {activeBox.address}
                   </code>
                 </div>
@@ -633,25 +633,25 @@ export const TempEmailPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void copyAddress()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono font-semibold bg-[#A3FF6F] hover:bg-[#b8ff8f] text-[#030404] rounded-[3px] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono font-semibold bg-[#34D399] hover:bg-[#6EE7B7] text-[#07080B] rounded-[3px] cursor-pointer"
                 >
                   {copiedAddr ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedAddr ? 'Copied' : 'Copy Address'}</span>
                 </button>
 
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#080A09] border border-[#1F2A23] rounded-[3px] text-[11px] font-mono text-[#84958B]">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#0D1015] border border-[#222B38] rounded-[3px] text-[11px] font-mono text-[#8C96A6]">
                   <Clock className="w-3 h-3 text-[#45D6FF]" />
                   <span>Auto:</span>
                   <select
                     value={pollSec}
                     onChange={(e) => setPollSec(Number(e.target.value))}
                     aria-label="Auto-refresh interval"
-                    className="bg-transparent text-[#E6F0E8] focus:outline-none cursor-pointer"
+                    className="bg-transparent text-[#E8EDF4] focus:outline-none cursor-pointer"
                   >
-                    <option value={5} className="bg-[#080A09]">5s</option>
-                    <option value={10} className="bg-[#080A09]">10s</option>
-                    <option value={30} className="bg-[#080A09]">30s</option>
-                    <option value={0} className="bg-[#080A09]">Manual</option>
+                    <option value={5} className="bg-[#0D1015]">5s</option>
+                    <option value={10} className="bg-[#0D1015]">10s</option>
+                    <option value={30} className="bg-[#0D1015]">30s</option>
+                    <option value={0} className="bg-[#0D1015]">Manual</option>
                   </select>
                 </div>
 
@@ -668,17 +668,17 @@ export const TempEmailPage: React.FC = () => {
             </div>
 
             {/* Domain DNS & Mail System Telemetry Strip */}
-            <div className="pt-3 border-t border-[#1F2A23] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-              <div className="flex flex-wrap items-center gap-3 text-[#84958B]">
+            <div className="pt-3 border-t border-[#222B38] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+              <div className="flex flex-wrap items-center gap-3 text-[#8C96A6]">
                 <span className="inline-flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#45D6FF]" />
                   <span>Domain Posture:</span>
                   {intelLoading ? (
-                    <span className="text-[#84958B]">checking MX/SPF...</span>
+                    <span className="text-[#8C96A6]">checking MX/SPF...</span>
                   ) : domainIntel ? (
-                    <span className="text-[#E6F0E8]">
+                    <span className="text-[#E8EDF4]">
                       MX {domainIntel.mxRecords.length} · DMARC {domainIntel.dmarcPolicy.toUpperCase()} ·{' '}
-                      <span className={domainIntel.disposable ? 'text-[#F5C451]' : 'text-[#A3FF6F]'}>
+                      <span className={domainIntel.disposable ? 'text-[#F5C451]' : 'text-[#34D399]'}>
                         {domainIntel.disposable ? 'FLAGGED DISPOSABLE' : 'CLEAN'}
                       </span>
                     </span>
@@ -697,11 +697,11 @@ export const TempEmailPage: React.FC = () => {
                   <span>Email Intel</span>
                   <ArrowUpRight className="w-3 h-3" />
                 </button>
-                <span className="text-[#1F2A23]">|</span>
+                <span className="text-[#222B38]">|</span>
                 <button
                   type="button"
                   onClick={() => openTool('dns-lookup', activeBox.domain)}
-                  className="inline-flex items-center gap-1 text-[#A3FF6F] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[#34D399] hover:underline cursor-pointer"
                 >
                   <span>DNS MX</span>
                   <ArrowUpRight className="w-3 h-3" />
@@ -711,8 +711,8 @@ export const TempEmailPage: React.FC = () => {
 
             {/* Multi-mailbox switcher */}
             {boxes.length > 1 && (
-              <div className="pt-3 border-t border-[#1F2A23]/70 flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] mr-1">
+              <div className="pt-3 border-t border-[#222B38]/70 flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6] mr-1">
                   Saved Inboxes:
                 </span>
                 {boxes.map((b) => {
@@ -724,8 +724,8 @@ export const TempEmailPage: React.FC = () => {
                       onClick={() => setActiveBox(b)}
                       className={`px-2.5 py-1 rounded-[2px] border text-[11px] font-mono transition-colors cursor-pointer ${
                         isCurrent
-                          ? 'bg-[#121815] border-[#A3FF6F]/55 text-[#A3FF6F]'
-                          : 'bg-[#080A09] border-[#1F2A23] text-[#84958B] hover:text-[#E6F0E8]'
+                          ? 'bg-[#171D26] border-[#34D399]/55 text-[#34D399]'
+                          : 'bg-[#0D1015] border-[#222B38] text-[#8C96A6] hover:text-[#E8EDF4]'
                       }`}
                     >
                       {b.address}
@@ -736,16 +736,16 @@ export const TempEmailPage: React.FC = () => {
             )}
           </section>
         ) : (
-          <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-2 text-[10px] font-mono uppercase tracking-widest text-[#A3FF6F]">
+              <div className="inline-flex items-center gap-2 text-[10px] font-mono uppercase tracking-widest text-[#34D399]">
                 <Mail className="w-3.5 h-3.5" />
                 <span>Cloud Temp Mail Ready</span>
               </div>
-              <h2 className="text-base font-semibold text-[#E6F0E8]">
+              <h2 className="text-base font-semibold text-[#E8EDF4]">
                 Generate a disposable cloud inbox in one click
               </h2>
-              <p className="text-xs text-[#84958B] max-w-xl leading-relaxed">
+              <p className="text-xs text-[#8C96A6] max-w-xl leading-relaxed">
                 Pick a mail service above (Mail.tm Cloud, GuerrillaMail, or Maildrop), enter an optional
                 alias, and press Generate Inbox. Incoming emails poll automatically with OTP detection,
                 URL extraction, and SMTP header pivoting.
@@ -755,7 +755,7 @@ export const TempEmailPage: React.FC = () => {
               type="button"
               onClick={() => void createMailbox(undefined, randomAlias())}
               disabled={creating || domainsLoading}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#A3FF6F] hover:bg-[#b8ff8f] text-[#030404] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#34D399] hover:bg-[#6EE7B7] text-[#07080B] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
             >
               <MailPlus className="w-4 h-4" />
               <span>Quick Generate</span>
@@ -766,10 +766,10 @@ export const TempEmailPage: React.FC = () => {
         {/* Split Mail Client System */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           {/* Inbox List */}
-          <div className="lg:col-span-5 bg-[#0C100E] border border-[#1F2A23] rounded-[4px] flex flex-col overflow-hidden min-h-[420px]">
-            <div className="px-4 py-2.5 border-b border-[#1F2A23] bg-[#080A09] flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#E6F0E8]">
-                <Inbox className="w-3.5 h-3.5 text-[#A3FF6F]" />
+          <div className="lg:col-span-5 bg-[#11151C] border border-[#222B38] rounded-[4px] flex flex-col overflow-hidden min-h-[420px]">
+            <div className="px-4 py-2.5 border-b border-[#222B38] bg-[#0D1015] flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#E8EDF4]">
+                <Inbox className="w-3.5 h-3.5 text-[#34D399]" />
                 <span>Inbox ({messages.length})</span>
               </span>
               <div className="flex items-center gap-2">
@@ -777,7 +777,7 @@ export const TempEmailPage: React.FC = () => {
                   type="button"
                   onClick={injectSamplePreview}
                   title="Load a local sample message to test OTP/URL/header extraction"
-                  className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono border border-[#1F2A23] bg-[#030404] hover:border-[#45D6FF]/50 text-[#84958B] hover:text-[#45D6FF] rounded-[2px] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono border border-[#222B38] bg-[#07080B] hover:border-[#45D6FF]/50 text-[#8C96A6] hover:text-[#45D6FF] rounded-[2px] cursor-pointer"
                 >
                   <FlaskConical className="w-3 h-3" />
                   <span>Test Sample</span>
@@ -785,30 +785,25 @@ export const TempEmailPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-2.5 border-b border-[#1F2A23]/70">
+            <div className="p-2.5 border-b border-[#222B38]/70">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[#84958B] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-[#8C96A6] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={msgFilter}
                   onChange={(e) => setMsgFilter(e.target.value)}
                   placeholder="Filter sender or subject..."
-                  className="w-full bg-[#030404] border border-[#1F2A23] focus:border-[#A3FF6F]/60 rounded-[3px] pl-8 pr-3 py-1.5 text-xs font-mono text-[#E6F0E8]"
+                  className="w-full bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] pl-8 pr-3 py-1.5 text-xs font-mono text-[#E8EDF4]"
                 />
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto divide-y divide-[#1F2A23]/60">
+            <div className="flex-1 overflow-y-auto divide-y divide-[#222B38]/60">
               {visibleMessages.length === 0 ? (
                 <div className="p-8 text-center space-y-2">
-                  <Mail className="w-7 h-7 text-[#2A362E] mx-auto" />
-                  <p className="text-xs font-mono text-[#E6F0E8]">
-                    {activeBox ? 'Waiting for incoming mail...' : 'No active inbox selected'}
-                  </p>
-                  <p className="text-[11px] text-[#84958B] max-w-xs mx-auto leading-relaxed">
-                    {activeBox
-                      ? `Send any email to ${activeBox.address}. Polling checks every ${pollSec || 'manual'}s, or click "Test Sample" to preview security triage.`
-                      : 'Generate a temporary mailbox above or click "Test Sample" to preview the mail reader.'}
+                  <Mail className="w-7 h-7 text-[#2C3645] mx-auto" />
+                  <p className="text-xs font-mono text-[#E8EDF4]">
+                    {activeBox ? `Listening on ${activeBox.address} (${pollSec || 'manual'}s)` : 'No active inbox'}
                   </p>
                 </div>
               ) : (
@@ -819,15 +814,15 @@ export const TempEmailPage: React.FC = () => {
                       key={m.id}
                       onClick={() => void openMessage(m)}
                       className={`group p-3.5 transition-colors cursor-pointer relative ${
-                        isSel ? 'bg-[#121815]' : 'hover:bg-[#080A09]'
+                        isSel ? 'bg-[#171D26]' : 'hover:bg-[#0D1015]'
                       }`}
                     >
-                      {isSel && <span className="absolute left-0 top-1 bottom-1 w-[2px] bg-[#A3FF6F]" />}
+                      {isSel && <span className="absolute left-0 top-1 bottom-1 w-[2px] bg-[#34D399]" />}
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
-                            {!m.seen && <span className="w-1.5 h-1.5 rounded-full bg-[#A3FF6F] shrink-0" />}
-                            <span className="text-xs font-medium text-[#E6F0E8] truncate">
+                            {!m.seen && <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] shrink-0" />}
+                            <span className="text-xs font-medium text-[#E8EDF4] truncate">
                               {m.fromName ? `${m.fromName} <${m.from}>` : m.from}
                             </span>
                           </div>
@@ -835,11 +830,11 @@ export const TempEmailPage: React.FC = () => {
                             {m.subject}
                           </div>
                           {m.intro && (
-                            <p className="text-[11px] text-[#84958B] line-clamp-1 mt-1">{m.intro}</p>
+                            <p className="text-[11px] text-[#8C96A6] line-clamp-1 mt-1">{m.intro}</p>
                           )}
                         </div>
                         <div className="flex flex-col items-end gap-1.5 shrink-0">
-                          <span className="text-[10px] font-mono text-[#84958B] tabular-nums">
+                          <span className="text-[10px] font-mono text-[#8C96A6] tabular-nums">
                             {fmtTime(m.date)}
                           </span>
                           <button
@@ -849,7 +844,7 @@ export const TempEmailPage: React.FC = () => {
                               void deleteMessage(m.id);
                             }}
                             title="Delete message"
-                            className="p-1 text-[#84958B] hover:text-[#FF5555] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                            className="p-1 text-[#8C96A6] hover:text-[#FF5555] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -863,14 +858,14 @@ export const TempEmailPage: React.FC = () => {
           </div>
 
           {/* Message Reader & Security Triage */}
-          <div className="lg:col-span-7 bg-[#0C100E] border border-[#1F2A23] rounded-[4px] flex flex-col overflow-hidden min-h-[420px]">
-            <div className="px-4 py-2.5 border-b border-[#1F2A23] bg-[#080A09] flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#E6F0E8]">
+          <div className="lg:col-span-7 bg-[#11151C] border border-[#222B38] rounded-[4px] flex flex-col overflow-hidden min-h-[420px]">
+            <div className="px-4 py-2.5 border-b border-[#222B38] bg-[#0D1015] flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#E8EDF4]">
                 Message Reader &amp; Triage
               </span>
 
               {detail && (
-                <div className="inline-flex border border-[#1F2A23] rounded-[3px] bg-[#030404] p-0.5 text-[10px] font-mono">
+                <div className="inline-flex border border-[#222B38] rounded-[3px] bg-[#07080B] p-0.5 text-[10px] font-mono">
                   {(
                     [
                       { id: 'preview', label: 'Safe HTML' },
@@ -884,8 +879,8 @@ export const TempEmailPage: React.FC = () => {
                       onClick={() => setViewMode(t.id)}
                       className={`px-2.5 py-1 rounded-[2px] cursor-pointer transition-colors ${
                         viewMode === t.id
-                          ? 'bg-[#121815] text-[#A3FF6F]'
-                          : 'text-[#84958B] hover:text-[#E6F0E8]'
+                          ? 'bg-[#171D26] text-[#34D399]'
+                          : 'text-[#8C96A6] hover:text-[#E8EDF4]'
                       }`}
                     >
                       {t.label}
@@ -896,23 +891,23 @@ export const TempEmailPage: React.FC = () => {
             </div>
 
             {detailLoading ? (
-              <div className="flex-1 flex items-center justify-center p-8 text-xs font-mono text-[#84958B] gap-2">
-                <Loader2 className="w-4 h-4 animate-spin text-[#A3FF6F]" />
+              <div className="flex-1 flex items-center justify-center p-8 text-xs font-mono text-[#8C96A6] gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-[#34D399]" />
                 <span>Decrypting / fetching message payload...</span>
               </div>
             ) : !detail ? (
               <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-2">
-                <Globe className="w-7 h-7 text-[#2A362E]" />
-                <p className="text-xs font-mono text-[#84958B]">
+                <Globe className="w-7 h-7 text-[#2C3645]" />
+                <p className="text-xs font-mono text-[#8C96A6]">
                   Select a message from the inbox to inspect content, OTPs, URLs, and SMTP headers.
                 </p>
               </div>
             ) : (
-              <div className="flex-1 flex flex-col divide-y divide-[#1F2A23]">
+              <div className="flex-1 flex flex-col divide-y divide-[#222B38]">
                 {/* Email Metadata Header */}
-                <div className="p-4 space-y-2.5 bg-[#080A09]/50">
+                <div className="p-4 space-y-2.5 bg-[#0D1015]/50">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <h3 className="text-sm sm:text-base font-semibold text-[#E6F0E8] break-words">
+                    <h3 className="text-sm sm:text-base font-semibold text-[#E8EDF4] break-words">
                       {detail.subject}
                     </h3>
                     <button
@@ -925,20 +920,20 @@ export const TempEmailPage: React.FC = () => {
                           severity: extractedUrls.length > 0 ? 'warn' : 'info',
                         })
                       }
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-mono border border-[#1F2A23] bg-[#030404] hover:border-[#A3FF6F]/50 text-[#E6F0E8] rounded-[2px] cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-mono border border-[#222B38] bg-[#07080B] hover:border-[#34D399]/50 text-[#E8EDF4] rounded-[2px] cursor-pointer shrink-0"
                     >
-                      <Bookmark className="w-3 h-3 text-[#A3FF6F]" />
+                      <Bookmark className="w-3 h-3 text-[#34D399]" />
                       <span>Save Finding</span>
                     </button>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] font-mono">
                     <div className="truncate">
-                      <span className="text-[#84958B]">FROM </span>
-                      <span className="text-[#E6F0E8]">{detail.from}</span>
+                      <span className="text-[#8C96A6]">FROM </span>
+                      <span className="text-[#E8EDF4]">{detail.from}</span>
                     </div>
                     <div className="truncate">
-                      <span className="text-[#84958B]">TO </span>
+                      <span className="text-[#8C96A6]">TO </span>
                       <span className="text-[#45D6FF]">{detail.to}</span>
                     </div>
                   </div>
@@ -949,7 +944,7 @@ export const TempEmailPage: React.FC = () => {
                       {extractedOtps.map((otp, idx) => (
                         <div
                           key={`${otp}-${idx}`}
-                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[2px] border border-[#A3FF6F]/45 bg-[#A3FF6F]/10 text-[11px] font-mono text-[#A3FF6F]"
+                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[2px] border border-[#34D399]/45 bg-[#34D399]/10 text-[11px] font-mono text-[#34D399]"
                         >
                           <KeyRound className="w-3 h-3" />
                           <span>OTP: {otp}</span>
@@ -978,7 +973,7 @@ export const TempEmailPage: React.FC = () => {
                       {detail.attachments.map((att) => (
                         <span
                           key={att.id}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono bg-[#030404] border border-[#1F2A23] rounded-[2px] text-[#F5C451]"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono bg-[#07080B] border border-[#222B38] rounded-[2px] text-[#F5C451]"
                         >
                           <Paperclip className="w-3 h-3" />
                           {att.filename} ({Math.max(1, Math.round(att.size / 1024))} KB)
@@ -995,12 +990,12 @@ export const TempEmailPage: React.FC = () => {
                       title="Sandboxed email HTML preview"
                       sandbox=""
                       srcDoc={sandboxedHtml}
-                      className="w-full min-h-[280px] h-full border border-[#1F2A23] rounded-[3px] bg-[#080A09]"
+                      className="w-full min-h-[280px] h-full border border-[#222B38] rounded-[3px] bg-[#0D1015]"
                     />
                   ) : viewMode === 'raw' ? (
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[10px] font-mono text-[#84958B] uppercase tracking-wider">
+                        <span className="text-[10px] font-mono text-[#8C96A6] uppercase tracking-wider">
                           Raw RFC-822 / SMTP Envelope
                         </span>
                         <div className="flex items-center gap-2">
@@ -1008,7 +1003,7 @@ export const TempEmailPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => openTool('email-header-analyzer', detail.rawSource)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-mono border border-[#A3FF6F]/40 bg-[#A3FF6F]/10 text-[#A3FF6F] rounded-[2px] cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-mono border border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399] rounded-[2px] cursor-pointer"
                             >
                               <span>Analyze Headers</span>
                               <ArrowUpRight className="w-3 h-3" />
@@ -1019,20 +1014,20 @@ export const TempEmailPage: React.FC = () => {
                       </div>
 
                       {detail.headersSummary && (
-                        <div className="grid grid-cols-2 gap-2 p-3 bg-[#030404] border border-[#1F2A23] rounded-[3px] text-[11px] font-mono">
-                          <div><span className="text-[#84958B]">IP:</span> {detail.headersSummary.ip || '—'}</div>
-                          <div><span className="text-[#84958B]">HELO:</span> {detail.headersSummary.helo || '—'}</div>
-                          <div className="truncate"><span className="text-[#84958B]">MAIL FROM:</span> {detail.headersSummary.mailfrom || '—'}</div>
-                          <div className="truncate"><span className="text-[#84958B]">RCPT TO:</span> {detail.headersSummary.rcptto || '—'}</div>
+                        <div className="grid grid-cols-2 gap-2 p-3 bg-[#07080B] border border-[#222B38] rounded-[3px] text-[11px] font-mono">
+                          <div><span className="text-[#8C96A6]">IP:</span> {detail.headersSummary.ip || '—'}</div>
+                          <div><span className="text-[#8C96A6]">HELO:</span> {detail.headersSummary.helo || '—'}</div>
+                          <div className="truncate"><span className="text-[#8C96A6]">MAIL FROM:</span> {detail.headersSummary.mailfrom || '—'}</div>
+                          <div className="truncate"><span className="text-[#8C96A6]">RCPT TO:</span> {detail.headersSummary.rcptto || '—'}</div>
                         </div>
                       )}
 
-                      <pre className="p-3 bg-[#030404] border border-[#1F2A23] rounded-[3px] font-mono text-[11px] text-[#E6F0E8] whitespace-pre-wrap break-all leading-relaxed">
+                      <pre className="p-3 bg-[#07080B] border border-[#222B38] rounded-[3px] font-mono text-[11px] text-[#E8EDF4] whitespace-pre-wrap break-all leading-relaxed">
                         {detail.rawSource || detail.text || 'Raw source unavailable for this mail provider.'}
                       </pre>
                     </div>
                   ) : (
-                    <pre className="p-3 bg-[#030404] border border-[#1F2A23] rounded-[3px] font-mono text-xs text-[#E6F0E8] whitespace-pre-wrap break-words leading-relaxed">
+                    <pre className="p-3 bg-[#07080B] border border-[#222B38] rounded-[3px] font-mono text-xs text-[#E8EDF4] whitespace-pre-wrap break-words leading-relaxed">
                       {detail.text || '(Empty body)'}
                     </pre>
                   )}

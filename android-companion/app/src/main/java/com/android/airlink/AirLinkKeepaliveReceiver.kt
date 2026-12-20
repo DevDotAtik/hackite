@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 
@@ -22,26 +23,38 @@ class AirLinkKeepaliveReceiver : BroadcastReceiver() {
             return
         }
 
+        // Hold a brief WakeLock so Doze does not freeze the process before FGS / WebSocket reconnect completes
+        val wl = try {
+            val pm = appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AirLink:Keepalive")?.apply {
+                setReferenceCounted(false)
+                acquire(12_000L)
+            }
+        } catch (_: Throwable) {
+            null
+        }
+
         // Reschedule the next wakeup immediately so the chain continues even across Doze.
         scheduleNext(appCtx)
 
-        if (AirLinkBridgeEngine.isSilentModeReady(appCtx)) {
+        val svcIntent = Intent(appCtx, AirLinkService::class.java).apply {
+            action = AirLinkService.ACTION_CONNECT_SAVED
+        }
+        try {
+            ContextCompat.startForegroundService(appCtx, svcIntent)
+        } catch (_: Throwable) {
             AirLinkBridgeEngine.connectFromSavedPrefsIfEnabled(appCtx)
-        } else {
-            val svcIntent = Intent(appCtx, AirLinkService::class.java).apply {
-                action = AirLinkService.ACTION_CONNECT_SAVED
-            }
+        } finally {
             try {
-                ContextCompat.startForegroundService(appCtx, svcIntent)
+                if (wl?.isHeld == true) wl.release()
             } catch (_: Throwable) {
-                AirLinkBridgeEngine.connectFromSavedPrefsIfEnabled(appCtx)
             }
         }
     }
 
     companion object {
         private const val REQUEST_CODE = 109
-        private const val INTERVAL_MS = 15L * 60L * 1000L
+        private const val INTERVAL_MS = 5L * 60L * 1000L
 
         private fun pendingIntent(context: Context): PendingIntent {
             val intent = Intent(context.applicationContext, AirLinkKeepaliveReceiver::class.java)

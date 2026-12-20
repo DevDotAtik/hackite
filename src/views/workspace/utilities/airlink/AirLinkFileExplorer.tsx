@@ -872,7 +872,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
     if (thumb) {
       return (
         <div
-          className={`relative overflow-hidden rounded-[3px] border border-[#1F2A23] bg-[#030404] shrink-0 ${
+          className={`relative overflow-hidden rounded-[3px] border border-[#222B38] bg-[#07080B] shrink-0 ${
             size === 'lg' ? 'w-full h-28' : 'w-9 h-9'
           }`}
         >
@@ -895,10 +895,10 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
     const iconCls = size === 'lg' ? 'w-9 h-9' : 'w-4 h-4';
     const boxCls =
       size === 'lg'
-        ? 'w-full h-28 rounded-[3px] border border-[#1F2A23] bg-[#080A09] flex flex-col items-center justify-center gap-1.5'
-        : 'w-9 h-9 rounded-[3px] border border-[#1F2A23] bg-[#080A09] flex items-center justify-center shrink-0';
+        ? 'w-full h-28 rounded-[3px] border border-[#222B38] bg-[#0D1015] flex flex-col items-center justify-center gap-1.5'
+        : 'w-9 h-9 rounded-[3px] border border-[#222B38] bg-[#0D1015] flex items-center justify-center shrink-0';
 
-    let icon = <FileIcon className={`${iconCls} text-[#84958B]`} />;
+    let icon = <FileIcon className={`${iconCls} text-[#8C96A6]`} />;
     let badge = getExt(entry.name).toUpperCase().slice(0, 5);
     if (cat === 'dir') {
       icon = <Folder className={`${iconCls} text-[#45D6FF]`} />;
@@ -908,7 +908,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
     } else if (cat === 'audio') {
       icon = <Music className={`${iconCls} text-[#C084FC]`} />;
     } else if (cat === 'text') {
-      icon = <FileCode className={`${iconCls} text-[#A3FF6F]`} />;
+      icon = <FileCode className={`${iconCls} text-[#34D399]`} />;
     } else if (cat === 'pdf') {
       icon = <FileText className={`${iconCls} text-[#FF6B6B]`} />;
     } else if (cat === 'archive') {
@@ -919,7 +919,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
       <div className={boxCls}>
         {icon}
         {size === 'lg' && badge && (
-          <span className="text-[9px] font-mono uppercase tracking-wider text-[#84958B]">{badge}</span>
+          <span className="text-[9px] font-mono uppercase tracking-wider text-[#8C96A6]">{badge}</span>
         )}
       </div>
     );
@@ -927,8 +927,8 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
 
   return (
     <div
-      className={`rounded-[4px] border bg-[#0C100E] p-4 space-y-3 transition-colors ${
-        dragOver ? 'border-[#A3FF6F] bg-[#A3FF6F]/5' : 'border-[#1F2A23]'
+      className={`rounded-[4px] border bg-[#11151C] p-4 space-y-3 transition-colors ${
+        dragOver ? 'border-[#34D399] bg-[#34D399]/5' : 'border-[#222B38]'
       }`}
       onDragOver={(e) => {
         e.preventDefault();
@@ -953,8 +953,8 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
             onClick={() => void navigateTo(rt.path)}
             className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono rounded-[3px] border cursor-pointer disabled:opacity-40 ${
               currentPath === rt.path
-                ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/15 text-[#A3FF6F]'
-                : 'border-[#45D6FF]/30 bg-[#080A09] text-[#45D6FF] hover:border-[#45D6FF]/60'
+                ? 'border-[#34D399]/60 bg-[#34D399]/15 text-[#34D399]'
+                : 'border-[#45D6FF]/30 bg-[#0D1015] text-[#45D6FF] hover:border-[#45D6FF]/60'
             }`}
           >
             <HardDrive className="w-3 h-3" />
@@ -969,8 +969,8 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
             onClick={() => void navigateTo(shortcut.path)}
             className={`px-2 py-1 text-[11px] font-mono rounded-[3px] border cursor-pointer disabled:opacity-40 ${
               currentPath === shortcut.path
-                ? 'border-[#A3FF6F]/50 bg-[#A3FF6F]/10 text-[#A3FF6F]'
-                : 'border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8]'
+                ? 'border-[#34D399]/50 bg-[#34D399]/10 text-[#34D399]'
+                : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4]'
             }`}
           >
             {shortcut.label}
@@ -981,7 +981,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
           disabled={!isAttached}
           onClick={() => void handleOpenSystemFilesUi(isRestrictedAndroidDir ? currentPath : '')}
           title="Launch Android's built-in DocumentsUI file manager on the device (allows on-device Android/data & Android/obb access on Android 13+)"
-          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono rounded-[3px] border border-[#45D6FF]/35 bg-[#080A09] text-[#45D6FF] hover:border-[#45D6FF]/70 cursor-pointer disabled:opacity-40"
+          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono rounded-[3px] border border-[#45D6FF]/35 bg-[#0D1015] text-[#45D6FF] hover:border-[#45D6FF]/70 cursor-pointer disabled:opacity-40"
         >
           <ExternalLink className="w-3 h-3" />
           <span>System Files</span>
@@ -996,7 +996,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
             disabled={!isAttached || navIndex <= 0}
             onClick={() => void navigateHistory(-1)}
             title="Back"
-            className="p-1.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] disabled:opacity-35 cursor-pointer"
+            className="p-1.5 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] disabled:opacity-35 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
           </button>
@@ -1005,7 +1005,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
             disabled={!isAttached || navIndex >= navHistory.length - 1}
             onClick={() => void navigateHistory(1)}
             title="Forward"
-            className="p-1.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] disabled:opacity-35 cursor-pointer"
+            className="p-1.5 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] disabled:opacity-35 cursor-pointer"
           >
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
@@ -1014,14 +1014,14 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
             disabled={!isAttached || !parentPath}
             onClick={() => parentPath && void navigateTo(parentPath)}
             title="Up one level"
-            className="p-1.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#45D6FF] disabled:opacity-35 cursor-pointer"
+            className="p-1.5 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#45D6FF] disabled:opacity-35 cursor-pointer"
           >
             <ArrowUp className="w-3.5 h-3.5" />
           </button>
         </div>
 
         {/* Editable Breadcrumb / Path Bar */}
-        <div className="flex-1 min-w-0 flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-[#1F2A23] bg-[#030404] overflow-x-auto scrollbar-thin">
+        <div className="flex-1 min-w-0 flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-[#222B38] bg-[#07080B] overflow-x-auto scrollbar-thin">
           {editingPath ? (
             <form
               className="flex-1 flex items-center gap-1.5"
@@ -1037,19 +1037,19 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                 value={pathDraft}
                 onChange={(e) => setPathDraft(e.target.value)}
                 onBlur={() => setEditingPath(false)}
-                className="flex-1 bg-transparent text-xs font-mono text-[#E6F0E8] focus:outline-none"
+                className="flex-1 bg-transparent text-xs font-mono text-[#E8EDF4] focus:outline-none"
               />
             </form>
           ) : (
             <div className="flex items-center gap-0.5 text-xs font-mono whitespace-nowrap flex-1 min-w-0">
               {breadcrumbs.map((crumb, idx) => (
                 <React.Fragment key={`${crumb.path}-${idx}`}>
-                  {idx > 0 && <ChevronRight className="w-3 h-3 text-[#84958B] shrink-0" />}
+                  {idx > 0 && <ChevronRight className="w-3 h-3 text-[#8C96A6] shrink-0" />}
                   <button
                     type="button"
                     disabled={!isAttached}
                     onClick={() => void navigateTo(crumb.path)}
-                    className="px-1 py-0.5 rounded-[2px] text-[#E6F0E8] hover:text-[#A3FF6F] hover:bg-[#121815] cursor-pointer"
+                    className="px-1 py-0.5 rounded-[2px] text-[#E8EDF4] hover:text-[#34D399] hover:bg-[#171D26] cursor-pointer"
                   >
                     {crumb.label}
                   </button>
@@ -1063,7 +1063,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                   setEditingPath(true);
                 }}
                 title="Edit path directly"
-                className="ml-auto pl-2 text-[#84958B] hover:text-[#45D6FF] cursor-pointer shrink-0"
+                className="ml-auto pl-2 text-[#8C96A6] hover:text-[#45D6FF] cursor-pointer shrink-0"
               >
                 <Pencil className="w-3 h-3" />
               </button>
@@ -1084,7 +1084,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
             type="button"
             disabled={!isAttached}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] bg-[#A3FF6F] text-[#030404] font-semibold disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] bg-[#34D399] text-[#07080B] font-semibold disabled:opacity-40 cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
             <span>Upload</span>
@@ -1096,7 +1096,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
               setCreateMode((m) => (m === 'folder' ? null : 'folder'));
               setCreateName('');
             }}
-            className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] disabled:opacity-40 cursor-pointer"
           >
             <FolderPlus className="w-3.5 h-3.5" />
             <span>Folder</span>
@@ -1108,7 +1108,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
               setCreateMode((m) => (m === 'file' ? null : 'file'));
               setCreateName('');
             }}
-            className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] disabled:opacity-40 cursor-pointer"
           >
             <FilePlus className="w-3.5 h-3.5" />
             <span>New File</span>
@@ -1118,7 +1118,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
             disabled={!isAttached}
             onClick={() => void loadDirectory(currentPath)}
             title="Refresh"
-            className="p-1.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8] disabled:opacity-40 cursor-pointer"
+            className="p-1.5 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4] disabled:opacity-40 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${filesBusy ? 'animate-spin' : ''}`} />
           </button>
@@ -1129,7 +1129,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex-1 min-w-[200px] flex items-center gap-1.5">
           <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 text-[#84958B] absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#8C96A6] absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={fileFilter}
@@ -1141,7 +1141,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                 if (e.key === 'Enter' && searchMode) void handleRecursiveSearch();
               }}
               placeholder={searchMode ? 'Recursive search in subdirs (Enter)...' : 'Filter current folder...'}
-              className="w-full bg-[#030404] border border-[#1F2A23] rounded-[3px] pl-8 pr-2.5 py-1.5 text-xs font-mono text-[#E6F0E8]"
+              className="w-full bg-[#07080B] border border-[#222B38] rounded-[3px] pl-8 pr-2.5 py-1.5 text-xs font-mono text-[#E8EDF4]"
             />
           </div>
           <button
@@ -1156,7 +1156,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
             className={`px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border cursor-pointer disabled:opacity-40 ${
               searchMode || searchResults
                 ? 'border-[#45D6FF]/50 bg-[#45D6FF]/10 text-[#45D6FF]'
-                : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+                : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
             }`}
           >
             {searchBusy ? 'Searching...' : 'Deep Search'}
@@ -1170,7 +1170,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
             setSortBy(f);
             setSortDir(d);
           }}
-          className="bg-[#080A09] border border-[#1F2A23] rounded-[3px] px-2 py-1.5 text-[11px] font-mono text-[#E6F0E8]"
+          className="bg-[#0D1015] border border-[#222B38] rounded-[3px] px-2 py-1.5 text-[11px] font-mono text-[#E8EDF4]"
         >
           <option value="name:asc">Name (A-Z)</option>
           <option value="name:desc">Name (Z-A)</option>
@@ -1186,20 +1186,20 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
           onClick={() => setShowHidden((v) => !v)}
           className={`px-2 py-1.5 text-[11px] font-mono rounded-[3px] border cursor-pointer ${
             showHidden
-              ? 'border-[#A3FF6F]/50 bg-[#A3FF6F]/10 text-[#A3FF6F]'
-              : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+              ? 'border-[#34D399]/50 bg-[#34D399]/10 text-[#34D399]'
+              : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
           }`}
         >
           Hidden
         </button>
 
-        <div className="inline-flex rounded-[3px] border border-[#1F2A23] overflow-hidden">
+        <div className="inline-flex rounded-[3px] border border-[#222B38] overflow-hidden">
           <button
             type="button"
             onClick={() => setViewMode('grid')}
             title="Grid View with Previews"
             className={`p-1.5 cursor-pointer ${
-              viewMode === 'grid' ? 'bg-[#A3FF6F]/15 text-[#A3FF6F]' : 'bg-[#080A09] text-[#84958B]'
+              viewMode === 'grid' ? 'bg-[#34D399]/15 text-[#34D399]' : 'bg-[#0D1015] text-[#8C96A6]'
             }`}
           >
             <Grid className="w-3.5 h-3.5" />
@@ -1209,7 +1209,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
             onClick={() => setViewMode('list')}
             title="List View"
             className={`p-1.5 cursor-pointer ${
-              viewMode === 'list' ? 'bg-[#A3FF6F]/15 text-[#A3FF6F]' : 'bg-[#080A09] text-[#84958B]'
+              viewMode === 'list' ? 'bg-[#34D399]/15 text-[#34D399]' : 'bg-[#0D1015] text-[#8C96A6]'
             }`}
           >
             <List className="w-3.5 h-3.5" />
@@ -1219,7 +1219,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
 
       {/* Create Folder / File Bar */}
       {createMode && (
-        <div className="flex items-center gap-2 p-2.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09]">
+        <div className="flex items-center gap-2 p-2.5 rounded-[3px] border border-[#222B38] bg-[#0D1015]">
           <input
             type="text"
             autoFocus
@@ -1227,19 +1227,19 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
             onChange={(e) => setCreateName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void handleCreate()}
             placeholder={createMode === 'folder' ? 'New folder name...' : 'New file name (e.g. notes.txt)...'}
-            className="flex-1 bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2.5 py-1 text-xs font-mono text-[#E6F0E8]"
+            className="flex-1 bg-[#07080B] border border-[#222B38] rounded-[3px] px-2.5 py-1 text-xs font-mono text-[#E8EDF4]"
           />
           <button
             type="button"
             onClick={() => void handleCreate()}
-            className="px-3 py-1 text-xs font-mono rounded-[3px] bg-[#A3FF6F] text-[#030404] font-semibold cursor-pointer"
+            className="px-3 py-1 text-xs font-mono rounded-[3px] bg-[#34D399] text-[#07080B] font-semibold cursor-pointer"
           >
             Create
           </button>
           <button
             type="button"
             onClick={() => setCreateMode(null)}
-            className="px-2 py-1 text-xs font-mono rounded-[3px] border border-[#1F2A23] text-[#84958B] cursor-pointer"
+            className="px-2 py-1 text-xs font-mono rounded-[3px] border border-[#222B38] text-[#8C96A6] cursor-pointer"
           >
             Cancel
           </button>
@@ -1248,8 +1248,8 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
 
       {/* Bulk Selection Bar */}
       {selectedEntries.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[3px] border border-[#A3FF6F]/40 bg-[#A3FF6F]/10 text-xs font-mono">
-          <span className="text-[#A3FF6F]">{selectedEntries.length} selected</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[3px] border border-[#34D399]/40 bg-[#34D399]/10 text-xs font-mono">
+          <span className="text-[#34D399]">{selectedEntries.length} selected</span>
           <div className="flex items-center gap-2">
             {selectedEntries.some((e) => !e.isDir) && (
               <button
@@ -1261,7 +1261,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                     }
                   })();
                 }}
-                className="px-2.5 py-1 rounded-[2px] bg-[#080A09] border border-[#1F2A23] text-[#A3FF6F] cursor-pointer"
+                className="px-2.5 py-1 rounded-[2px] bg-[#0D1015] border border-[#222B38] text-[#34D399] cursor-pointer"
               >
                 Download Files
               </button>
@@ -1269,14 +1269,14 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
             <button
               type="button"
               onClick={() => void handleDeleteEntries(selectedEntries)}
-              className="px-2.5 py-1 rounded-[2px] bg-[#080A09] border border-[#FF6B6B]/40 text-[#FF6B6B] cursor-pointer"
+              className="px-2.5 py-1 rounded-[2px] bg-[#0D1015] border border-[#FF6B6B]/40 text-[#FF6B6B] cursor-pointer"
             >
               Delete Selected
             </button>
             <button
               type="button"
               onClick={() => setSelectedPaths(new Set())}
-              className="px-2 py-1 text-[#84958B] cursor-pointer"
+              className="px-2 py-1 text-[#8C96A6] cursor-pointer"
             >
               Clear
             </button>
@@ -1292,14 +1292,14 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
       )}
 
       {isAttached && isRestrictedAndroidDir && (
-        <div className="px-3 py-2 rounded-[3px] border border-[#F5C451]/35 bg-[#F5C451]/10 text-[11px] font-mono text-[#E6F0E8] flex flex-wrap items-center justify-between gap-2">
+        <div className="px-3 py-2 rounded-[3px] border border-[#F5C451]/35 bg-[#F5C451]/10 text-[11px] font-mono text-[#E8EDF4] flex flex-wrap items-center justify-between gap-2">
           <span className="text-[#F5C451]">
             Android 13+ restricts remote SAF access to Android/data &amp; Android/obb. Grant per-app SAF in the companion or open the device&apos;s built-in DocumentsUI directly.
           </span>
           <button
             type="button"
             onClick={() => void handleOpenSystemFilesUi(currentPath)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] border border-[#45D6FF]/50 bg-[#080A09] text-[#45D6FF] hover:bg-[#45D6FF]/10 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] border border-[#45D6FF]/50 bg-[#0D1015] text-[#45D6FF] hover:bg-[#45D6FF]/10 cursor-pointer shrink-0"
           >
             <ExternalLink className="w-3 h-3" />
             <span>Open System Files on Device</span>
@@ -1309,11 +1309,11 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
 
       {/* Main Explorer Area */}
       {!isAttached ? (
-        <div className="py-10 text-center text-xs font-mono text-[#84958B] border border-[#1F2A23] rounded-[3px]">
+        <div className="py-10 text-center text-xs font-mono text-[#8C96A6] border border-[#222B38] rounded-[3px]">
           Attach an online device to browse files.
         </div>
       ) : activeEntries.length === 0 ? (
-        <div className="py-10 text-center text-xs font-mono text-[#84958B] border border-[#1F2A23] rounded-[3px]">
+        <div className="py-10 text-center text-xs font-mono text-[#8C96A6] border border-[#222B38] rounded-[3px]">
           {filesBusy || searchBusy ? 'Reading device directory...' : 'No matching files or folders'}
         </div>
       ) : viewMode === 'grid' ? (
@@ -1327,17 +1327,17 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                   ref={supportsThumbnail(entry) ? (el) => registerThumbTarget(entry.path, el) : undefined}
                   className={`group relative rounded-[4px] border p-2 flex flex-col gap-2 transition-colors ${
                     isSel
-                      ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/10'
-                      : 'border-[#1F2A23] bg-[#080A09] hover:border-[#45D6FF]/45'
+                      ? 'border-[#34D399]/60 bg-[#34D399]/10'
+                      : 'border-[#222B38] bg-[#0D1015] hover:border-[#45D6FF]/45'
                   }`}
                 >
                 <button
                   type="button"
                   onClick={() => toggleSelected(entry.path)}
-                  className="absolute top-3 left-3 z-10 p-0.5 rounded-[2px] bg-[#030404]/80 text-[#E6F0E8] opacity-80 hover:opacity-100 cursor-pointer"
+                  className="absolute top-3 left-3 z-10 p-0.5 rounded-[2px] bg-[#07080B]/80 text-[#E8EDF4] opacity-80 hover:opacity-100 cursor-pointer"
                   title="Select"
                 >
-                  {isSel ? <CheckSquare className="w-3.5 h-3.5 text-[#A3FF6F]" /> : <Square className="w-3.5 h-3.5" />}
+                  {isSel ? <CheckSquare className="w-3.5 h-3.5 text-[#34D399]" /> : <Square className="w-3.5 h-3.5" />}
                 </button>
 
                 <button
@@ -1346,12 +1346,12 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                   className="text-left cursor-pointer space-y-1.5"
                 >
                   {renderPreviewBadge(entry, 'lg')}
-                  <div className="text-[11px] font-mono text-[#E6F0E8] truncate" title={entry.name}>
+                  <div className="text-[11px] font-mono text-[#E8EDF4] truncate" title={entry.name}>
                     {entry.name}
                   </div>
                 </button>
 
-                <div className="flex items-center justify-between text-[10px] font-mono text-[#84958B]">
+                <div className="flex items-center justify-between text-[10px] font-mono text-[#8C96A6]">
                   <span>{entry.isDir ? 'Folder' : formatBytes(entry.size)}</span>
                   <div className="inline-flex items-center gap-1">
                     {!entry.isDir && (
@@ -1359,7 +1359,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                         type="button"
                         onClick={() => void handleDownloadFile(entry)}
                         title="Download"
-                        className="p-0.5 text-[#A3FF6F] hover:text-white cursor-pointer"
+                        className="p-0.5 text-[#34D399] hover:text-white cursor-pointer"
                       >
                         <Download className="w-3 h-3" />
                       </button>
@@ -1399,7 +1399,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
               <button
                 type="button"
                 onClick={() => setVisibleCount((c) => Math.min(activeEntries.length, c + 96))}
-                className="px-3 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#45D6FF] hover:border-[#45D6FF]/60 cursor-pointer"
+                className="px-3 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#45D6FF] hover:border-[#45D6FF]/60 cursor-pointer"
               >
                 Showing {visibleEntries.length} of {activeEntries.length} — Load more
               </button>
@@ -1408,9 +1408,9 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="overflow-x-auto border border-[#1F2A23] rounded-[3px]">
+          <div className="overflow-x-auto border border-[#222B38] rounded-[3px]">
             <table className="w-full text-left text-xs font-mono">
-              <thead className="bg-[#080A09] border-b border-[#1F2A23] text-[#84958B] text-[10px] uppercase">
+              <thead className="bg-[#0D1015] border-b border-[#222B38] text-[#8C96A6] text-[10px] uppercase">
                 <tr>
                   <th className="py-2 px-2 w-8"></th>
                   <th className="py-2 px-3">Preview / Name</th>
@@ -1419,21 +1419,21 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                   <th className="py-2 px-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1F2A23]/60">
+              <tbody className="divide-y divide-[#222B38]/60">
                 {visibleEntries.map((entry, idx) => {
                   const isSel = selectedPaths.has(entry.path);
                   return (
                     <tr
                       key={`${entry.path}-${idx}`}
                       ref={supportsThumbnail(entry) ? (el) => registerThumbTarget(entry.path, el) : undefined}
-                      className="hover:bg-[#121815]/60"
+                      className="hover:bg-[#171D26]/60"
                     >
                     <td className="py-2 px-2">
                       <button type="button" onClick={() => toggleSelected(entry.path)} className="cursor-pointer">
                         {isSel ? (
-                          <CheckSquare className="w-3.5 h-3.5 text-[#A3FF6F]" />
+                          <CheckSquare className="w-3.5 h-3.5 text-[#34D399]" />
                         ) : (
-                          <Square className="w-3.5 h-3.5 text-[#84958B]" />
+                          <Square className="w-3.5 h-3.5 text-[#8C96A6]" />
                         )}
                       </button>
                     </td>
@@ -1444,11 +1444,11 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                         className="inline-flex items-center gap-2.5 text-left hover:underline cursor-pointer"
                       >
                         {renderPreviewBadge(entry, 'sm')}
-                        <span className={entry.isDir ? 'text-[#45D6FF]' : 'text-[#E6F0E8]'}>{entry.name}</span>
+                        <span className={entry.isDir ? 'text-[#45D6FF]' : 'text-[#E8EDF4]'}>{entry.name}</span>
                       </button>
                     </td>
-                    <td className="py-2 px-3 text-[#84958B]">{entry.isDir ? '—' : formatBytes(entry.size)}</td>
-                    <td className="py-2 px-3 text-[#84958B] hidden sm:table-cell">
+                    <td className="py-2 px-3 text-[#8C96A6]">{entry.isDir ? '—' : formatBytes(entry.size)}</td>
+                    <td className="py-2 px-3 text-[#8C96A6] hidden sm:table-cell">
                       {entry.modifiedAt ? formatTime(entry.modifiedAt) : '—'}
                     </td>
                     <td className="py-2 px-3 text-right">
@@ -1458,7 +1458,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                             type="button"
                             onClick={() => void openViewer(entry)}
                             title="View / Edit"
-                            className="p-1 rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[#45D6FF] cursor-pointer"
+                            className="p-1 rounded-[2px] border border-[#222B38] bg-[#0D1015] text-[#45D6FF] cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </button>
@@ -1468,7 +1468,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                             type="button"
                             onClick={() => void handleDownloadFile(entry)}
                             title="Download"
-                            className="p-1 rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[#A3FF6F] cursor-pointer"
+                            className="p-1 rounded-[2px] border border-[#222B38] bg-[#0D1015] text-[#34D399] cursor-pointer"
                           >
                             <Download className="w-3.5 h-3.5" />
                           </button>
@@ -1477,7 +1477,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                           type="button"
                           onClick={() => setActionModal({ mode: 'rename', entry, value: entry.name })}
                           title="Rename"
-                          className="p-1 rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[#F5C451] cursor-pointer"
+                          className="p-1 rounded-[2px] border border-[#222B38] bg-[#0D1015] text-[#F5C451] cursor-pointer"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -1485,7 +1485,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                           type="button"
                           onClick={() => setActionModal({ mode: 'move', entry, value: entry.path })}
                           title="Move"
-                          className="p-1 rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[#84958B] cursor-pointer"
+                          className="p-1 rounded-[2px] border border-[#222B38] bg-[#0D1015] text-[#8C96A6] cursor-pointer"
                         >
                           <Move className="w-3.5 h-3.5" />
                         </button>
@@ -1493,7 +1493,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                           type="button"
                           onClick={() => void handleInspectStat(entry)}
                           title="Info & Checksums"
-                          className="p-1 rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[#45D6FF] cursor-pointer"
+                          className="p-1 rounded-[2px] border border-[#222B38] bg-[#0D1015] text-[#45D6FF] cursor-pointer"
                         >
                           <Info className="w-3.5 h-3.5" />
                         </button>
@@ -1501,7 +1501,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                           type="button"
                           onClick={() => void handleDeleteEntries([entry])}
                           title="Delete"
-                          className="p-1 rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[#FF6B6B] cursor-pointer"
+                          className="p-1 rounded-[2px] border border-[#222B38] bg-[#0D1015] text-[#FF6B6B] cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1518,7 +1518,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
               <button
                 type="button"
                 onClick={() => setVisibleCount((c) => Math.min(activeEntries.length, c + 96))}
-                className="px-3 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#45D6FF] hover:border-[#45D6FF]/60 cursor-pointer"
+                className="px-3 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#45D6FF] hover:border-[#45D6FF]/60 cursor-pointer"
               >
                 Showing {visibleEntries.length} of {activeEntries.length} — Load more
               </button>
@@ -1530,8 +1530,8 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
       {/* Rename / Copy / Move Modal */}
       {actionModal && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3 font-mono">
-            <div className="flex items-center justify-between text-xs uppercase tracking-wider text-[#E6F0E8]">
+          <div className="w-full max-w-md rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3 font-mono">
+            <div className="flex items-center justify-between text-xs uppercase tracking-wider text-[#E8EDF4]">
               <span>
                 {actionModal.mode === 'rename'
                   ? `Rename ${actionModal.entry.name}`
@@ -1539,7 +1539,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                     ? `Copy ${actionModal.entry.name} to:`
                     : `Move ${actionModal.entry.name} to:`}
               </span>
-              <button type="button" onClick={() => setActionModal(null)} className="text-[#84958B] cursor-pointer">
+              <button type="button" onClick={() => setActionModal(null)} className="text-[#8C96A6] cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1549,20 +1549,20 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
               value={actionModal.value}
               onChange={(e) => setActionModal({ ...actionModal, value: e.target.value })}
               onKeyDown={(e) => e.key === 'Enter' && void handleActionSubmit()}
-              className="w-full bg-[#030404] border border-[#1F2A23] rounded-[3px] px-3 py-2 text-xs text-[#E6F0E8]"
+              className="w-full bg-[#07080B] border border-[#222B38] rounded-[3px] px-3 py-2 text-xs text-[#E8EDF4]"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setActionModal(null)}
-                className="px-3 py-1.5 text-xs rounded-[3px] border border-[#1F2A23] text-[#84958B] cursor-pointer"
+                className="px-3 py-1.5 text-xs rounded-[3px] border border-[#222B38] text-[#8C96A6] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => void handleActionSubmit()}
-                className="px-3 py-1.5 text-xs rounded-[3px] bg-[#A3FF6F] text-[#030404] font-semibold cursor-pointer"
+                className="px-3 py-1.5 text-xs rounded-[3px] bg-[#34D399] text-[#07080B] font-semibold cursor-pointer"
               >
                 Apply
               </button>
@@ -1574,10 +1574,10 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
       {/* File Info / Stat Modal */}
       {(statModal || statBusy) && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3 font-mono text-xs">
-            <div className="flex items-center justify-between text-[#E6F0E8] uppercase tracking-wider">
+          <div className="w-full max-w-lg rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3 font-mono text-xs">
+            <div className="flex items-center justify-between text-[#E8EDF4] uppercase tracking-wider">
               <span>File Metadata & Checksums</span>
-              <button type="button" onClick={() => setStatModal(null)} className="text-[#84958B] cursor-pointer">
+              <button type="button" onClick={() => setStatModal(null)} className="text-[#8C96A6] cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1588,13 +1588,13 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
               </div>
             ) : (
               <div className="space-y-2 text-[11px]">
-                <div className="flex justify-between gap-3"><span className="text-[#84958B]">Name:</span><span className="text-[#E6F0E8] break-all">{statModal.name}</span></div>
-                <div className="flex justify-between gap-3"><span className="text-[#84958B]">Path:</span><span className="text-[#45D6FF] break-all">{statModal.path}</span></div>
-                <div className="flex justify-between gap-3"><span className="text-[#84958B]">Size:</span><span className="text-[#E6F0E8]">{statModal.isDir ? `${statModal.childCount ?? 0} items` : formatBytes(statModal.size)}</span></div>
-                <div className="flex justify-between gap-3"><span className="text-[#84958B]">MIME:</span><span className="text-[#E6F0E8]">{statModal.mime || (statModal.isDir ? 'inode/directory' : 'application/octet-stream')}</span></div>
-                <div className="flex justify-between gap-3"><span className="text-[#84958B]">Access:</span><span className="text-[#A3FF6F]">{statModal.canRead ? 'R' : '-'}{statModal.canWrite ? 'W' : '-'}</span></div>
-                {statModal.md5 && <div className="flex justify-between gap-3"><span className="text-[#84958B]">MD5:</span><span className="text-[#E6F0E8] break-all">{statModal.md5}</span></div>}
-                {statModal.sha256 && <div className="flex justify-between gap-3"><span className="text-[#84958B]">SHA-256:</span><span className="text-[#E6F0E8] break-all">{statModal.sha256}</span></div>}
+                <div className="flex justify-between gap-3"><span className="text-[#8C96A6]">Name:</span><span className="text-[#E8EDF4] break-all">{statModal.name}</span></div>
+                <div className="flex justify-between gap-3"><span className="text-[#8C96A6]">Path:</span><span className="text-[#45D6FF] break-all">{statModal.path}</span></div>
+                <div className="flex justify-between gap-3"><span className="text-[#8C96A6]">Size:</span><span className="text-[#E8EDF4]">{statModal.isDir ? `${statModal.childCount ?? 0} items` : formatBytes(statModal.size)}</span></div>
+                <div className="flex justify-between gap-3"><span className="text-[#8C96A6]">MIME:</span><span className="text-[#E8EDF4]">{statModal.mime || (statModal.isDir ? 'inode/directory' : 'application/octet-stream')}</span></div>
+                <div className="flex justify-between gap-3"><span className="text-[#8C96A6]">Access:</span><span className="text-[#34D399]">{statModal.canRead ? 'R' : '-'}{statModal.canWrite ? 'W' : '-'}</span></div>
+                {statModal.md5 && <div className="flex justify-between gap-3"><span className="text-[#8C96A6]">MD5:</span><span className="text-[#E8EDF4] break-all">{statModal.md5}</span></div>}
+                {statModal.sha256 && <div className="flex justify-between gap-3"><span className="text-[#8C96A6]">SHA-256:</span><span className="text-[#E8EDF4] break-all">{statModal.sha256}</span></div>}
               </div>
             )}
           </div>
@@ -1604,11 +1604,11 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
       {/* Multi-Format File Viewer & Editor Modal */}
       {viewerEntry && (
         <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 sm:p-6">
-          <div className="w-full max-w-5xl max-h-[90vh] flex flex-col rounded-[4px] border border-[#1F2A23] bg-[#0C100E] overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[#1F2A23] bg-[#080A09] font-mono text-xs">
+          <div className="w-full max-w-5xl max-h-[90vh] flex flex-col rounded-[4px] border border-[#222B38] bg-[#11151C] overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[#222B38] bg-[#0D1015] font-mono text-xs">
               <div className="min-w-0">
-                <div className="text-[#E6F0E8] font-semibold truncate">{viewerEntry.name}</div>
-                <div className="text-[10px] text-[#84958B] truncate">
+                <div className="text-[#E8EDF4] font-semibold truncate">{viewerEntry.name}</div>
+                <div className="text-[10px] text-[#8C96A6] truncate">
                   {viewerEntry.path} · {formatBytes(viewerEntry.size)}
                   {viewerTruncated ? ' (truncated preview)' : ''}
                 </div>
@@ -1619,7 +1619,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                     <button
                       type="button"
                       onClick={() => setImageZoom((z) => Math.max(0.25, z - 0.25))}
-                      className="p-1.5 rounded-[2px] border border-[#1F2A23] text-[#E6F0E8] cursor-pointer"
+                      className="p-1.5 rounded-[2px] border border-[#222B38] text-[#E8EDF4] cursor-pointer"
                       title="Zoom out"
                     >
                       <ZoomOut className="w-3.5 h-3.5" />
@@ -1627,7 +1627,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                     <button
                       type="button"
                       onClick={() => setImageZoom((z) => Math.min(4, z + 0.25))}
-                      className="p-1.5 rounded-[2px] border border-[#1F2A23] text-[#E6F0E8] cursor-pointer"
+                      className="p-1.5 rounded-[2px] border border-[#222B38] text-[#E8EDF4] cursor-pointer"
                       title="Zoom in"
                     >
                       <ZoomIn className="w-3.5 h-3.5" />
@@ -1635,7 +1635,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                     <button
                       type="button"
                       onClick={() => setImageRotate((r) => (r + 90) % 360)}
-                      className="p-1.5 rounded-[2px] border border-[#1F2A23] text-[#E6F0E8] cursor-pointer"
+                      className="p-1.5 rounded-[2px] border border-[#222B38] text-[#E8EDF4] cursor-pointer"
                       title="Rotate"
                     >
                       <RotateCw className="w-3.5 h-3.5" />
@@ -1649,7 +1649,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                             const prev = galleryEntries[(idx - 1 + galleryEntries.length) % galleryEntries.length];
                             if (prev) void openViewer(prev);
                           }}
-                          className="px-2 py-1 rounded-[2px] border border-[#1F2A23] text-[#45D6FF] cursor-pointer"
+                          className="px-2 py-1 rounded-[2px] border border-[#222B38] text-[#45D6FF] cursor-pointer"
                         >
                           Prev
                         </button>
@@ -1660,7 +1660,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                             const next = galleryEntries[(idx + 1) % galleryEntries.length];
                             if (next) void openViewer(next);
                           }}
-                          className="px-2 py-1 rounded-[2px] border border-[#1F2A23] text-[#45D6FF] cursor-pointer"
+                          className="px-2 py-1 rounded-[2px] border border-[#222B38] text-[#45D6FF] cursor-pointer"
                         >
                           Next
                         </button>
@@ -1675,7 +1675,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                       type="button"
                       disabled={viewerSaving}
                       onClick={() => void handleSaveViewerText()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] bg-[#A3FF6F] text-[#030404] font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] bg-[#34D399] text-[#07080B] font-semibold cursor-pointer"
                     >
                       <Save className="w-3.5 h-3.5" />
                       <span>{viewerSaving ? 'Saving...' : 'Save'}</span>
@@ -1684,7 +1684,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                     <button
                       type="button"
                       onClick={() => setViewerEditing(true)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] border border-[#1F2A23] text-[#A3FF6F] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] border border-[#222B38] text-[#34D399] cursor-pointer"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Edit</span>
@@ -1695,7 +1695,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                 <button
                   type="button"
                   onClick={() => void navigator.clipboard.writeText(viewerEntry.path).then(() => notify('Path copied', 'ok'))}
-                  className="p-1.5 rounded-[2px] border border-[#1F2A23] text-[#84958B] cursor-pointer"
+                  className="p-1.5 rounded-[2px] border border-[#222B38] text-[#8C96A6] cursor-pointer"
                   title="Copy Path"
                 >
                   <Copy className="w-3.5 h-3.5" />
@@ -1703,7 +1703,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleDownloadFile(viewerEntry)}
-                  className="p-1.5 rounded-[2px] border border-[#1F2A23] text-[#A3FF6F] cursor-pointer"
+                  className="p-1.5 rounded-[2px] border border-[#222B38] text-[#34D399] cursor-pointer"
                   title="Download"
                 >
                   <Download className="w-3.5 h-3.5" />
@@ -1711,7 +1711,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                 <button
                   type="button"
                   onClick={closeViewer}
-                  className="p-1.5 rounded-[2px] border border-[#1F2A23] text-[#FF6B6B] cursor-pointer"
+                  className="p-1.5 rounded-[2px] border border-[#222B38] text-[#FF6B6B] cursor-pointer"
                   title="Close"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -1719,7 +1719,7 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-auto p-4 bg-[#030404] flex items-center justify-center">
+            <div className="flex-1 overflow-auto p-4 bg-[#07080B] flex items-center justify-center">
               {viewerBusy ? (
                 <div className="py-16 flex flex-col items-center gap-2 font-mono text-xs text-[#45D6FF]">
                   <Loader2 className="w-6 h-6 animate-spin" />
@@ -1736,9 +1736,9 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
               ) : viewerBlobUrl && classifyEntry(viewerEntry) === 'video' ? (
                 <video src={viewerBlobUrl} controls autoPlay className="max-w-full max-h-[72vh] rounded-[3px]" />
               ) : viewerBlobUrl && classifyEntry(viewerEntry) === 'audio' ? (
-                <div className="w-full max-w-md p-6 rounded-[4px] border border-[#1F2A23] bg-[#0C100E] space-y-4 text-center">
+                <div className="w-full max-w-md p-6 rounded-[4px] border border-[#222B38] bg-[#11151C] space-y-4 text-center">
                   <Music className="w-10 h-10 text-[#C084FC] mx-auto" />
-                  <div className="font-mono text-xs text-[#E6F0E8]">{viewerEntry.name}</div>
+                  <div className="font-mono text-xs text-[#E8EDF4]">{viewerEntry.name}</div>
                   <audio src={viewerBlobUrl} controls autoPlay className="w-full" />
                 </div>
               ) : viewerBlobUrl && classifyEntry(viewerEntry) === 'pdf' ? (
@@ -1748,15 +1748,15 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                   <textarea
                     value={viewerText}
                     onChange={(e) => setViewerText(e.target.value)}
-                    className="w-full h-[70vh] bg-[#080A09] border border-[#1F2A23] rounded-[3px] p-3 font-mono text-xs text-[#E6F0E8] focus:outline-none resize-none"
+                    className="w-full h-[70vh] bg-[#0D1015] border border-[#222B38] rounded-[3px] p-3 font-mono text-xs text-[#E8EDF4] focus:outline-none resize-none"
                   />
                 ) : (
-                  <pre className="w-full h-[70vh] overflow-auto bg-[#080A09] border border-[#1F2A23] rounded-[3px] p-3 font-mono text-xs text-[#E6F0E8] whitespace-pre-wrap break-words">
+                  <pre className="w-full h-[70vh] overflow-auto bg-[#0D1015] border border-[#222B38] rounded-[3px] p-3 font-mono text-xs text-[#E8EDF4] whitespace-pre-wrap break-words">
                     {viewerText}
                   </pre>
                 )
               ) : viewerHex !== null ? (
-                <pre className="w-full h-[70vh] overflow-auto bg-[#080A09] border border-[#1F2A23] rounded-[3px] p-3 font-mono text-[11px] text-[#45D6FF]">
+                <pre className="w-full h-[70vh] overflow-auto bg-[#0D1015] border border-[#222B38] rounded-[3px] p-3 font-mono text-[11px] text-[#45D6FF]">
                   {viewerHex}
                 </pre>
               ) : null}

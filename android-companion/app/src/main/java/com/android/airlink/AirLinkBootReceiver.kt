@@ -13,16 +13,14 @@ class AirLinkBootReceiver : BroadcastReceiver() {
         }
         if (!AirLinkBridgeEngine.canAutoConnect(context)) return
 
-        if (AirLinkBridgeEngine.isSilentModeReady(context)) {
+        AirLinkKeepaliveReceiver.scheduleNext(context.applicationContext)
+        val svcIntent = Intent(context, AirLinkService::class.java).apply {
+            this.action = AirLinkService.ACTION_CONNECT_SAVED
+        }
+        try {
+            ContextCompat.startForegroundService(context, svcIntent)
+        } catch (_: Throwable) {
             AirLinkBridgeEngine.connectFromSavedPrefsIfEnabled(context.applicationContext)
-        } else {
-            val svcIntent = Intent(context, AirLinkService::class.java).apply {
-                this.action = AirLinkService.ACTION_CONNECT_SAVED
-            }
-            try {
-                ContextCompat.startForegroundService(context, svcIntent)
-            } catch (_: Throwable) {
-            }
         }
     }
 }

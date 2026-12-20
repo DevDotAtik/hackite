@@ -136,14 +136,14 @@ export const LivePlayground: React.FC = () => {
       ? 'text-[#FF5555] border-[#FF5555]/45 bg-[#FF5555]/10'
       : v === 'SUSPICIOUS'
       ? 'text-[#F5C451] border-[#F5C451]/45 bg-[#F5C451]/10'
-      : 'text-[#A3FF6F] border-[#A3FF6F]/45 bg-[#A3FF6F]/10';
+      : 'text-[#34D399] border-[#34D399]/45 bg-[#34D399]/10';
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
       {/* Interactive demo panel */}
-      <div className="lg:col-span-7 bg-[#080A09] border border-[#1F2A23] rounded-[4px] overflow-hidden corner-brackets flex flex-col">
+      <div className="lg:col-span-7 bg-[#0D1015] border border-[#222B38] rounded-[4px] overflow-hidden corner-brackets flex flex-col">
         {/* Tabs */}
-        <div className="flex items-center border-b border-[#1F2A23] bg-[#0C100E] overflow-x-auto scrollbar-thin">
+        <div className="flex items-center border-b border-[#222B38] bg-[#11151C] overflow-x-auto scrollbar-thin">
           {TABS.map((t) => {
             const Icon = t.icon;
             return (
@@ -153,8 +153,8 @@ export const LivePlayground: React.FC = () => {
                 onClick={() => setTab(t.id)}
                 className={`inline-flex items-center gap-1.5 px-4 py-2.5 font-mono text-xs whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                   tab === t.id
-                    ? 'border-[#A3FF6F] text-[#A3FF6F] bg-[#080A09]'
-                    : 'border-transparent text-[#84958B] hover:text-[#E6F0E8]'
+                    ? 'border-[#34D399] text-[#34D399] bg-[#0D1015]'
+                    : 'border-transparent text-[#8C96A6] hover:text-[#E8EDF4]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -177,10 +177,10 @@ export const LivePlayground: React.FC = () => {
                   value={dnsType}
                   onChange={(e) => setDnsType(e.target.value)}
                   aria-label="Record type"
-                  className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2.5 py-2 text-xs font-mono text-[#A3FF6F] sm:w-24 cursor-pointer"
+                  className="bg-[#07080B] border border-[#222B38] rounded-[3px] px-2.5 py-2 text-xs font-mono text-[#34D399] sm:w-24 cursor-pointer"
                 >
                   {['A', 'AAAA', 'MX', 'TXT', 'NS', 'CAA'].map((t) => (
-                    <option key={t} value={t} className="bg-[#080A09] text-[#E6F0E8]">{t}</option>
+                    <option key={t} value={t} className="bg-[#0D1015] text-[#E8EDF4]">{t}</option>
                   ))}
                 </select>
                 <input
@@ -189,13 +189,13 @@ export const LivePlayground: React.FC = () => {
                   onChange={(e) => setDnsDomain(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && void runDns()}
                   placeholder="any-domain.com"
-                  className="flex-1 bg-[#030404] border border-[#1F2A23] focus:border-[#A3FF6F]/60 rounded-[3px] px-3 py-2 text-xs font-mono text-[#E6F0E8]"
+                  className="flex-1 bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] px-3 py-2 text-xs font-mono text-[#E8EDF4]"
                 />
                 <button
                   type="button"
                   onClick={() => void runDns()}
                   disabled={dnsLoading}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#A3FF6F] hover:bg-[#b8ff8f] disabled:opacity-50 text-[#030404] font-mono text-xs font-semibold rounded-[3px] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#34D399] hover:bg-[#6EE7B7] disabled:opacity-50 text-[#07080B] font-mono text-xs font-semibold rounded-[3px] cursor-pointer"
                 >
                   {dnsLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3 h-3 fill-current" />}
                   Query
@@ -205,7 +205,7 @@ export const LivePlayground: React.FC = () => {
               {dnsError && <div className="text-xs font-mono text-[#FF5555]">{dnsError}</div>}
 
               {!dnsError && (
-                <div className="flex-1 bg-[#030404] border border-[#1F2A23] rounded-[3px] overflow-hidden">
+                <div className="flex-1 bg-[#07080B] border border-[#222B38] rounded-[3px] overflow-hidden">
                   {dnsLoading && (
                     <div className="p-5 font-mono text-xs text-[#45D6FF] flex items-center gap-2">
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -213,30 +213,30 @@ export const LivePlayground: React.FC = () => {
                     </div>
                   )}
                   {!dnsLoading && !dnsResult && (
-                    <div className="p-5 font-mono text-xs text-[#84958B]">
-                      Records appear here — try <span className="text-[#A3FF6F]">mozilla.org</span> or{' '}
-                      <span className="text-[#A3FF6F]">proton.me</span> with MX/TXT.
+                    <div className="p-5 font-mono text-xs text-[#8C96A6]">
+                      Records appear here — try <span className="text-[#34D399]">mozilla.org</span> or{' '}
+                      <span className="text-[#34D399]">proton.me</span> with MX/TXT.
                     </div>
                   )}
                   {!dnsLoading && dnsResult && (
                     <>
-                      <div className="px-3.5 py-2 border-b border-[#1F2A23] font-mono text-[10px] text-[#84958B] flex flex-wrap items-center gap-2">
+                      <div className="px-3.5 py-2 border-b border-[#222B38] font-mono text-[10px] text-[#8C96A6] flex flex-wrap items-center gap-2">
                         <span className="text-[#45D6FF]">{dnsResult.statusName}</span>
                         <span>· {dnsResult.provider}</span>
                         <span>· {dnsResult.rttMs}ms</span>
-                        {dnsResult.ad && <span className="text-[#A3FF6F]">· DNSSEC ✓</span>}
+                        {dnsResult.ad && <span className="text-[#34D399]">· DNSSEC ✓</span>}
                       </div>
-                      <div className="divide-y divide-[#1F2A23]/60 font-mono text-[11px]">
+                      <div className="divide-y divide-[#222B38]/60 font-mono text-[11px]">
                         {dnsResult.records.length === 0 ? (
-                          <div className="p-3.5 text-[#84958B]">No {dnsType} records for this name.</div>
+                          <div className="p-3.5 text-[#8C96A6]">No {dnsType} records for this name.</div>
                         ) : (
                           dnsResult.records.map((r, i) => (
                             <div key={i} className="px-3.5 py-2 flex items-start justify-between gap-3">
-                              <span className="break-all text-[#E6F0E8]">
-                                {r.priority !== undefined && <span className="text-[#84958B] mr-1.5">{r.priority}</span>}
+                              <span className="break-all text-[#E8EDF4]">
+                                {r.priority !== undefined && <span className="text-[#8C96A6] mr-1.5">{r.priority}</span>}
                                 {r.value}
                               </span>
-                              <span className="text-[#84958B] shrink-0 tabular-nums">{r.ttl}s</span>
+                              <span className="text-[#8C96A6] shrink-0 tabular-nums">{r.ttl}s</span>
                             </div>
                           ))
                         )}
@@ -246,12 +246,12 @@ export const LivePlayground: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#84958B]">
+              <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#8C96A6]">
                 <span>Cloudflare DoH → Google DoH failover · cached 90s</span>
                 <button
                   type="button"
                   onClick={() => openTool('dns-lookup', dnsDomain)}
-                  className="text-[#A3FF6F] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                  className="text-[#34D399] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                 >
                   Full DNS tool <ArrowUpRight className="w-3 h-3" />
                 </button>
@@ -267,7 +267,7 @@ export const LivePlayground: React.FC = () => {
                 value={hashInput}
                 onChange={(e) => setHashInput(e.target.value)}
                 placeholder="Type anything — digests update live"
-                className="w-full bg-[#030404] border border-[#1F2A23] focus:border-[#A3FF6F]/60 rounded-[3px] p-3 text-xs font-mono text-[#E6F0E8] resize-none"
+                className="w-full bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] p-3 text-xs font-mono text-[#E8EDF4] resize-none"
               />
               <div className="flex-1 space-y-2">
                 {digests &&
@@ -281,22 +281,22 @@ export const LivePlayground: React.FC = () => {
                   ).map(([name, value]) => (
                     <div
                       key={name}
-                      className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-3.5 py-2 flex items-center justify-between gap-3"
+                      className="bg-[#07080B] border border-[#222B38] rounded-[3px] px-3.5 py-2 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <div className="font-mono text-[9px] text-[#84958B] uppercase">{name}</div>
-                        <div className="font-mono text-[11px] text-[#A3FF6F] break-all select-all">{value}</div>
+                        <div className="font-mono text-[9px] text-[#8C96A6] uppercase">{name}</div>
+                        <div className="font-mono text-[11px] text-[#34D399] break-all select-all">{value}</div>
                       </div>
                       <CopyButton value={value} toastLabel={`${name} copied`} className="shrink-0" />
                     </div>
                   ))}
               </div>
-              <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#84958B]">
+              <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#8C96A6]">
                 <span>Web Crypto + local MD5/CRC32 — nothing leaves your browser</span>
                 <button
                   type="button"
                   onClick={() => openTool('hash-generator')}
-                  className="text-[#A3FF6F] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                  className="text-[#34D399] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                 >
                   File hashing <ArrowUpRight className="w-3 h-3" />
                 </button>
@@ -312,7 +312,7 @@ export const LivePlayground: React.FC = () => {
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
                 placeholder="Paste any URL — parsed offline, never fetched"
-                className="w-full bg-[#030404] border border-[#1F2A23] focus:border-[#A3FF6F]/60 rounded-[3px] px-3 py-2 text-xs font-mono text-[#E6F0E8]"
+                className="w-full bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] px-3 py-2 text-xs font-mono text-[#E8EDF4]"
               />
               {urlResult && urlResult.valid && (
                 <>
@@ -329,19 +329,19 @@ export const LivePlayground: React.FC = () => {
                       .map((i) => (
                         <div
                           key={i.id}
-                          className="px-3 py-2 bg-[#030404] border border-[#1F2A23] rounded-[3px] flex items-start gap-2"
+                          className="px-3 py-2 bg-[#07080B] border border-[#222B38] rounded-[3px] flex items-start gap-2"
                         >
                           <ShieldAlert
                             className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${i.severity === 'alert' ? 'text-[#FF5555]' : 'text-[#F5C451]'}`}
                           />
                           <div className="min-w-0">
-                            <div className="text-xs text-[#E6F0E8]">{i.label}</div>
-                            <div className="text-[10px] text-[#84958B] mt-0.5">{i.detail}</div>
+                            <div className="text-xs text-[#E8EDF4]">{i.label}</div>
+                            <div className="text-[10px] text-[#8C96A6] mt-0.5">{i.detail}</div>
                           </div>
                         </div>
                       ))}
                     {urlResult.indicators.every((i) => i.severity === 'pass') && (
-                      <div className="px-3 py-2.5 bg-[#030404] border border-[#A3FF6F]/35 rounded-[3px] text-xs font-mono text-[#A3FF6F]">
+                      <div className="px-3 py-2.5 bg-[#07080B] border border-[#34D399]/35 rounded-[3px] text-xs font-mono text-[#34D399]">
                         All structural checks passed — clean URL anatomy.
                       </div>
                     )}
@@ -351,12 +351,12 @@ export const LivePlayground: React.FC = () => {
               {urlResult && !urlResult.valid && (
                 <div className="flex-1 text-xs font-mono text-[#FF5555]">{urlResult.error}</div>
               )}
-              <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#84958B]">
+              <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#8C96A6]">
                 <span>12 offline phishing signals · defang output included</span>
                 <button
                   type="button"
                   onClick={() => openTool('url-analyzer', urlInput)}
-                  className="text-[#A3FF6F] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                  className="text-[#34D399] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                 >
                   Full analyzer <ArrowUpRight className="w-3 h-3" />
                 </button>
@@ -374,13 +374,13 @@ export const LivePlayground: React.FC = () => {
                   onChange={(e) => setIpInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && void runIp()}
                   placeholder="1.1.1.1 · 8.8.8.8 · 45.33.32.156"
-                  className="flex-1 bg-[#030404] border border-[#1F2A23] focus:border-[#A3FF6F]/60 rounded-[3px] px-3 py-2 text-xs font-mono text-[#E6F0E8]"
+                  className="flex-1 bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] px-3 py-2 text-xs font-mono text-[#E8EDF4]"
                 />
                 <button
                   type="button"
                   onClick={() => void runIp()}
                   disabled={ipLoading}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#A3FF6F] hover:bg-[#b8ff8f] disabled:opacity-50 text-[#030404] font-mono text-xs font-semibold rounded-[3px] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#34D399] hover:bg-[#6EE7B7] disabled:opacity-50 text-[#07080B] font-mono text-xs font-semibold rounded-[3px] cursor-pointer"
                 >
                   {ipLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3 h-3 fill-current" />}
                   Lookup
@@ -407,9 +407,9 @@ export const LivePlayground: React.FC = () => {
                         ['REVERSE PTR', ipResult.ptr],
                         ['OPEN PORTS', ipResult.ports.length ? ipResult.ports.slice(0, 6).join(', ') : 'none indexed'],
                       ].map(([k, v]) => (
-                        <div key={k} className="bg-[#030404] border border-[#1F2A23] rounded-[3px] p-2.5">
-                          <div className="font-mono text-[9px] text-[#84958B] uppercase">{k}</div>
-                          <div className="font-mono text-[11px] text-[#E6F0E8] mt-0.5 break-all">{v}</div>
+                        <div key={k} className="bg-[#07080B] border border-[#222B38] rounded-[3px] p-2.5">
+                          <div className="font-mono text-[9px] text-[#8C96A6] uppercase">{k}</div>
+                          <div className="font-mono text-[11px] text-[#E8EDF4] mt-0.5 break-all">{v}</div>
                         </div>
                       ))}
                     </div>
@@ -422,12 +422,12 @@ export const LivePlayground: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#84958B]">
+              <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#8C96A6]">
                 <span>ipwho.is + RIPE Stat + Shodan InternetDB</span>
                 <button
                   type="button"
                   onClick={() => openTool('ip-lookup', ipInput)}
-                  className="text-[#A3FF6F] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                  className="text-[#34D399] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                 >
                   Full IP intel <ArrowUpRight className="w-3 h-3" />
                 </button>
@@ -437,43 +437,43 @@ export const LivePlayground: React.FC = () => {
         </div>
       </div>
 
-      {/* What's happening explainer */}
+      {/* Data pipeline */}
       <div className="lg:col-span-5 flex flex-col gap-4">
-        <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-5 space-y-3">
-          <h3 className="font-mono text-xs uppercase tracking-[0.14em] text-[#E6F0E8]">
-            Behind the result
+        <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-5 space-y-3">
+          <h3 className="font-mono text-xs uppercase tracking-[0.14em] text-[#E8EDF4]">
+            Data Sources
           </h3>
-          <ul className="space-y-2.5 text-[13px] text-[#84958B] leading-relaxed">
+          <ul className="space-y-2.5 text-[13px] text-[#8C96A6] leading-relaxed">
             <li className="flex gap-2.5">
-              <span className="text-[#A3FF6F] font-mono shrink-0">01</span>
+              <span className="text-[#34D399] font-mono shrink-0">01</span>
               <span>
-                Lookups read <strong className="text-[#E6F0E8]">public DNS, registration and security records</strong>. Network tests run from Globalping probes.
+                DNS, registration, and network probes use public records and Globalping endpoints.
               </span>
             </li>
             <li className="flex gap-2.5">
-              <span className="text-[#A3FF6F] font-mono shrink-0">02</span>
+              <span className="text-[#34D399] font-mono shrink-0">02</span>
               <span>
-                <strong className="text-[#E6F0E8]">No setup is needed for these lookups.</strong> Paid feeds and scans that need operating-system access are marked unavailable, not simulated.
+                Paid feeds and OS-level socket scans are marked unavailable rather than simulated.
               </span>
             </li>
             <li className="flex gap-2.5">
-              <span className="text-[#A3FF6F] font-mono shrink-0">03</span>
+              <span className="text-[#34D399] font-mono shrink-0">03</span>
               <span>
-                Hashing, JWT decoding, CIDR math and URL triage run <strong className="text-[#E6F0E8]">100% offline in your browser</strong> via Web Crypto.
+                Hashing, JWT decoding, CIDR math, and URL triage execute locally via Web Crypto.
               </span>
             </li>
           </ul>
         </div>
 
-        <div className="bg-[#080A09] border border-[#1F2A23] rounded-[4px] p-4 flex-1">
-          <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#84958B] mb-2.5">
+        <div className="bg-[#0D1015] border border-[#222B38] rounded-[4px] p-4 flex-1">
+          <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#8C96A6] mb-2.5">
             Public data sources used across the bench
           </div>
           <div className="flex flex-wrap gap-1.5">
             {SOURCE_CHIPS.map((s) => (
               <span
                 key={s}
-                className="px-2 py-1 text-[10px] font-mono bg-[#0C100E] border border-[#1F2A23] text-[#45D6FF] rounded-[2px]"
+                className="px-2 py-1 text-[10px] font-mono bg-[#11151C] border border-[#222B38] text-[#45D6FF] rounded-[2px]"
               >
                 {s}
               </span>
@@ -484,7 +484,7 @@ export const LivePlayground: React.FC = () => {
         <button
           type="button"
           onClick={() => openTool('osint-toolkit')}
-          className="group bg-[#A3FF6F] hover:bg-[#b8ff8f] text-[#030404] rounded-[4px] px-5 py-4 flex items-center justify-between gap-3 transition-colors cursor-pointer"
+          className="group bg-[#34D399] hover:bg-[#6EE7B7] text-[#07080B] rounded-[4px] px-5 py-4 flex items-center justify-between gap-3 transition-colors cursor-pointer"
         >
           <span className="font-mono text-sm font-bold">Open the full workspace — 24 tools</span>
           <ArrowUpRight className="w-5 h-5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />

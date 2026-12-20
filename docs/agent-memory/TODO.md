@@ -2,8 +2,8 @@
 
 ## High-Priority Bugs / Security Gaps
 - [x] **Fix `relay/Dockerfile` missing dependencies**: Updated `relay/Dockerfile` to install both `ws` and `mongodb`, set `type=module`, and default `AIRLINK_TUNNEL=off` for container hosting (e.g., Render). Added matching env var declarations to `relay/render.yaml`.
-- [ ] **Authenticate `POST /api/device-link/ingest`**: `src/app/api/device-link/ingest/route.ts` accepts `deviceId` and `deviceSecret` in the body but never calls `verifyIngestDeviceSecret()` from `src/lib/db/mongodb.ts` or `requireAdminApiAuth()`. Enforce device-secret verification before ingesting events.
-- [ ] **Protect relay HTTP control endpoints (`relay/server.mjs`)**: `POST /tunnel/start`, `POST /tunnel/stop`, `POST /devices/revoke`, and `GET /devices/live` currently have `Access-Control-Allow-Origin: *` and no auth check. Add a shared secret / bearer token check when exposed publicly.
+- [x] **Authenticate `POST /api/device-link/ingest`**: Enforced `verifyIngestDeviceSecret(deviceId, deviceSecret)` in `src/app/api/device-link/ingest/route.ts` (returns `401` when missing or invalid).
+- [x] **Protect relay HTTP control endpoints (`relay/server.mjs`)**: Added `isAuthorizedControlRequest()` requiring `Authorization: Bearer <AIRLINK_RELAY_CONTROL_TOKEN>` (with timing-safe compare) or loopback-only access when unset, on `/devices/live`, `/devices/revoke`, `/tunnel/start`, and `/tunnel/stop`. Updated `relayControl.ts` and `api/device-link/info/route.ts` to send the header.
 
 ## Maintenance & Cleanup
 - [ ] Review `rough.py` at repo root and remove or archive if it is temporary scratch code.

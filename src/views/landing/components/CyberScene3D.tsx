@@ -59,13 +59,13 @@ const shortAngle = (from: number, to: number) => {
 };
 
 const TELEMETRY_FEED = [
-  { tag: 'DoH', tone: 'text-[#A3FF6F]', msg: 'cloudflare-dns.com → NOERROR · 14ms' },
+  { tag: 'DoH', tone: 'text-[#34D399]', msg: 'cloudflare-dns.com → NOERROR · 14ms' },
   { tag: 'RDAP', tone: 'text-[#45D6FF]', msg: 'github.io · MarkMonitor · exp 2027-03' },
   { tag: 'IDB', tone: 'text-[#F5C451]', msg: '45.33.32.156 · ports 22,80,123,9929' },
   { tag: 'CVE', tone: 'text-[#FF5555]', msg: 'CVE-2021-44228 · CVSS 10 CRITICAL' },
   { tag: 'TLS', tone: 'text-[#4ADE80]', msg: 'example.com · TLSv1.3 · cert 84d left' },
   { tag: 'MTR', tone: 'text-[#45D6FF]', msg: 'probe SIN-05 → 1.1.1.1 · 41ms avg' },
-  { tag: 'HIBP', tone: 'text-[#A3FF6F]', msg: 'k-anon 5BAA6 → 52,373,976 hits' },
+  { tag: 'HIBP', tone: 'text-[#34D399]', msg: 'k-anon 5BAA6 → 52,373,976 hits' },
   { tag: 'DNS', tone: 'text-[#45D6FF]', msg: '_dmarc.mozilla.org → p=reject' },
 ];
 
@@ -589,18 +589,18 @@ export const CyberScene3D: React.FC<CyberScene3DProps> = ({ mouseOffset }) => {
         >
           <svg viewBox="0 0 420 420" className="w-[320px] sm:w-[400px] h-auto" fill="none" aria-label="Earth wireframe fallback">
             <circle cx="210" cy="210" r="145" stroke="#26332b" strokeWidth="1.2" />
-            <circle cx="210" cy="210" r="180" stroke="#1F2A23" strokeWidth="1" strokeDasharray="4 6" />
+            <circle cx="210" cy="210" r="180" stroke="#222B38" strokeWidth="1" strokeDasharray="4 6" />
             <ellipse cx="210" cy="210" rx="145" ry="52" stroke="#1e2b23" strokeWidth="1" />
             <ellipse cx="210" cy="210" rx="52" ry="145" stroke="#1e2b23" strokeWidth="1" />
             <path d="M120 148c14-18 34-24 52-18 10 4 8 16-4 20-16 6-20 18-8 26s4 18-12 16-26-22-24-34c1-5 0-6-4-10z" stroke="#4ADE80" strokeOpacity="0.8" />
             <path d="M238 120c22-6 44 4 50 22 4 14-8 22-22 20-18-2-24 10-14 22s2 26-14 22-20-28-14-46c4-14 2-36 14-40z" stroke="#4ADE80" strokeOpacity="0.8" />
             <path d="M176 252c16-8 36-4 44 8s2 30-14 34-38-4-42-18-2-18 12-24z" stroke="#4ADE80" strokeOpacity="0.7" />
-            <path d="M122 156 Q210 92 296 172" stroke="#A3FF6F" strokeWidth="1.3" strokeOpacity="0.6" />
+            <path d="M122 156 Q210 92 296 172" stroke="#34D399" strokeWidth="1.3" strokeOpacity="0.6" />
             <path d="M138 258 Q210 185 314 220" stroke="#45D6FF" strokeWidth="1.3" strokeOpacity="0.55" />
-            <circle cx="122" cy="156" r="4" fill="#A3FF6F" />
+            <circle cx="122" cy="156" r="4" fill="#34D399" />
             <circle cx="296" cy="172" r="4" fill="#45D6FF" />
             <circle cx="138" cy="258" r="3.5" fill="#45D6FF" />
-            <circle cx="314" cy="220" r="3.5" fill="#A3FF6F" />
+            <circle cx="314" cy="220" r="3.5" fill="#34D399" />
           </svg>
         </div>
       )}
@@ -608,7 +608,7 @@ export const CyberScene3D: React.FC<CyberScene3DProps> = ({ mouseOffset }) => {
       {/* Edge vignette into page background */}
       <div
         className="absolute inset-0 pointer-events-none"
-        style={{ background: 'radial-gradient(ellipse at center, transparent 46%, #030404 96%)' }}
+        style={{ background: 'radial-gradient(ellipse at center, transparent 46%, #07080B 96%)' }}
       />
 
       {/* Tooltip (hover) */}
@@ -621,35 +621,35 @@ export const CyberScene3D: React.FC<CyberScene3DProps> = ({ mouseOffset }) => {
         aria-hidden="true"
       >
         {hoverNode !== null && (
-          <div className="-translate-x-1/2 -translate-y-[130%] bg-[#0C100E]/95 border border-[#2A362E] rounded-[3px] px-3 py-2 font-mono text-[10px] shadow-[0_10px_28px_rgba(0,0,0,0.7)] whitespace-nowrap">
-            <div className="text-[#E6F0E8] font-semibold">
-              {NODES[hoverNode].label} <span className="text-[#84958B]">· {NODES[hoverNode].asn}</span>
+          <div className="-translate-x-1/2 -translate-y-[130%] bg-[#11151C]/95 border border-[#2C3645] rounded-[3px] px-3 py-2 font-mono text-[10px] shadow-[0_10px_28px_rgba(0,0,0,0.7)] whitespace-nowrap">
+            <div className="text-[#E8EDF4] font-semibold">
+              {NODES[hoverNode].label} <span className="text-[#8C96A6]">· {NODES[hoverNode].asn}</span>
             </div>
             <div className="text-[#45D6FF] mt-0.5">{NODES[hoverNode].ip}</div>
-            <div className="text-[#84958B] mt-0.5">click to pin &amp; probe</div>
+            <div className="text-[#8C96A6] mt-0.5">click to pin &amp; probe</div>
           </div>
         )}
       </div>
 
       {/* Top-right live node chip */}
-      <div className="hidden sm:flex items-center gap-2.5 absolute top-4 right-3 px-2.5 py-1.5 bg-[#080A09]/90 border border-[#1F2A23] rounded-[3px] font-mono text-[10px] pointer-events-none">
-        <span className={`w-1.5 h-1.5 rounded-full ${activeNode.accent === 'green' ? 'bg-[#A3FF6F]' : 'bg-[#45D6FF]'}`} />
-        <span className="text-[#E6F0E8]">{activeNode.label}</span>
+      <div className="hidden sm:flex items-center gap-2.5 absolute top-4 right-3 px-2.5 py-1.5 bg-[#0D1015]/90 border border-[#222B38] rounded-[3px] font-mono text-[10px] pointer-events-none">
+        <span className={`w-1.5 h-1.5 rounded-full ${activeNode.accent === 'green' ? 'bg-[#34D399]' : 'bg-[#45D6FF]'}`} />
+        <span className="text-[#E8EDF4]">{activeNode.label}</span>
         <span className="text-[#45D6FF] tabular-nums">{activeNode.ip}</span>
-        <span className="text-[#A3FF6F] tabular-nums">{activeNode.rtt}ms</span>
+        <span className="text-[#34D399] tabular-nums">{activeNode.rtt}ms</span>
       </div>
 
       {/* Interaction legend */}
-      <div className="hidden md:flex items-center gap-4 absolute bottom-5 left-2 font-mono text-[10px] text-[#84958B]/90 tracking-wider pointer-events-none">
-        <span><span className="text-[#A3FF6F]">DRAG</span> SPIN</span>
-        <span><span className="text-[#A3FF6F]">HOVER</span> INSPECT</span>
-        <span><span className="text-[#A3FF6F]">CLICK</span> PIN &amp; PROBE</span>
+      <div className="hidden md:flex items-center gap-4 absolute bottom-5 left-2 font-mono text-[10px] text-[#8C96A6]/90 tracking-wider pointer-events-none">
+        <span><span className="text-[#34D399]">DRAG</span> SPIN</span>
+        <span><span className="text-[#34D399]">HOVER</span> INSPECT</span>
+        <span><span className="text-[#34D399]">CLICK</span> PIN &amp; PROBE</span>
         <span className="tabular-nums hidden lg:inline">GRID {activeNode.lat.toFixed(1)}° / {activeNode.lon.toFixed(1)}°</span>
       </div>
 
       {/* Floating card — pinned node actions OR live telemetry */}
       <div
-        className="hidden sm:block absolute bottom-4 right-2 w-[290px] bg-[#080A09]/95 border border-[#1F2A23] rounded-[3px] overflow-hidden shadow-[0_18px_40px_rgba(0,0,0,0.65)] pointer-events-auto corner-brackets"
+        className="hidden sm:block absolute bottom-4 right-2 w-[290px] bg-[#0D1015]/95 border border-[#222B38] rounded-[3px] overflow-hidden shadow-[0_18px_40px_rgba(0,0,0,0.65)] pointer-events-auto corner-brackets"
         style={{
           transform: `perspective(800px) rotateY(${-5 + mouseOffset.x * 4}deg) rotateX(${2 + mouseOffset.y * -3}deg)`,
           transition: 'transform 200ms ease-out',
@@ -657,31 +657,31 @@ export const CyberScene3D: React.FC<CyberScene3DProps> = ({ mouseOffset }) => {
       >
         {pinnedNode ? (
           <div>
-            <div className="flex items-center justify-between px-3 py-2 border-b border-[#1F2A23] bg-[#0C100E]">
-              <span className="font-mono text-[10px] tracking-[0.14em] text-[#A3FF6F] uppercase">
+            <div className="flex items-center justify-between px-3 py-2 border-b border-[#222B38] bg-[#11151C]">
+              <span className="font-mono text-[10px] tracking-[0.14em] text-[#34D399] uppercase">
                 Node pinned // {pinnedNode.label}
               </span>
               <button
                 type="button"
                 onClick={() => pinNode(null)}
                 aria-label="Unpin node"
-                className="p-1 text-[#84958B] hover:text-[#FF5555] cursor-pointer"
+                className="p-1 text-[#8C96A6] hover:text-[#FF5555] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
             <div className="p-3 space-y-1.5 font-mono text-[11px]">
               <div className="flex justify-between gap-2">
-                <span className="text-[#84958B]">ENDPOINT</span>
+                <span className="text-[#8C96A6]">ENDPOINT</span>
                 <span className="text-[#45D6FF]">{pinnedNode.ip}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[#84958B]">NETWORK</span>
-                <span className="text-[#E6F0E8]">{pinnedNode.asn}</span>
+                <span className="text-[#8C96A6]">NETWORK</span>
+                <span className="text-[#E8EDF4]">{pinnedNode.asn}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[#84958B]">COORDS</span>
-                <span className="text-[#E6F0E8] tabular-nums">
+                <span className="text-[#8C96A6]">COORDS</span>
+                <span className="text-[#E8EDF4] tabular-nums">
                   {pinnedNode.lat.toFixed(1)}°, {pinnedNode.lon.toFixed(1)}°
                 </span>
               </div>
@@ -689,7 +689,7 @@ export const CyberScene3D: React.FC<CyberScene3DProps> = ({ mouseOffset }) => {
                 <button
                   type="button"
                   onClick={() => openTool('network-diagnostics', pinnedNode.ip)}
-                  className="flex items-center justify-between px-2.5 py-1.5 bg-[#030404] border border-[#A3FF6F]/45 text-[#A3FF6F] hover:bg-[#A3FF6F]/10 rounded-[2px] cursor-pointer"
+                  className="flex items-center justify-between px-2.5 py-1.5 bg-[#07080B] border border-[#34D399]/45 text-[#34D399] hover:bg-[#34D399]/10 rounded-[2px] cursor-pointer"
                 >
                   <span>Ping / Traceroute / MTR</span>
                   <ArrowUpRight className="w-3 h-3" />
@@ -698,30 +698,30 @@ export const CyberScene3D: React.FC<CyberScene3DProps> = ({ mouseOffset }) => {
                   <button
                     type="button"
                     onClick={() => openTool('ip-lookup', pinnedNode.ip)}
-                    className="flex items-center justify-center gap-1 px-2 py-1.5 bg-[#030404] border border-[#1F2A23] text-[#E6F0E8] hover:border-[#45D6FF]/55 hover:text-[#45D6FF] rounded-[2px] cursor-pointer"
+                    className="flex items-center justify-center gap-1 px-2 py-1.5 bg-[#07080B] border border-[#222B38] text-[#E8EDF4] hover:border-[#45D6FF]/55 hover:text-[#45D6FF] rounded-[2px] cursor-pointer"
                   >
                     IP Intel <ArrowUpRight className="w-3 h-3" />
                   </button>
                   <button
                     type="button"
                     onClick={() => openTool('port-scanner', pinnedNode.ip)}
-                    className="flex items-center justify-center gap-1 px-2 py-1.5 bg-[#030404] border border-[#1F2A23] text-[#E6F0E8] hover:border-[#45D6FF]/55 hover:text-[#45D6FF] rounded-[2px] cursor-pointer"
+                    className="flex items-center justify-center gap-1 px-2 py-1.5 bg-[#07080B] border border-[#222B38] text-[#E8EDF4] hover:border-[#45D6FF]/55 hover:text-[#45D6FF] rounded-[2px] cursor-pointer"
                   >
                     Ports <ArrowUpRight className="w-3 h-3" />
                   </button>
                 </div>
               </div>
-              <p className="text-[9px] text-[#84958B] pt-1">Opens the live workspace — sign in to run probes.</p>
+              <p className="text-[9px] text-[#8C96A6] pt-1">Opens the live workspace — sign in to run probes.</p>
             </div>
           </div>
         ) : (
           <div>
-            <div className="flex items-center justify-between px-3 py-2 border-b border-[#1F2A23] bg-[#0C100E]">
-              <span className="text-[9px] font-mono tracking-[0.14em] text-[#84958B] uppercase">
+            <div className="flex items-center justify-between px-3 py-2 border-b border-[#222B38] bg-[#11151C]">
+              <span className="text-[9px] font-mono tracking-[0.14em] text-[#8C96A6] uppercase">
                 Live data stream
               </span>
-              <span className="flex items-center gap-1 text-[9px] font-mono text-[#A3FF6F]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#A3FF6F] animate-pulse" />
+              <span className="flex items-center gap-1 text-[9px] font-mono text-[#34D399]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] animate-pulse" />
                 LIVE DATA
               </span>
             </div>
@@ -733,7 +733,7 @@ export const CyberScene3D: React.FC<CyberScene3DProps> = ({ mouseOffset }) => {
                   style={{ opacity: idx === 2 ? 1 : idx === 1 ? 0.8 : 0.55 }}
                 >
                   <span className={`${row.tone} shrink-0`}>[{row.tag}]</span>
-                  <span className="text-[#E6F0E8] truncate">{row.msg}</span>
+                  <span className="text-[#E8EDF4] truncate">{row.msg}</span>
                 </div>
               ))}
             </div>
@@ -743,12 +743,12 @@ export const CyberScene3D: React.FC<CyberScene3DProps> = ({ mouseOffset }) => {
 
       {/* Mobile pinned card */}
       {pinnedNode && (
-        <div className="sm:hidden absolute bottom-2 inset-x-2 bg-[#080A09]/95 border border-[#1F2A23] rounded-[3px] p-3 font-mono text-[11px] space-y-2 pointer-events-auto">
+        <div className="sm:hidden absolute bottom-2 inset-x-2 bg-[#0D1015]/95 border border-[#222B38] rounded-[3px] p-3 font-mono text-[11px] space-y-2 pointer-events-auto">
           <div className="flex items-center justify-between">
-            <span className="text-[#A3FF6F] uppercase text-[10px] tracking-wider">
+            <span className="text-[#34D399] uppercase text-[10px] tracking-wider">
               {pinnedNode.label} · {pinnedNode.ip}
             </span>
-            <button type="button" onClick={() => pinNode(null)} aria-label="Unpin node" className="text-[#84958B] cursor-pointer">
+            <button type="button" onClick={() => pinNode(null)} aria-label="Unpin node" className="text-[#8C96A6] cursor-pointer">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -756,14 +756,14 @@ export const CyberScene3D: React.FC<CyberScene3DProps> = ({ mouseOffset }) => {
             <button
               type="button"
               onClick={() => openTool('network-diagnostics', pinnedNode.ip)}
-              className="px-2 py-2 bg-[#030404] border border-[#A3FF6F]/45 text-[#A3FF6F] rounded-[2px] cursor-pointer text-center"
+              className="px-2 py-2 bg-[#07080B] border border-[#34D399]/45 text-[#34D399] rounded-[2px] cursor-pointer text-center"
             >
               Ping / MTR
             </button>
             <button
               type="button"
               onClick={() => openTool('ip-lookup', pinnedNode.ip)}
-              className="px-2 py-2 bg-[#030404] border border-[#1F2A23] text-[#E6F0E8] rounded-[2px] cursor-pointer text-center"
+              className="px-2 py-2 bg-[#07080B] border border-[#222B38] text-[#E8EDF4] rounded-[2px] cursor-pointer text-center"
             >
               IP Intel
             </button>

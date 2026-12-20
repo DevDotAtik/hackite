@@ -35,7 +35,7 @@ const LandingSectionScroll: React.FC = () => {
 
 export const LandingPage: React.FC = () => {
   return (
-    <div className="min-h-screen bg-[#030404] text-[#E6F0E8] relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#07080B] text-[#E8EDF4] relative overflow-x-hidden">
       <Suspense fallback={null}>
         <LandingSectionScroll />
       </Suspense>

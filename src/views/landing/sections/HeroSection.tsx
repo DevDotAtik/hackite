@@ -26,7 +26,7 @@ export const HeroSection: React.FC = () => {
       <section
         onMouseMove={handleHeroMouseMove}
         onMouseLeave={handleHeroMouseLeave}
-        className="relative z-10 border-b border-[#1F2A23]"
+        className="relative z-10 border-b border-[#222B38]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-10 sm:pt-14 lg:pt-16 lg:pb-14">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-4 items-center">
@@ -36,12 +36,12 @@ export const HeroSection: React.FC = () => {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.35 }}
-                className="inline-flex items-center gap-2.5 px-2.5 py-1 rounded-[2px] border border-[#1F2A23] bg-[#080A09] font-mono text-[11px] tracking-[0.14em]"
+                className="inline-flex items-center gap-2.5 px-2.5 py-1 rounded-[2px] border border-[#222B38] bg-[#0D1015] font-mono text-[11px] tracking-[0.14em]"
               >
-                <span className="w-2 h-2 rounded-full bg-[#A3FF6F] animate-status-dot" />
-                <span className="text-[#A3FF6F] font-medium">SYSTEM ONLINE</span>
-                <span className="text-[#1F2A23]">|</span>
-                <span className="text-[#84958B]">INTELLIGENCE TOOLS EXPLORER</span>
+                <span className="w-2 h-2 rounded-full bg-[#34D399] animate-status-dot" />
+                <span className="text-[#34D399] font-medium">SYSTEM ONLINE</span>
+                <span className="text-[#222B38]">|</span>
+                <span className="text-[#8C96A6]">INTELLIGENCE TOOLS EXPLORER</span>
               </motion.div>
 
               <motion.div
@@ -51,19 +51,19 @@ export const HeroSection: React.FC = () => {
                 className="space-y-3"
               >
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-sm sm:text-base">
-                  <span className="font-bold tracking-[0.12em] text-[#E6F0E8] text-lg sm:text-xl">
-                    Hack.<span className="text-[#A3FF6F]">I.T.E</span>
+                  <span className="font-bold tracking-[0.12em] text-[#E8EDF4] text-lg sm:text-xl">
+                    Hack.<span className="text-[#34D399]">I.T.E</span>
                   </span>
-                  <span className="text-[#2A362E]">//</span>
+                  <span className="text-[#2C3645]">//</span>
                   <span className="text-xs sm:text-sm text-[#45D6FF] tracking-[0.06em]">
                     Intelligence Tools Explorer
                   </span>
                 </div>
-                <h1 className="text-[2.45rem] sm:text-5xl lg:text-[3.55rem] font-extrabold tracking-[-0.035em] leading-[1.03] text-[#E6F0E8]">
-                  INTO THE DARK
-                  <span className="text-[#A3FF6F]">.</span>
+                <h1 className="text-[2.45rem] sm:text-5xl lg:text-[3.55rem] font-extrabold tracking-[-0.035em] leading-[1.03] text-[#E8EDF4]">
+                  RECON &amp; DEVICE
+                  <span className="text-[#34D399]">.</span>
                   <br />
-                  STAY IN CONTROL
+                  WORKBENCH
                   <span className="text-[#45D6FF]">.</span>
                 </h1>
               </motion.div>
@@ -72,13 +72,13 @@ export const HeroSection: React.FC = () => {
                 initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.45, delay: 0.12 }}
-                className="text-sm sm:text-base text-[#84958B] max-w-lg leading-relaxed"
+                className="text-sm sm:text-base text-[#8C96A6] max-w-lg leading-relaxed"
               >
-                <span className="text-[#E6F0E8] font-medium">
-                  Hack.<span className="text-[#A3FF6F]">I.T.E</span>
+                <span className="text-[#E8EDF4] font-medium">
+                  Hack.<span className="text-[#34D399]">I.T.E</span>
                 </span>{' '}
-                (Intelligence Tools Explorer) is your unified workspace for reconnaissance,
-                security testing, network intelligence, and cybersecurity research.
+                combines public DNS, registration, network diagnostics, Web Crypto, and AirLink
+                Android telemetry in one workspace.
               </motion.p>
 
               <motion.div
@@ -97,7 +97,7 @@ export const HeroSection: React.FC = () => {
                 ].map((cap) => (
                   <span
                     key={cap}
-                    className="px-2 py-1 text-[10px] font-mono bg-[#080A09]/80 border border-[#1F2A23] text-[#84958B] rounded-[2px]"
+                    className="px-2 py-1 text-[10px] font-mono bg-[#0D1015]/80 border border-[#222B38] text-[#8C96A6] rounded-[2px]"
                   >
                     {cap}
                   </span>
@@ -113,7 +113,7 @@ export const HeroSection: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => enterWorkspace('overview')}
-                  className="group inline-flex items-center gap-2 px-5 py-3 text-xs sm:text-[13px] font-mono font-semibold bg-[#A3FF6F] text-[#030404] hover:bg-[#b8ff8f] rounded-[3px] transition-all cursor-pointer shadow-[0_0_24px_rgba(163,255,111,0.16)]"
+                  className="group inline-flex items-center gap-2 px-5 py-3 text-xs sm:text-[13px] font-mono font-semibold bg-[#34D399] text-[#07080B] hover:bg-[#6EE7B7] rounded-[3px] transition-all cursor-pointer shadow-[0_0_24px_rgba(52,211,153,0.16)]"
                 >
                   <span>Enter Workspace</span>
                   <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
@@ -121,7 +121,7 @@ export const HeroSection: React.FC = () => {
 
                 <a
                   href={sectionHref('featured-tools')} onClick={(e) => jumpToSection(e, 'featured-tools')}
-                  className="inline-flex items-center gap-2 px-5 py-3 text-xs sm:text-[13px] font-mono font-medium bg-[#0C100E] text-[#E6F0E8] border border-[#1F2A23] hover:border-[#2F3D33] hover:bg-[#121815] rounded-[3px] transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-3 text-xs sm:text-[13px] font-mono font-medium bg-[#11151C] text-[#E8EDF4] border border-[#222B38] hover:border-[#2C3645] hover:bg-[#171D26] rounded-[3px] transition-colors"
                 >
                   <span>Explore Tools</span>
                 </a>
@@ -131,25 +131,25 @@ export const HeroSection: React.FC = () => {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.5, delay: 0.28 }}
-                className="pt-3 flex flex-wrap items-center gap-4 text-[11px] font-mono text-[#84958B]"
+                className="pt-3 flex flex-wrap items-center gap-4 text-[11px] font-mono text-[#8C96A6]"
               >
                 <button
                   type="button"
                   onClick={() => {
                     enterWorkspace('overview', true);
                   }}
-                  className="inline-flex items-center gap-1.5 hover:text-[#E6F0E8] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 hover:text-[#E8EDF4] transition-colors cursor-pointer"
                 >
-                  <kbd className="px-1.5 py-0.5 text-[10px] bg-[#0C100E] border border-[#1F2A23] rounded-[2px] text-[#E6F0E8]">
+                  <kbd className="px-1.5 py-0.5 text-[10px] bg-[#11151C] border border-[#222B38] rounded-[2px] text-[#E8EDF4]">
                     Ctrl
                   </kbd>
                   <span>+</span>
-                  <kbd className="px-1.5 py-0.5 text-[10px] bg-[#0C100E] border border-[#1F2A23] rounded-[2px] text-[#E6F0E8]">
+                  <kbd className="px-1.5 py-0.5 text-[10px] bg-[#11151C] border border-[#222B38] rounded-[2px] text-[#E8EDF4]">
                     K
                   </kbd>
                   <span className="ml-0.5">quick jump to any tool</span>
                 </button>
-                <span className="hidden sm:inline text-[#1F2A23]">•</span>
+                <span className="hidden sm:inline text-[#222B38]">•</span>
                 <span>Single-admin authenticated workspace</span>
               </motion.div>
             </div>
@@ -167,20 +167,20 @@ export const HeroSection: React.FC = () => {
         </div>
 
         {/* Bottom hairline specification bar */}
-        <div className="border-t border-[#1F2A23] bg-[#080A09]/80">
+        <div className="border-t border-[#222B38] bg-[#0D1015]/80">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-[#1F2A23] border-x border-[#1F2A23]">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-[#222B38] border-x border-[#222B38]">
               {[
                 { k: 'ACTIVE MODULES', v: `${ACTIVE_TOOLS.length} Live & Local` },
                 { k: 'PAID / CLI-ONLY', v: `${UNAVAILABLE_TOOLS.length} Grayed Out` },
                 { k: 'COST', v: '$0 · Public Sources' },
                 { k: 'NAVIGATION', v: 'Ctrl+K & Live Shell' },
               ].map((item) => (
-                <div key={item.k} className="bg-[#080A09] py-3.5 px-4 flex flex-col gap-0.5">
-                  <span className="text-[10px] font-mono tracking-[0.14em] text-[#84958B]">
+                <div key={item.k} className="bg-[#0D1015] py-3.5 px-4 flex flex-col gap-0.5">
+                  <span className="text-[10px] font-mono tracking-[0.14em] text-[#8C96A6]">
                     {item.k}
                   </span>
-                  <span className="text-xs sm:text-[13px] font-medium text-[#E6F0E8]">
+                  <span className="text-xs sm:text-[13px] font-medium text-[#E8EDF4]">
                     {item.v}
                   </span>
                 </div>

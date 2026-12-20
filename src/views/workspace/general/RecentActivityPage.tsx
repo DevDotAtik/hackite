@@ -47,7 +47,7 @@ export const RecentActivityPage: React.FC = () => {
           <button
             type="button"
             onClick={clearActivity}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#0C100E] text-[#84958B] hover:text-[#FF5555] hover:border-[#FF5555]/40 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#222B38] bg-[#11151C] text-[#8C96A6] hover:text-[#FF5555] hover:border-[#FF5555]/40 transition-colors cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Clear Log</span>
@@ -58,14 +58,14 @@ export const RecentActivityPage: React.FC = () => {
       <div className="space-y-4">
         {/* Tabs + search controls */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="inline-flex bg-[#080A09] border border-[#1F2A23] rounded-[3px] p-0.5 font-mono text-xs self-start">
+          <div className="inline-flex bg-[#0D1015] border border-[#222B38] rounded-[3px] p-0.5 font-mono text-xs self-start">
             <button
               type="button"
               onClick={() => setTab('activity')}
               className={`px-3 py-1.5 rounded-[2px] cursor-pointer transition-colors ${
                 tab === 'activity'
-                  ? 'bg-[#121815] text-[#A3FF6F] border border-[#1F2A23]'
-                  : 'text-[#84958B] hover:text-[#E6F0E8] border border-transparent'
+                  ? 'bg-[#171D26] text-[#34D399] border border-[#222B38]'
+                  : 'text-[#8C96A6] hover:text-[#E8EDF4] border border-transparent'
               }`}
             >
               Operations ({activity.length})
@@ -75,8 +75,8 @@ export const RecentActivityPage: React.FC = () => {
               onClick={() => setTab('saved')}
               className={`px-3 py-1.5 rounded-[2px] cursor-pointer transition-colors ${
                 tab === 'saved'
-                  ? 'bg-[#121815] text-[#45D6FF] border border-[#1F2A23]'
-                  : 'text-[#84958B] hover:text-[#E6F0E8] border border-transparent'
+                  ? 'bg-[#171D26] text-[#45D6FF] border border-[#222B38]'
+                  : 'text-[#8C96A6] hover:text-[#E8EDF4] border border-transparent'
               }`}
             >
               Saved Investigations ({investigations.length})
@@ -86,13 +86,13 @@ export const RecentActivityPage: React.FC = () => {
           {tab === 'activity' && (
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative flex-1 sm:w-56">
-                <Search className="w-3.5 h-3.5 text-[#84958B] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-[#8C96A6] absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Filter target or tool..."
-                  className="w-full bg-[#080A09] border border-[#1F2A23] rounded-[3px] pl-8 pr-3 py-1.5 text-xs font-mono text-[#E6F0E8] placeholder:text-[#84958B]/70"
+                  className="w-full bg-[#0D1015] border border-[#222B38] rounded-[3px] pl-8 pr-3 py-1.5 text-xs font-mono text-[#E8EDF4] placeholder:text-[#8C96A6]/70"
                 />
               </div>
               <div className="inline-flex gap-1 font-mono text-[10px]">
@@ -103,8 +103,8 @@ export const RecentActivityPage: React.FC = () => {
                     onClick={() => setStatusFilter(st)}
                     className={`px-2 py-1.5 rounded-[2px] border uppercase cursor-pointer transition-colors ${
                       statusFilter === st
-                        ? 'bg-[#121815] border-[#A3FF6F]/50 text-[#A3FF6F]'
-                        : 'bg-[#080A09] border-[#1F2A23] text-[#84958B] hover:text-[#E6F0E8]'
+                        ? 'bg-[#171D26] border-[#34D399]/50 text-[#34D399]'
+                        : 'bg-[#0D1015] border-[#222B38] text-[#8C96A6] hover:text-[#E8EDF4]'
                     }`}
                   >
                     {st}
@@ -116,16 +116,16 @@ export const RecentActivityPage: React.FC = () => {
         </div>
 
         {tab === 'activity' ? (
-          <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] overflow-hidden">
+          <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] overflow-hidden">
             {filteredActivity.length === 0 ? (
-              <div className="py-12 px-4 text-center font-mono text-xs text-[#84958B]">
+              <div className="py-12 px-4 text-center font-mono text-xs text-[#8C96A6]">
                 No matching activity records found.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs min-w-[640px]">
                   <thead>
-                    <tr className="bg-[#080A09] border-b border-[#1F2A23] text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
+                    <tr className="bg-[#0D1015] border-b border-[#222B38] text-[10px] font-mono uppercase tracking-wider text-[#8C96A6]">
                       <th className="py-2.5 px-4 font-normal">Tool</th>
                       <th className="py-2.5 px-3 font-normal">Target</th>
                       <th className="py-2.5 px-3 font-normal">Timestamp</th>
@@ -134,26 +134,26 @@ export const RecentActivityPage: React.FC = () => {
                       <th className="py-2.5 px-4 font-normal text-right">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1F2A23]/60">
+                  <tbody className="divide-y divide-[#222B38]/60">
                     {filteredActivity.map((row) => (
                       <tr
                         key={row.id}
                         onClick={() => openTool(row.toolId, row.target)}
-                        className="hover:bg-[#121815] transition-colors cursor-pointer"
+                        className="hover:bg-[#171D26] transition-colors cursor-pointer"
                       >
-                        <td className="py-3 px-4 font-medium text-[#E6F0E8] whitespace-nowrap">
+                        <td className="py-3 px-4 font-medium text-[#E8EDF4] whitespace-nowrap">
                           {row.toolName}
                         </td>
                         <td className="py-3 px-3 font-mono text-[11px] text-[#45D6FF] max-w-[200px] truncate">
                           {row.target}
                         </td>
-                        <td className="py-3 px-3 font-mono text-[11px] text-[#84958B] tabular-nums">
+                        <td className="py-3 px-3 font-mono text-[11px] text-[#8C96A6] tabular-nums">
                           {row.timestamp}
                         </td>
-                        <td className="py-3 px-3 font-mono text-[11px] text-[#E6F0E8]/80">
+                        <td className="py-3 px-3 font-mono text-[11px] text-[#E8EDF4]/80">
                           {row.result}
                         </td>
-                        <td className="py-3 px-3 font-mono text-[11px] text-[#84958B] text-right tabular-nums">
+                        <td className="py-3 px-3 font-mono text-[11px] text-[#8C96A6] text-right tabular-nums">
                           {row.durationMs ? `${row.durationMs}ms` : '—'}
                         </td>
                         <td className="py-3 px-4 text-right">
@@ -171,23 +171,20 @@ export const RecentActivityPage: React.FC = () => {
             )}
           </div>
         ) : investigations.length === 0 ? (
-          <div className="bg-[#0C100E] border border-dashed border-[#1F2A23] rounded-[4px] py-12 px-4 text-center space-y-2">
-            <Bookmark className="w-5 h-5 mx-auto text-[#84958B]" />
-            <p className="text-xs font-mono text-[#E6F0E8]">No saved investigations</p>
-            <p className="text-xs text-[#84958B]">
-              Click &quot;Save&quot; in the top-right bar of any tool after running a query to snapshot findings here.
-            </p>
+          <div className="bg-[#11151C] border border-dashed border-[#222B38] rounded-[4px] py-12 px-4 text-center space-y-2">
+            <Bookmark className="w-5 h-5 mx-auto text-[#8C96A6]" />
+            <p className="text-xs font-mono text-[#E8EDF4]">No saved investigations</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {investigations.map((inv) => (
               <div
                 key={inv.id}
-                className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 flex flex-col justify-between gap-3"
+                className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 flex flex-col justify-between gap-3"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono text-[#84958B] uppercase tracking-wider">
+                    <span className="text-[10px] font-mono text-[#8C96A6] uppercase tracking-wider">
                       {inv.toolName} · {inv.savedAt}
                     </span>
                     <span
@@ -199,14 +196,14 @@ export const RecentActivityPage: React.FC = () => {
                   <div className="text-sm font-mono text-[#45D6FF] break-all">
                     {inv.target}
                   </div>
-                  <p className="text-xs text-[#84958B] leading-relaxed">{inv.summary}</p>
+                  <p className="text-xs text-[#8C96A6] leading-relaxed">{inv.summary}</p>
                 </div>
 
-                <div className="flex items-center justify-between pt-3 border-t border-[#1F2A23]/70">
+                <div className="flex items-center justify-between pt-3 border-t border-[#222B38]/70">
                   <button
                     type="button"
                     onClick={() => openTool(inv.toolId, inv.target.replace(/^hxxp/i, 'http').replace(/\[\.\]/g, '.'))}
-                    className="inline-flex items-center gap-1 text-[11px] font-mono text-[#A3FF6F] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-mono text-[#34D399] hover:underline cursor-pointer"
                   >
                     <span>Re-open in tool</span>
                     <ArrowUpRight className="w-3 h-3" />
@@ -214,7 +211,7 @@ export const RecentActivityPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => removeInvestigation(inv.id)}
-                    className="text-[11px] font-mono text-[#84958B] hover:text-[#FF5555] cursor-pointer"
+                    className="text-[11px] font-mono text-[#8C96A6] hover:text-[#FF5555] cursor-pointer"
                   >
                     Remove
                   </button>

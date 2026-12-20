@@ -44,6 +44,35 @@ const TUNNEL_MODE = (
 ).toLowerCase();
 const MONGODB_URI = (process.env.MONGODB_URI || '').trim();
 const MONGODB_DB = (process.env.MONGODB_DB || 'airlink').trim();
+const RELAY_CONTROL_TOKEN = (
+  process.env.AIRLINK_RELAY_CONTROL_TOKEN || process.env.RELAY_CONTROL_TOKEN || ''
+).trim();
+
+function isLoopbackAddress(rawIp) {
+  const ip = String(rawIp || '').trim();
+  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+}
+
+function isAuthorizedControlRequest(req) {
+  if (RELAY_CONTROL_TOKEN) {
+    const authHeader = String(req.headers.authorization || '');
+    const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+    const candidate = bearer || String(req.headers['x-relay-token'] || '').trim();
+    if (!candidate) return false;
+    try {
+      const a = Buffer.from(candidate);
+      const b = Buffer.from(RELAY_CONTROL_TOKEN);
+      return a.length === b.length && crypto.timingSafeEqual(a, b);
+    } catch {
+      return false;
+    }
+  }
+  // If no control token is configured, only allow direct loopback requests (never tunneled/proxied).
+  if (req.headers['x-forwarded-for'] || req.headers['cf-connecting-ip']) {
+    return false;
+  }
+  return isLoopbackAddress(req.socket?.remoteAddress);
+}
 
 /** @typedef {{ pin: string; token: string; webWs: import('ws').WebSocket | null; androidWs: import('ws').WebSocket | null; device: Record<string, unknown> | null; createdAt: number; lastActivity: number; failedAttempts: number }} Room */
 /** @typedef {{ deviceId: string; device: Record<string, unknown>; androidWs: import('ws').WebSocket; webClients: Set<import('ws').WebSocket>; lastTelemetryAt: number; connectedAt: number }} PersistentSession */
@@ -1196,7 +1225,7 @@ function registerPersistentAndroid(ws, deviceId, device) {
 const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-AirLink-Operator-Key');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Relay-Token, X-AirLink-Operator-Key');
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
@@ -1233,6 +1262,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && reqPath === '/devices/live') {
+    if (!isAuthorizedControlRequest(req)) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: 'Unauthorized relay control request' }));
+      return;
+    }
     const devices = [];
     const seen = new Set();
     for (const session of persistentDevices.values()) {
@@ -1279,6 +1313,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && (reqPath === '/tunnel/start' || reqPath === '/tunnel/stop' || reqPath === '/devices/revoke')) {
+    if (!isAuthorizedControlRequest(req)) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: 'Unauthorized relay control request' }));
+      return;
+    }
     if (reqPath === '/tunnel/start') {
       const health = await startPublicTunnel();
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -1898,7 +1937,7 @@ const interval = setInterval(() => {
   for (const ws of wss.clients) {
     if (ws.isAlive === false) {
       ws.missedPongs = (ws.missedPongs || 0) + 1;
-      if (ws.missedPongs >= 3) {
+      if (ws.missedPongs >= 5) {
         ws.terminate();
         continue;
       }

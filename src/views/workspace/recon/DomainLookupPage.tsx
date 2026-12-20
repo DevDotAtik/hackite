@@ -132,19 +132,19 @@ export const DomainLookupPage: React.FC = () => {
             e.preventDefault();
             void runLookup();
           }}
-          className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 flex flex-col sm:flex-row gap-2.5"
+          className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 flex flex-col sm:flex-row gap-2.5"
         >
           <input
             type="text"
             value={domainInput}
             onChange={(e) => setDomainInput(e.target.value)}
             placeholder="Enter real domain (e.g. cloudflare.com, github.com, linear.app, github.io)"
-            className="flex-1 bg-[#030404] border border-[#1F2A23] focus:border-[#A3FF6F]/60 rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E6F0E8] placeholder:text-[#84958B]/65"
+            className="flex-1 bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E8EDF4] placeholder:text-[#8C96A6]/65"
           />
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#A3FF6F] hover:bg-[#b8ff8f] disabled:opacity-50 text-[#030404] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#34D399] hover:bg-[#6EE7B7] disabled:opacity-50 text-[#07080B] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
             <span>{loading ? 'Querying...' : 'Lookup Live'}</span>
@@ -178,8 +178,8 @@ export const DomainLookupPage: React.FC = () => {
         {!loading && data && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4">
-                <div className="text-[10px] font-mono text-[#84958B] uppercase tracking-wider">
+              <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4">
+                <div className="text-[10px] font-mono text-[#8C96A6] uppercase tracking-wider">
                   Primary A Record
                 </div>
                 <div className="flex items-center justify-between mt-1.5 gap-2">
@@ -192,34 +192,34 @@ export const DomainLookupPage: React.FC = () => {
                       {primaryIp}
                     </button>
                   ) : (
-                    <span className="text-sm font-mono text-[#84958B]">{data.statusName}</span>
+                    <span className="text-sm font-mono text-[#8C96A6]">{data.statusName}</span>
                   )}
                   {primaryIp !== '—' && <CopyButton value={primaryIp} />}
                 </div>
-                <div className="text-[11px] font-mono text-[#84958B] mt-1">
+                <div className="text-[11px] font-mono text-[#8C96A6] mt-1">
                   via {data.provider} DoH
                 </div>
               </div>
 
-              <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4">
-                <div className="text-[10px] font-mono text-[#84958B] uppercase tracking-wider">
+              <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4">
+                <div className="text-[10px] font-mono text-[#8C96A6] uppercase tracking-wider">
                   Registrar (RDAP)
                 </div>
-                <div className="text-sm font-semibold text-[#E6F0E8] mt-1.5 truncate">
+                <div className="text-sm font-semibold text-[#E8EDF4] mt-1.5 truncate">
                   {data.rdap?.registrar ?? 'Unavailable'}
                 </div>
-                <div className="text-[11px] font-mono text-[#84958B] mt-1">
+                <div className="text-[11px] font-mono text-[#8C96A6] mt-1">
                   {data.rdap?.createdDate && data.rdap.createdDate !== '—'
                     ? `Created ${data.rdap.createdDate}`
                     : 'No RDAP CORS response'}
                 </div>
               </div>
 
-              <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4">
-                <div className="text-[10px] font-mono text-[#84958B] uppercase tracking-wider">
+              <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4">
+                <div className="text-[10px] font-mono text-[#8C96A6] uppercase tracking-wider">
                   Expiry (RDAP)
                 </div>
-                <div className="text-sm font-mono font-semibold text-[#E6F0E8] mt-1.5 tabular-nums">
+                <div className="text-sm font-mono font-semibold text-[#E8EDF4] mt-1.5 tabular-nums">
                   {data.rdap?.expiresDate ?? '—'}
                 </div>
                 <div className="text-[11px] font-mono text-[#4ADE80] mt-1 tabular-nums">
@@ -231,19 +231,19 @@ export const DomainLookupPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4">
-                <div className="text-[10px] font-mono text-[#84958B] uppercase tracking-wider">
+              <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4">
+                <div className="text-[10px] font-mono text-[#8C96A6] uppercase tracking-wider">
                   DNSSEC &amp; MDN Grade
                 </div>
                 <div className="flex items-center gap-2 mt-1.5">
                   <span
                     className={`text-xs font-mono font-semibold ${
-                      data.dnssec || data.rdap?.dnssecSigned ? 'text-[#A3FF6F]' : 'text-[#F5C451]'
+                      data.dnssec || data.rdap?.dnssecSigned ? 'text-[#34D399]' : 'text-[#F5C451]'
                     }`}
                   >
                     {data.dnssec || data.rdap?.dnssecSigned ? 'SIGNED' : 'UNSIGNED'}
                   </span>
-                  <span className="text-[#1F2A23]">|</span>
+                  <span className="text-[#222B38]">|</span>
                   {data.observatory ? (
                     <a
                       href={data.observatory.detailsUrl}
@@ -255,32 +255,32 @@ export const DomainLookupPage: React.FC = () => {
                       <ExternalLink className="w-2.5 h-2.5" />
                     </a>
                   ) : (
-                    <span className="text-xs font-mono text-[#84958B]">n/a</span>
+                    <span className="text-xs font-mono text-[#8C96A6]">n/a</span>
                   )}
                 </div>
-                <div className="text-[11px] font-mono text-[#84958B] mt-1">
+                <div className="text-[11px] font-mono text-[#8C96A6] mt-1">
                   {data.records.length} records returned
                 </div>
               </div>
             </div>
 
             {/* DNS-fingerprinted stack + pivots */}
-            <div className="bg-[#080A09] border border-[#1F2A23] rounded-[4px] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-[#0D1015] border border-[#222B38] rounded-[4px] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] mr-1">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6] mr-1">
                   DNS-Detected Stack:
                 </span>
                 {data.techStack.length > 0 ? (
                   data.techStack.map((t) => (
                     <span
                       key={t}
-                      className="px-2 py-0.5 text-[10px] font-mono bg-[#0C100E] border border-[#1F2A23] text-[#E6F0E8] rounded-[2px]"
+                      className="px-2 py-0.5 text-[10px] font-mono bg-[#11151C] border border-[#222B38] text-[#E8EDF4] rounded-[2px]"
                     >
                       {t}
                     </span>
                   ))
                 ) : (
-                  <span className="text-[11px] font-mono text-[#84958B]">No known SaaS TXT/MX signatures</span>
+                  <span className="text-[11px] font-mono text-[#8C96A6]">No known SaaS TXT/MX signatures</span>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-mono">
@@ -294,7 +294,7 @@ export const DomainLookupPage: React.FC = () => {
                   Headers <ArrowUpRight className="w-3 h-3" />
                 </button>
                 {primaryIp !== '—' && (
-                  <button type="button" onClick={() => openTool('port-scanner', primaryIp)} className="text-[#A3FF6F] hover:underline inline-flex items-center gap-0.5 cursor-pointer">
+                  <button type="button" onClick={() => openTool('port-scanner', primaryIp)} className="text-[#34D399] hover:underline inline-flex items-center gap-0.5 cursor-pointer">
                     Ports <ArrowUpRight className="w-3 h-3" />
                   </button>
                 )}
@@ -303,7 +303,7 @@ export const DomainLookupPage: React.FC = () => {
 
             {/* Tabs */}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex bg-[#080A09] border border-[#1F2A23] rounded-[3px] p-0.5 font-mono text-xs">
+              <div className="inline-flex bg-[#0D1015] border border-[#222B38] rounded-[3px] p-0.5 font-mono text-xs">
                 {(
                   [
                     { id: 'dns', label: `DNS Records (${data.records.length})` },
@@ -317,8 +317,8 @@ export const DomainLookupPage: React.FC = () => {
                     onClick={() => setTab(t.id)}
                     className={`px-3 py-1.5 rounded-[2px] cursor-pointer transition-colors ${
                       tab === t.id
-                        ? 'bg-[#121815] text-[#A3FF6F] border border-[#1F2A23]'
-                        : 'text-[#84958B] hover:text-[#E6F0E8] border border-transparent'
+                        ? 'bg-[#171D26] text-[#34D399] border border-[#222B38]'
+                        : 'text-[#8C96A6] hover:text-[#E8EDF4] border border-transparent'
                     }`}
                   >
                     {t.label}
@@ -335,8 +335,8 @@ export const DomainLookupPage: React.FC = () => {
                       onClick={() => setRecordFilter(rt)}
                       className={`px-2 py-1 rounded-[2px] border cursor-pointer ${
                         recordFilter === rt
-                          ? 'bg-[#121815] border-[#A3FF6F]/50 text-[#A3FF6F]'
-                          : 'bg-[#080A09] border-[#1F2A23] text-[#84958B] hover:text-[#E6F0E8]'
+                          ? 'bg-[#171D26] border-[#34D399]/50 text-[#34D399]'
+                          : 'bg-[#0D1015] border-[#222B38] text-[#8C96A6] hover:text-[#E8EDF4]'
                       }`}
                     >
                       {rt}
@@ -349,27 +349,27 @@ export const DomainLookupPage: React.FC = () => {
             {tab === 'dns' && (
               <div className="space-y-3">
                 {data.spfAnalysis && (
-                  <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
-                    <span className="text-[#84958B]">
+                  <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                    <span className="text-[#8C96A6]">
                       SPF Policy:{' '}
-                      <strong className={data.spfAnalysis.severity === 'ok' ? 'text-[#A3FF6F]' : data.spfAnalysis.severity === 'warn' ? 'text-[#F5C451]' : 'text-[#FF5555]'}>
+                      <strong className={data.spfAnalysis.severity === 'ok' ? 'text-[#34D399]' : data.spfAnalysis.severity === 'warn' ? 'text-[#F5C451]' : 'text-[#FF5555]'}>
                         {data.spfAnalysis.policy}
                       </strong>
                     </span>
-                    <span className="text-[#84958B] tabular-nums">
+                    <span className="text-[#8C96A6] tabular-nums">
                       Direct DNS lookups:{' '}
-                      <strong className={data.spfAnalysis.estimatedLookups > 10 ? 'text-[#FF5555]' : 'text-[#E6F0E8]'}>
+                      <strong className={data.spfAnalysis.estimatedLookups > 10 ? 'text-[#FF5555]' : 'text-[#E8EDF4]'}>
                         {data.spfAnalysis.estimatedLookups}/10 (RFC 7208)
                       </strong>
                     </span>
                   </div>
                 )}
 
-                <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] overflow-hidden">
+                <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] overflow-hidden">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs min-w-[600px]">
                       <thead>
-                        <tr className="bg-[#080A09] border-b border-[#1F2A23] text-[10px] font-mono text-[#84958B]">
+                        <tr className="bg-[#0D1015] border-b border-[#222B38] text-[10px] font-mono text-[#8C96A6]">
                           <th className="py-2.5 px-4 font-normal w-20">TYPE</th>
                           <th className="py-2.5 px-3 font-normal">HOST</th>
                           <th className="py-2.5 px-3 font-normal">VALUE</th>
@@ -377,29 +377,29 @@ export const DomainLookupPage: React.FC = () => {
                           <th className="py-2.5 px-4 font-normal text-right w-14">COPY</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#1F2A23]/60 font-mono text-[11px]">
+                      <tbody className="divide-y divide-[#222B38]/60 font-mono text-[11px]">
                         {filteredRecords.length === 0 ? (
                           <tr>
-                            <td colSpan={5} className="py-6 text-center text-[#84958B]">
+                            <td colSpan={5} className="py-6 text-center text-[#8C96A6]">
                               No {recordFilter} records returned.
                             </td>
                           </tr>
                         ) : (
                           filteredRecords.map((rec, i) => (
-                            <tr key={`${rec.type}-${i}`} className="hover:bg-[#121815]">
+                            <tr key={`${rec.type}-${i}`} className="hover:bg-[#171D26]">
                               <td className="py-2.5 px-4">
-                                <span className="px-1.5 py-0.5 text-[10px] rounded-[2px] bg-[#080A09] border border-[#1F2A23] text-[#A3FF6F]">
+                                <span className="px-1.5 py-0.5 text-[10px] rounded-[2px] bg-[#0D1015] border border-[#222B38] text-[#34D399]">
                                   {rec.type}
                                 </span>
                               </td>
-                              <td className="py-2.5 px-3 text-[#E6F0E8]">{rec.host}</td>
+                              <td className="py-2.5 px-3 text-[#E8EDF4]">{rec.host}</td>
                               <td className="py-2.5 px-3 text-[#45D6FF] break-all">
                                 {rec.priority !== undefined && (
-                                  <span className="text-[#84958B] mr-2">[{rec.priority}]</span>
+                                  <span className="text-[#8C96A6] mr-2">[{rec.priority}]</span>
                                 )}
                                 {rec.value}
                               </td>
-                              <td className="py-2.5 px-3 text-right text-[#84958B] tabular-nums">
+                              <td className="py-2.5 px-3 text-right text-[#8C96A6] tabular-nums">
                                 {rec.ttl}s
                               </td>
                               <td className="py-2.5 px-4 text-right">
@@ -418,8 +418,8 @@ export const DomainLookupPage: React.FC = () => {
             {tab === 'whois' &&
               (data.rdap ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-2.5 text-xs">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] pb-2 border-b border-[#1F2A23]">
+                  <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-2.5 text-xs">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6] pb-2 border-b border-[#222B38]">
                       Live RDAP Registration
                     </div>
                     {[
@@ -433,20 +433,20 @@ export const DomainLookupPage: React.FC = () => {
                       ['Domain Age', data.rdap.domainAgeDays !== null ? `${data.rdap.domainAgeDays.toLocaleString()} days` : '—'],
                       ['DNSSEC', data.rdap.dnssecSigned === null ? 'Unknown' : data.rdap.dnssecSigned ? 'signedDelegation' : 'unsigned'],
                     ].map(([k, v]) => (
-                      <div key={k} className="flex items-center justify-between gap-4 py-1 border-b border-[#1F2A23]/40 last:border-b-0">
-                        <span className="text-[#84958B]">{k}</span>
-                        <span className="font-mono text-[11px] text-[#E6F0E8] text-right break-all">{v}</span>
+                      <div key={k} className="flex items-center justify-between gap-4 py-1 border-b border-[#222B38]/40 last:border-b-0">
+                        <span className="text-[#8C96A6]">{k}</span>
+                        <span className="font-mono text-[11px] text-[#E8EDF4] text-right break-all">{v}</span>
                       </div>
                     ))}
                   </div>
-                  <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-4">
+                  <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-4">
                     <div>
-                      <div className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] pb-2 border-b border-[#1F2A23] mb-2.5">
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6] pb-2 border-b border-[#222B38] mb-2.5">
                         Nameservers ({data.rdap.nameservers.length})
                       </div>
                       <div className="space-y-1.5 font-mono text-[11px]">
                         {data.rdap.nameservers.map((ns, idx) => (
-                          <div key={`${ns}-${idx}`} className="flex items-center justify-between px-3 py-2 bg-[#080A09] border border-[#1F2A23] rounded-[3px] text-[#45D6FF]">
+                          <div key={`${ns}-${idx}`} className="flex items-center justify-between px-3 py-2 bg-[#0D1015] border border-[#222B38] rounded-[3px] text-[#45D6FF]">
                             <span>{ns}</span>
                             <CopyButton value={ns} />
                           </div>
@@ -454,12 +454,12 @@ export const DomainLookupPage: React.FC = () => {
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] pb-2 border-b border-[#1F2A23] mb-2.5">
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6] pb-2 border-b border-[#222B38] mb-2.5">
                         EPP Status Flags
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {data.rdap.statusFlags.map((flag, idx) => (
-                          <span key={`${flag}-${idx}`} className="px-2 py-1 text-[10px] font-mono bg-[#080A09] border border-[#4ADE80]/30 text-[#4ADE80] rounded-[2px]">
+                          <span key={`${flag}-${idx}`} className="px-2 py-1 text-[10px] font-mono bg-[#0D1015] border border-[#4ADE80]/30 text-[#4ADE80] rounded-[2px]">
                             {flag}
                           </span>
                         ))}
@@ -478,17 +478,17 @@ export const DomainLookupPage: React.FC = () => {
 
             {tab === 'raw' &&
               (data.rdap ? (
-                <div className="bg-[#030404] border border-[#1F2A23] rounded-[4px] overflow-hidden">
-                  <div className="px-4 py-2 border-b border-[#1F2A23] bg-[#0C100E] flex items-center justify-between">
-                    <span className="text-[10px] font-mono text-[#84958B] truncate">{data.rdap.sourceUrl}</span>
+                <div className="bg-[#07080B] border border-[#222B38] rounded-[4px] overflow-hidden">
+                  <div className="px-4 py-2 border-b border-[#222B38] bg-[#11151C] flex items-center justify-between">
+                    <span className="text-[10px] font-mono text-[#8C96A6] truncate">{data.rdap.sourceUrl}</span>
                     <CopyButton value={data.rdap.rawJson} label="Copy JSON" />
                   </div>
-                  <pre className="p-4 font-mono text-[11px] text-[#E6F0E8]/90 overflow-x-auto leading-relaxed max-h-[420px]">
+                  <pre className="p-4 font-mono text-[11px] text-[#E8EDF4]/90 overflow-x-auto leading-relaxed max-h-[420px]">
                     {data.rdap.rawJson}
                   </pre>
                 </div>
               ) : (
-                <div className="p-6 text-center text-xs font-mono text-[#84958B] bg-[#0C100E] border border-[#1F2A23] rounded-[4px]">
+                <div className="p-6 text-center text-xs font-mono text-[#8C96A6] bg-[#11151C] border border-[#222B38] rounded-[4px]">
                   No raw RDAP JSON returned for {data.domain}.
                 </div>
               ))}

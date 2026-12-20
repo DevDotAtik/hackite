@@ -24,63 +24,63 @@ export const FeaturedToolsSection: React.FC = () => {
   const { enterWorkspace, openTool } = useWorkbench();
 
   return (
-      <section id="featured-tools" className="scroll-mt-14 relative z-10 py-16 sm:py-20 border-b border-[#1F2A23]">
+      <section id="featured-tools" className="scroll-mt-14 relative z-10 py-16 sm:py-20 border-b border-[#222B38]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div>
-              <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#A3FF6F] mb-2">
-                02 // Featured tools
+              <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#34D399] mb-2">
+                02 // Modules
               </p>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#E6F0E8]">
-                Core workstation modules
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#E8EDF4]">
+                Core modules
               </h2>
-              <p className="text-sm text-[#84958B] mt-2 max-w-xl leading-relaxed">
-                Each card opens the real tool pre-loaded with a live sample target — click through and watch it work.
+              <p className="text-sm text-[#8C96A6] mt-2 max-w-xl leading-relaxed">
+                Pre-loaded sample targets open directly inside each module.
               </p>
             </div>
             <button
               type="button"
               onClick={() => enterWorkspace('overview')}
-              className="inline-flex items-center gap-1.5 text-xs font-mono text-[#84958B] hover:text-[#A3FF6F] transition-colors cursor-pointer self-start sm:self-auto"
+              className="inline-flex items-center gap-1.5 text-xs font-mono text-[#8C96A6] hover:text-[#34D399] transition-colors cursor-pointer self-start sm:self-auto"
             >
               <span>Browse all {ACTIVE_TOOLS.length} active tools</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[#1F2A23] border border-[#1F2A23]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[#222B38] border border-[#222B38]">
             {FEATURED_TOOLS.map((tool) => (
               <button
                 key={tool.id}
                 type="button"
                 onClick={() => openTool(tool.id, TRY_SAMPLES[tool.id])}
-                className="group text-left bg-[#0C100E] hover:bg-[#121815] p-5 transition-colors flex flex-col justify-between min-h-[178px] cursor-pointer relative overflow-hidden"
+                className="group text-left bg-[#11151C] hover:bg-[#171D26] p-5 transition-colors flex flex-col justify-between min-h-[178px] cursor-pointer relative overflow-hidden"
               >
                 {/* Hover top accent line */}
-                <span className="absolute top-0 inset-x-0 h-[2px] bg-[#A3FF6F] scale-x-0 group-hover:scale-x-100 origin-left transition-transform duration-200" />
+                <span className="absolute top-0 inset-x-0 h-[2px] bg-[#34D399] scale-x-0 group-hover:scale-x-100 origin-left transition-transform duration-200" />
 
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-4">
-                    <div className="w-8 h-8 rounded-[3px] bg-[#080A09] border border-[#1F2A23] group-hover:border-[#A3FF6F]/50 flex items-center justify-center text-[#84958B] group-hover:text-[#A3FF6F] transition-colors">
+                    <div className="w-8 h-8 rounded-[3px] bg-[#0D1015] border border-[#222B38] group-hover:border-[#34D399]/50 flex items-center justify-center text-[#8C96A6] group-hover:text-[#34D399] transition-colors">
                       <ToolIcon name={tool.icon} className="w-4 h-4" />
                     </div>
-                    <span className="text-[10px] font-mono text-[#84958B] tracking-widest">
+                    <span className="text-[10px] font-mono text-[#8C96A6] tracking-widest">
                       {tool.shortcutCode}
                     </span>
                   </div>
 
-                  <h3 className="text-[14px] font-semibold text-[#E6F0E8] group-hover:text-[#A3FF6F] transition-colors">
+                  <h3 className="text-[14px] font-semibold text-[#E8EDF4] group-hover:text-[#34D399] transition-colors">
                     {tool.name}
                   </h3>
-                  <p className="text-xs text-[#84958B] mt-1.5 leading-relaxed line-clamp-2">
+                  <p className="text-xs text-[#8C96A6] mt-1.5 leading-relaxed line-clamp-2">
                     {tool.description}
                   </p>
                 </div>
 
-                <div className="mt-5 pt-3 border-t border-[#1F2A23]/70 flex items-center justify-between gap-2 text-[10px] font-mono">
+                <div className="mt-5 pt-3 border-t border-[#222B38]/70 flex items-center justify-between gap-2 text-[10px] font-mono">
                   <span
                     className={
-                      tool.mode === 'local' ? 'text-[#4ADE80]' : 'text-[#A3FF6F]'
+                      tool.mode === 'local' ? 'text-[#4ADE80]' : 'text-[#34D399]'
                     }
                   >
                     {tool.mode === 'local' ? 'LOCAL · OFFLINE' : 'LIVE · PUBLIC'}
@@ -90,7 +90,7 @@ export const FeaturedToolsSection: React.FC = () => {
                       try: {TRY_SAMPLES[tool.id]!.replace(/^https:\/\//, '').slice(0, 26)}
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1 text-[#84958B] group-hover:text-[#E6F0E8] transition-colors shrink-0">
+                  <span className="inline-flex items-center gap-1 text-[#8C96A6] group-hover:text-[#E8EDF4] transition-colors shrink-0">
                     <span>Open</span>
                     <ChevronRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
                   </span>

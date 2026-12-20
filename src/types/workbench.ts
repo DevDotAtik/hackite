@@ -59,6 +59,7 @@ export type ToolId =
   | 'ioc-regex'
   | 'temp-mail'
   | 'device-link'
+  | 'media-downloader'
   // SYSTEM
   | 'settings';
 

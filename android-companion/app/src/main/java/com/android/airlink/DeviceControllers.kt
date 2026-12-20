@@ -1,11 +1,15 @@
 package com.android.airlink
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -21,6 +25,10 @@ import android.graphics.Canvas
 import android.graphics.pdf.PdfRenderer
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.media.AudioManager
 import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
@@ -47,10 +55,13 @@ import android.provider.ContactsContract
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.provider.Telephony
+import android.telephony.SmsManager
 import android.util.Base64
 import android.util.Size
 import android.webkit.MimeTypeMap
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -1356,12 +1367,29 @@ object AppsController {
             val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
             if (!includeSystem && isSystem) continue
             val label = pm.getApplicationLabel(appInfo).toString()
+            val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                pkg.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                pkg.versionCode.toLong()
+            }
+            val apkSizeBytes = try {
+                val src = appInfo.sourceDir
+                if (!src.isNullOrBlank()) File(src).length() else 0L
+            } catch (_: Throwable) {
+                0L
+            }
             list.add(JSONObject().apply {
                 put("packageName", pkg.packageName)
                 put("label", label)
                 put("versionName", pkg.versionName ?: "1.0")
+                put("versionCode", versionCode)
                 put("isSystem", isSystem)
+                put("enabled", appInfo.enabled)
+                put("targetSdk", appInfo.targetSdkVersion)
                 put("firstInstallTime", pkg.firstInstallTime)
+                put("lastUpdateTime", pkg.lastUpdateTime)
+                put("apkSizeBytes", apkSizeBytes)
             })
         }
 
@@ -1371,11 +1399,270 @@ object AppsController {
         return JSONObject().put("apps", arr)
     }
 
+    fun inspect(context: Context, packageName: String): JSONObject {
+        val pm = context.packageManager
+        val pkg = pm.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+        val appInfo = pkg.applicationInfo
+            ?: throw IllegalArgumentException("Application info missing for $packageName")
+        val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+        val label = pm.getApplicationLabel(appInfo).toString()
+        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pkg.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            pkg.versionCode.toLong()
+        }
+        val minSdk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) appInfo.minSdkVersion else 0
+        val apkSizeBytes = try {
+            val src = appInfo.sourceDir
+            if (!src.isNullOrBlank()) File(src).length() else 0L
+        } catch (_: Throwable) {
+            0L
+        }
+
+        val permsArr = JSONArray()
+        val requested = pkg.requestedPermissions
+        val flags = pkg.requestedPermissionsFlags
+        if (requested != null) {
+            for (i in requested.indices) {
+                val pName = requested[i] ?: continue
+                val granted = flags != null && i < flags.size &&
+                    (flags[i] and android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
+                permsArr.put(JSONObject().put("name", pName).put("granted", granted))
+            }
+        }
+
+        return JSONObject()
+            .put("packageName", pkg.packageName)
+            .put("label", label)
+            .put("versionName", pkg.versionName ?: "1.0")
+            .put("versionCode", versionCode)
+            .put("isSystem", isSystem)
+            .put("enabled", appInfo.enabled)
+            .put("targetSdk", appInfo.targetSdkVersion)
+            .put("minSdk", minSdk)
+            .put("firstInstallTime", pkg.firstInstallTime)
+            .put("lastUpdateTime", pkg.lastUpdateTime)
+            .put("apkSizeBytes", apkSizeBytes)
+            .put("sourceDir", appInfo.sourceDir.orEmpty())
+            .put("dataDir", appInfo.dataDir.orEmpty())
+            .put("permissions", permsArr)
+    }
+
+    fun openAppInfo(context: Context, packageName: String) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:$packageName")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+
+    fun uninstall(context: Context, packageName: String) {
+        val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+
+    fun installApk(context: Context, rawPath: String): JSONObject {
+        val file = File(rawPath.trim())
+        if (!file.exists() || !file.isFile) {
+            throw IllegalArgumentException("APK file not found: $rawPath")
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            val permIntent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(permIntent)
+            return JSONObject()
+                .put("ok", false)
+                .put("needsPermission", true)
+                .put("message", "Enable 'Install unknown apps' for AirLink on the phone, then tap Install again.")
+        }
+
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(installIntent)
+        return JSONObject()
+            .put("ok", true)
+            .put("path", file.absolutePath)
+            .put("message", "Opened Android installer prompt for ${file.name}")
+    }
+
     fun launch(context: Context, packageName: String) {
         val intent = context.packageManager.getLaunchIntentForPackage(packageName)
             ?: throw IllegalArgumentException("App cannot be launched: $packageName")
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
+    }
+}
+
+object CommsController {
+
+    fun dialOrCall(context: Context, rawNumber: String, directCall: Boolean = true): JSONObject {
+        val number = rawNumber.trim()
+        if (number.isEmpty()) throw IllegalArgumentException("Phone number is required")
+        val hasCallPerm = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.CALL_PHONE
+        ) == PackageManager.PERMISSION_GRANTED
+        val useDirect = directCall && hasCallPerm
+        val action = if (useDirect) Intent.ACTION_CALL else Intent.ACTION_DIAL
+        val intent = Intent(action, Uri.parse("tel:${Uri.encode(number)}")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        return JSONObject()
+            .put("ok", true)
+            .put("number", number)
+            .put("mode", if (useDirect) "call" else "dialer")
+            .put("message", if (useDirect) "Calling $number..." else "Opened dialer with $number")
+    }
+
+    fun sendSms(context: Context, rawNumber: String, message: String): JSONObject {
+        val number = rawNumber.trim()
+        val body = message.trim()
+        if (number.isEmpty() || body.isEmpty()) {
+            throw IllegalArgumentException("Phone number and message are required")
+        }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            // Fallback to SMS composer UI if SEND_SMS is not granted
+            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(number)}")).apply {
+                putExtra("sms_body", body)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            return JSONObject()
+                .put("sent", false)
+                .put("openedComposer", true)
+                .put("to", number)
+                .put("message", "SEND_SMS permission not granted — opened Messages composer on phone")
+        }
+
+        val smsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(SmsManager::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            SmsManager.getDefault()
+        } ?: throw IllegalStateException("SMS service unavailable on this device")
+
+        val parts = smsManager.divideMessage(body)
+        if (parts.size > 1) {
+            smsManager.sendMultipartTextMessage(number, null, parts, null, null)
+        } else {
+            smsManager.sendTextMessage(number, null, body, null, null)
+        }
+        return JSONObject()
+            .put("sent", true)
+            .put("to", number)
+            .put("parts", parts.size)
+            .put("message", "SMS sent to $number")
+    }
+
+    fun listSms(context: Context, limit: Int = 100): JSONObject {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return JSONObject()
+                .put("granted", false)
+                .put("messages", JSONArray())
+                .put("note", "READ_SMS permission not granted in AirLink app.")
+                .put("ts", System.currentTimeMillis())
+        }
+
+        val hasContacts = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_CONTACTS
+        ) == PackageManager.PERMISSION_GRANTED
+        val contactCache = HashMap<String, String>()
+        val safeLimit = limit.coerceIn(1, 300)
+        val arr = JSONArray()
+        val projection = arrayOf(
+            Telephony.Sms._ID,
+            Telephony.Sms.ADDRESS,
+            Telephony.Sms.BODY,
+            Telephony.Sms.DATE,
+            Telephony.Sms.TYPE,
+            Telephony.Sms.READ
+        )
+
+        context.contentResolver.query(
+            Telephony.Sms.CONTENT_URI,
+            projection,
+            null,
+            null,
+            "${Telephony.Sms.DATE} DESC"
+        )?.use { cursor ->
+            val idxId = cursor.getColumnIndex(Telephony.Sms._ID)
+            val idxAddr = cursor.getColumnIndex(Telephony.Sms.ADDRESS)
+            val idxBody = cursor.getColumnIndex(Telephony.Sms.BODY)
+            val idxDate = cursor.getColumnIndex(Telephony.Sms.DATE)
+            val idxType = cursor.getColumnIndex(Telephony.Sms.TYPE)
+            val idxRead = cursor.getColumnIndex(Telephony.Sms.READ)
+
+            while (cursor.moveToNext() && arr.length() < safeLimit) {
+                val id = if (idxId >= 0) cursor.getString(idxId).orEmpty() else ""
+                val address = if (idxAddr >= 0) cursor.getString(idxAddr).orEmpty().trim() else ""
+                val body = if (idxBody >= 0) cursor.getString(idxBody).orEmpty() else ""
+                val date = if (idxDate >= 0) cursor.getLong(idxDate) else 0L
+                val typeCode = if (idxType >= 0) cursor.getInt(idxType) else Telephony.Sms.MESSAGE_TYPE_INBOX
+                val read = idxRead >= 0 && cursor.getInt(idxRead) == 1
+                val direction = when (typeCode) {
+                    Telephony.Sms.MESSAGE_TYPE_SENT,
+                    Telephony.Sms.MESSAGE_TYPE_OUTBOX,
+                    Telephony.Sms.MESSAGE_TYPE_QUEUED -> "sent"
+                    else -> "inbox"
+                }
+                val contactName = if (hasContacts && address.isNotEmpty()) {
+                    contactCache.getOrPut(address) {
+                        try {
+                            val uri = Uri.withAppendedPath(
+                                ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+                                Uri.encode(address)
+                            )
+                            context.contentResolver.query(
+                                uri,
+                                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
+                                null,
+                                null,
+                                null
+                            )?.use { c ->
+                                if (c.moveToFirst()) c.getString(0).orEmpty().trim() else ""
+                            } ?: ""
+                        } catch (_: Throwable) {
+                            ""
+                        }
+                    }
+                } else ""
+
+                arr.put(
+                    JSONObject()
+                        .put("id", id.ifBlank { "${date}-${arr.length()}" })
+                        .put("address", address.ifBlank { "Unknown" })
+                        .put("contactName", contactName)
+                        .put("body", body)
+                        .put("date", date)
+                        .put("direction", direction)
+                        .put("read", read)
+                )
+            }
+        }
+
+        return JSONObject()
+            .put("granted", true)
+            .put("messages", arr)
+            .put("count", arr.length())
+            .put("ts", System.currentTimeMillis())
     }
 }
 
@@ -2410,5 +2697,464 @@ object SettingsController {
         }
         context.startActivity(intent)
         return JSONObject().put("opened", true).put("target", target)
+    }
+}
+
+object RadioSensorsController {
+
+    private fun freqToChannel(freqMhz: Int): Int {
+        return when {
+            freqMhz == 2484 -> 14
+            freqMhz in 2412..2472 -> (freqMhz - 2407) / 5
+            freqMhz in 5170..5825 -> (freqMhz - 5000) / 5
+            freqMhz in 5955..7115 -> (freqMhz - 5950) / 5
+            else -> 0
+        }
+    }
+
+    private fun parseSecurity(caps: String): String {
+        val c = caps.uppercase()
+        return when {
+            c.contains("WPA3") || c.contains("SAE") -> "WPA3"
+            c.contains("WPA2") -> "WPA2"
+            c.contains("WPA") -> "WPA"
+            c.contains("WEP") -> "WEP"
+            else -> "OPEN"
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    fun scanWifi(context: Context): JSONObject {
+        val appCtx = context.applicationContext
+        val wm = appCtx.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val lm = appCtx.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+        val hasFineLoc = ContextCompat.checkSelfPermission(appCtx, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        val hasCoarseLoc = ContextCompat.checkSelfPermission(appCtx, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        val hasLocPerm = hasFineLoc || hasCoarseLoc
+        val locationEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try { lm.isLocationEnabled } catch (_: Throwable) { true }
+        } else {
+            try {
+                lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) ||
+                    lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER)
+            } catch (_: Throwable) {
+                true
+            }
+        }
+        val wifiEnabled = try { wm.isWifiEnabled } catch (_: Throwable) { true }
+
+        var currentObj: JSONObject? = null
+        try {
+            val info = wm.connectionInfo
+            if (info != null && info.networkId != -1) {
+                val rawSsid = info.ssid?.removePrefix("\"")?.removeSuffix("\"").orEmpty()
+                currentObj = JSONObject()
+                    .put("ssid", if (rawSsid == "<unknown ssid>" || rawSsid.isBlank()) "Hidden / Restricted" else rawSsid)
+                    .put("bssid", info.bssid ?: "—")
+                    .put("rssi", info.rssi)
+                    .put("frequencyMhz", info.frequency)
+                    .put("linkSpeedMbps", info.linkSpeed)
+            }
+        } catch (_: Throwable) {
+        }
+
+        val networks = JSONArray()
+        var note: String? = null
+
+        if (!wifiEnabled) {
+            note = "Wi-Fi is turned OFF on the phone. Enable Wi-Fi to scan nearby networks."
+        } else if (!hasLocPerm) {
+            note = "Grant Precise Location permission in the AirLink app to scan nearby Wi-Fi networks."
+        } else if (!locationEnabled) {
+            note = "Turn ON the system Location (GPS) toggle on the phone — Android requires Location Services for Wi-Fi scan results."
+        } else {
+            var scanTriggered = false
+            try {
+                val latch = CountDownLatch(1)
+                val receiver = object : android.content.BroadcastReceiver() {
+                    override fun onReceive(c: Context?, intent: Intent?) {
+                        latch.countDown()
+                    }
+                }
+                val filter = IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    appCtx.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    @Suppress("UnspecifiedRegisterReceiverFlag")
+                    appCtx.registerReceiver(receiver, filter)
+                }
+                try {
+                    scanTriggered = wm.startScan()
+                    if (scanTriggered) {
+                        latch.await(3200L, TimeUnit.MILLISECONDS)
+                    }
+                } finally {
+                    try { appCtx.unregisterReceiver(receiver) } catch (_: Throwable) {}
+                }
+            } catch (_: Throwable) {
+                scanTriggered = false
+            }
+
+            try {
+                val results = wm.scanResults
+                    .orEmpty()
+                    .distinctBy { "${it.BSSID}:${it.frequency}" }
+                    .sortedByDescending { it.level }
+                    .take(60)
+                for (r in results) {
+                    val ssid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        r.wifiSsid?.toString()?.removePrefix("\"")?.removeSuffix("\"").orEmpty()
+                    } else {
+                        r.SSID.orEmpty()
+                    }.ifBlank { "(Hidden SSID)" }
+                    val caps = r.capabilities.orEmpty()
+                    networks.put(
+                        JSONObject()
+                            .put("ssid", ssid)
+                            .put("bssid", r.BSSID.orEmpty())
+                            .put("rssi", r.level)
+                            .put("frequencyMhz", r.frequency)
+                            .put("channel", freqToChannel(r.frequency))
+                            .put("capabilities", caps)
+                            .put("security", parseSecurity(caps))
+                    )
+                }
+                if (networks.length() == 0) {
+                    note = "No nearby Wi-Fi networks returned yet. Keep Wi-Fi & Location ON and try scanning again (Android throttles background scans to 1 per 30m or 4 per 2m in foreground)."
+                } else if (!scanTriggered) {
+                    note = "Showing cached Wi-Fi results (Android throttled an active rescan; try again in ~30s)."
+                }
+            } catch (t: Throwable) {
+                note = t.message ?: "Unable to read Wi-Fi scan results"
+            }
+        }
+
+        return JSONObject().apply {
+            put("granted", hasLocPerm && locationEnabled)
+            put("wifiEnabled", wifiEnabled)
+            put("locationEnabled", locationEnabled)
+            if (note != null) put("note", note)
+            if (currentObj != null) put("current", currentObj)
+            put("networks", networks)
+            put("ts", System.currentTimeMillis())
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    fun connectWifi(context: Context, ssid: String, password: String, security: String): JSONObject {
+        val cleanSsid = ssid.trim()
+        if (cleanSsid.isEmpty()) throw IllegalArgumentException("SSID is required")
+        val appCtx = context.applicationContext
+        val wm = appCtx.getSystemService(Context.WIFI_SERVICE) as WifiManager
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val builder = android.net.wifi.WifiNetworkSuggestion.Builder()
+                .setSsid(cleanSsid)
+            if (password.isNotEmpty()) {
+                if (security.equals("WPA3", ignoreCase = true)) {
+                    builder.setWpa3Passphrase(password)
+                } else {
+                    builder.setWpa2Passphrase(password)
+                }
+            }
+            val suggestion = builder.build()
+            wm.removeNetworkSuggestions(listOf(suggestion))
+            val status = wm.addNetworkSuggestions(listOf(suggestion))
+            val ok = status == WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS
+            val message = when (status) {
+                WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS ->
+                    "Added Wi-Fi network suggestion for \"$cleanSsid\". Android will connect when available."
+                WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_APP_DISALLOWED ->
+                    "Android disallowed Wi-Fi suggestions for this app. Opening Wi-Fi Panel instead."
+                else ->
+                    "Wi-Fi suggestion returned code $status."
+            }
+            if (!ok) {
+                openWifiPanel(appCtx)
+            }
+            return JSONObject()
+                .put("ok", ok)
+                .put("method", "suggestion")
+                .put("ssid", cleanSsid)
+                .put("message", message)
+        } else {
+            val conf = android.net.wifi.WifiConfiguration().apply {
+                SSID = "\"$cleanSsid\""
+                if (password.isEmpty()) {
+                    allowedKeyManagement.set(android.net.wifi.WifiConfiguration.KeyMgmt.NONE)
+                } else {
+                    preSharedKey = "\"$password\""
+                }
+            }
+            val netId = wm.addNetwork(conf)
+            if (netId == -1) {
+                throw IllegalStateException("Unable to add Wi-Fi configuration for $cleanSsid")
+            }
+            wm.disconnect()
+            val enabled = wm.enableNetwork(netId, true)
+            wm.reconnect()
+            return JSONObject()
+                .put("ok", enabled)
+                .put("method", "legacy")
+                .put("ssid", cleanSsid)
+                .put("message", if (enabled) "Connecting to \"$cleanSsid\"" else "Failed to enable network")
+        }
+    }
+
+    fun openWifiPanel(context: Context): JSONObject {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            Intent(Settings.Panel.ACTION_WIFI)
+        } else {
+            Intent(Settings.ACTION_WIFI_SETTINGS)
+        }.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        return JSONObject().put("opened", true)
+    }
+
+    fun openBluetoothSettings(context: Context): JSONObject {
+        val intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        return JSONObject().put("opened", true)
+    }
+
+    private fun btTypeName(type: Int): String {
+        return when (type) {
+            BluetoothDevice.DEVICE_TYPE_CLASSIC -> "Classic"
+            BluetoothDevice.DEVICE_TYPE_LE -> "BLE"
+            BluetoothDevice.DEVICE_TYPE_DUAL -> "Dual"
+            else -> "Unknown"
+        }
+    }
+
+    private fun btBondLabel(bondState: Int): String {
+        return when (bondState) {
+            BluetoothDevice.BOND_BONDED -> "paired"
+            BluetoothDevice.BOND_BONDING -> "pairing"
+            else -> "none"
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun scanBluetooth(context: Context): JSONObject {
+        val appCtx = context.applicationContext
+        val bm = appCtx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        val adapter = bm?.adapter
+        if (adapter == null) {
+            return JSONObject()
+                .put("supported", false)
+                .put("enabled", false)
+                .put("granted", false)
+                .put("note", "Bluetooth hardware not available on this device.")
+                .put("pairedDevices", JSONArray())
+                .put("nearbyDevices", JSONArray())
+                .put("ts", System.currentTimeMillis())
+        }
+
+        val hasScanPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ContextCompat.checkSelfPermission(appCtx, Manifest.permission.BLUETOOTH_SCAN) ==
+                PackageManager.PERMISSION_GRANTED
+        } else {
+            ContextCompat.checkSelfPermission(appCtx, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED
+        }
+        val hasConnectPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ContextCompat.checkSelfPermission(appCtx, Manifest.permission.BLUETOOTH_CONNECT) ==
+                PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        val granted = hasScanPerm && hasConnectPerm
+        val enabled = try { adapter.isEnabled } catch (_: Throwable) { false }
+        val adapterName = if (hasConnectPerm) {
+            try { adapter.name ?: "Android Bluetooth" } catch (_: Throwable) { "Android Bluetooth" }
+        } else {
+            "Permission required"
+        }
+
+        val pairedArr = JSONArray()
+        val nearbyArr = JSONArray()
+        var note: String? = null
+
+        if (!granted) {
+            note = "Grant Nearby Devices (Bluetooth) permission in the AirLink app to scan and list devices."
+        } else if (!enabled) {
+            note = "Bluetooth is turned OFF on the phone. Enable Bluetooth and scan again."
+        } else {
+            try {
+                for (dev in adapter.bondedDevices.orEmpty()) {
+                    pairedArr.put(
+                        JSONObject()
+                            .put("name", (dev.name ?: "").ifBlank { "Unnamed Device" })
+                            .put("address", dev.address.orEmpty())
+                            .put("type", btTypeName(dev.type))
+                            .put("bondState", btBondLabel(dev.bondState))
+                    )
+                }
+            } catch (_: Throwable) {
+            }
+
+            val discovered = LinkedHashMap<String, JSONObject>()
+            val latch = CountDownLatch(1)
+            val receiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: Context?, intent: Intent?) {
+                    when (intent?.action) {
+                        BluetoothDevice.ACTION_FOUND -> {
+                            val dev = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                            } else {
+                                @Suppress("DEPRECATION")
+                                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                            } ?: return
+                            val addr = dev.address.orEmpty()
+                            if (addr.isEmpty()) return
+                            val rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE).toInt()
+                            val devName = try {
+                                (dev.name ?: intent.getStringExtra(BluetoothDevice.EXTRA_NAME) ?: "").ifBlank { "Unnamed Device" }
+                            } catch (_: Throwable) {
+                                "Unnamed Device"
+                            }
+                            discovered[addr] = JSONObject()
+                                .put("name", devName)
+                                .put("address", addr)
+                                .put("rssi", if (rssi == Short.MIN_VALUE.toInt()) JSONObject.NULL else rssi)
+                                .put("type", btTypeName(dev.type))
+                                .put("bondState", btBondLabel(dev.bondState))
+                        }
+                        BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> latch.countDown()
+                    }
+                }
+            }
+
+            val filter = IntentFilter().apply {
+                addAction(BluetoothDevice.ACTION_FOUND)
+                addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                appCtx.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                appCtx.registerReceiver(receiver, filter)
+            }
+
+            try {
+                try {
+                    if (adapter.isDiscovering) adapter.cancelDiscovery()
+                    val started = adapter.startDiscovery()
+                    if (started) {
+                        latch.await(4200L, TimeUnit.MILLISECONDS)
+                    } else {
+                        note = "Bluetooth discovery could not start (ensure Location is enabled on phone)."
+                    }
+                } finally {
+                    try { adapter.cancelDiscovery() } catch (_: Throwable) {}
+                }
+            } catch (t: Throwable) {
+                note = t.message ?: "Bluetooth scan failed"
+            } finally {
+                try { appCtx.unregisterReceiver(receiver) } catch (_: Throwable) {}
+            }
+
+            discovered.values
+                .sortedByDescending { it.optInt("rssi", -999) }
+                .forEach { nearbyArr.put(it) }
+        }
+
+        return JSONObject().apply {
+            put("supported", true)
+            put("enabled", enabled)
+            put("granted", granted)
+            put("adapterName", adapterName)
+            if (note != null) put("note", note)
+            put("pairedDevices", pairedArr)
+            put("nearbyDevices", nearbyArr)
+            put("ts", System.currentTimeMillis())
+        }
+    }
+
+    fun readSensors(context: Context): JSONObject {
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val specs = listOf(
+            Triple(Sensor.TYPE_ACCELEROMETER, "accelerometer", "m/s²"),
+            Triple(Sensor.TYPE_GYROSCOPE, "gyroscope", "rad/s"),
+            Triple(Sensor.TYPE_MAGNETIC_FIELD, "magnetometer", "µT"),
+            Triple(Sensor.TYPE_LIGHT, "light", "lx"),
+            Triple(Sensor.TYPE_PROXIMITY, "proximity", "cm"),
+            Triple(Sensor.TYPE_PRESSURE, "pressure", "hPa"),
+            Triple(Sensor.TYPE_AMBIENT_TEMPERATURE, "temperature", "°C"),
+            Triple(Sensor.TYPE_RELATIVE_HUMIDITY, "humidity", "%")
+        )
+
+        val readings = java.util.concurrent.ConcurrentHashMap<Int, JSONObject>()
+        val available = specs.mapNotNull { (type, key, unit) ->
+            sm.getDefaultSensor(type)?.let { sensor -> Triple(sensor, key, unit) }
+        }
+
+        if (available.isNotEmpty()) {
+            val latch = CountDownLatch(available.size)
+            val completed = java.util.Collections.synchronizedSet(HashSet<Int>())
+            val mainHandler = Handler(Looper.getMainLooper())
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    val type = event.sensor.type
+                    val spec = available.firstOrNull { it.first.type == type } ?: return
+                    val arr = JSONArray()
+                    for (v in event.values.take(3)) {
+                        arr.put(Math.round(v.toDouble() * 100.0) / 100.0)
+                    }
+                    readings[type] = JSONObject()
+                        .put("type", type)
+                        .put("key", spec.second)
+                        .put("name", event.sensor.name)
+                        .put("vendor", event.sensor.vendor)
+                        .put("values", arr)
+                        .put("unit", spec.third)
+                    if (completed.add(type)) {
+                        latch.countDown()
+                    }
+                }
+
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+            }
+
+            try {
+                for ((sensor) in available) {
+                    sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI, mainHandler)
+                }
+                latch.await(1200L, TimeUnit.MILLISECONDS)
+            } finally {
+                try {
+                    sm.unregisterListener(listener)
+                } catch (_: Throwable) {
+                }
+            }
+        }
+
+        val out = JSONArray()
+        for ((sensor, key, unit) in available) {
+            val obj = readings[sensor.type]
+            if (obj != null) {
+                out.put(obj)
+            } else {
+                out.put(
+                    JSONObject()
+                        .put("type", sensor.type)
+                        .put("key", key)
+                        .put("name", sensor.name)
+                        .put("vendor", sensor.vendor)
+                        .put("values", JSONArray())
+                        .put("unit", unit)
+                )
+            }
+        }
+
+        return JSONObject()
+            .put("sensors", out)
+            .put("ts", System.currentTimeMillis())
     }
 }

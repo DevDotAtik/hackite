@@ -60,17 +60,17 @@ export const NetworkDiagnosticsPage: React.FC = () => {
       <div className="space-y-5">
         <form
           onSubmit={(e) => { e.preventDefault(); void run(); }}
-          className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-3"
+          className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-3"
         >
           <div className="flex flex-col sm:flex-row gap-2.5">
-            <div className="inline-flex bg-[#030404] border border-[#1F2A23] rounded-[3px] p-0.5 font-mono text-xs shrink-0 self-start sm:self-auto">
+            <div className="inline-flex bg-[#07080B] border border-[#222B38] rounded-[3px] p-0.5 font-mono text-xs shrink-0 self-start sm:self-auto">
               {(['ping', 'traceroute', 'mtr'] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => setMode(m)}
                   className={`px-2.5 py-2 rounded-[2px] uppercase cursor-pointer ${
-                    mode === m ? 'bg-[#121815] text-[#A3FF6F] border border-[#1F2A23]' : 'text-[#84958B] border border-transparent'
+                    mode === m ? 'bg-[#171D26] text-[#34D399] border border-[#222B38]' : 'text-[#8C96A6] border border-transparent'
                   }`}
                 >
                   {m}
@@ -82,29 +82,29 @@ export const NetworkDiagnosticsPage: React.FC = () => {
               value={host}
               onChange={(e) => setHost(e.target.value)}
               placeholder="Public host or IP (e.g. 1.1.1.1, cloudflare.com, 8.8.8.8)"
-              className="flex-1 bg-[#030404] border border-[#1F2A23] rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E6F0E8]"
+              className="flex-1 bg-[#07080B] border border-[#222B38] rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E8EDF4]"
             />
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#A3FF6F] hover:bg-[#b8ff8f] disabled:opacity-50 text-[#030404] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#34D399] hover:bg-[#6EE7B7] disabled:opacity-50 text-[#07080B] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>{loading ? 'Probing...' : 'Run Live'}</span>
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[#84958B]">
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[#8C96A6]">
             <div className="flex items-center gap-2">
               <span className="uppercase tracking-wider">Probe Region:</span>
               <select
                 value={region}
                 onChange={(e) => setRegion(e.target.value)}
                 aria-label="Probe location"
-                className="bg-[#030404] border border-[#1F2A23] rounded-[2px] px-2 py-1 text-[11px] text-[#E6F0E8] cursor-pointer"
+                className="bg-[#07080B] border border-[#222B38] rounded-[2px] px-2 py-1 text-[11px] text-[#E8EDF4] cursor-pointer"
               >
                 {GLOBALPING_REGIONS.map((r) => (
-                  <option key={r.id} value={r.id} className="bg-[#080A09]">{r.label}</option>
+                  <option key={r.id} value={r.id} className="bg-[#0D1015]">{r.label}</option>
                 ))}
               </select>
             </div>
@@ -144,20 +144,20 @@ export const NetworkDiagnosticsPage: React.FC = () => {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono">
                 {[
                   ['Min RTT', result.stats.min !== undefined ? `${result.stats.min.toFixed(2)} ms` : '—', 'text-[#4ADE80]'],
-                  ['Avg RTT', result.stats.avg !== undefined ? `${result.stats.avg.toFixed(2)} ms` : '—', 'text-[#A3FF6F]'],
+                  ['Avg RTT', result.stats.avg !== undefined ? `${result.stats.avg.toFixed(2)} ms` : '—', 'text-[#34D399]'],
                   ['Max RTT', result.stats.max !== undefined ? `${result.stats.max.toFixed(2)} ms` : '—', 'text-[#45D6FF]'],
-                  ['Packet Loss', result.stats.loss !== undefined ? `${result.stats.loss}%` : '0%', result.stats.loss ? 'text-[#FF5555]' : 'text-[#A3FF6F]'],
+                  ['Packet Loss', result.stats.loss !== undefined ? `${result.stats.loss}%` : '0%', result.stats.loss ? 'text-[#FF5555]' : 'text-[#34D399]'],
                 ].map(([k, v, tone]) => (
-                  <div key={k} className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-3">
-                    <div className="text-[10px] text-[#84958B] uppercase">{k}</div>
+                  <div key={k} className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-3">
+                    <div className="text-[10px] text-[#8C96A6] uppercase">{k}</div>
                     <div className={`text-lg font-bold tabular-nums mt-0.5 ${tone}`}>{v}</div>
                   </div>
                 ))}
               </div>
             )}
 
-            <div className="bg-[#030404] border border-[#1F2A23] rounded-[4px] overflow-hidden">
-              <div className="px-4 py-2 border-b border-[#1F2A23] bg-[#0C100E] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[#84958B]">
+            <div className="bg-[#07080B] border border-[#222B38] rounded-[4px] overflow-hidden">
+              <div className="px-4 py-2 border-b border-[#222B38] bg-[#11151C] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[#8C96A6]">
                 <span>
                   probe: <strong className="text-[#45D6FF]">{result.probe.city}, {result.probe.country}</strong> (AS{result.probe.asn} · {result.probe.network})
                   {result.rateLimitRemaining && <span className="ml-2">· quota left: {result.rateLimitRemaining}</span>}

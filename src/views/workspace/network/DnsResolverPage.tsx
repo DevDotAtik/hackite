@@ -102,16 +102,16 @@ export const DnsResolverPage: React.FC = () => {
       <div className="space-y-5">
         <form
           onSubmit={(e) => { e.preventDefault(); void run(); }}
-          className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 flex flex-col sm:flex-row gap-2.5"
+          className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 flex flex-col sm:flex-row gap-2.5"
         >
           <select
             value={qtype}
             onChange={(e) => setQtype(e.target.value)}
             aria-label="Query record type"
-            className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-3 py-2.5 text-xs font-mono text-[#A3FF6F] sm:w-24 cursor-pointer"
+            className="bg-[#07080B] border border-[#222B38] rounded-[3px] px-3 py-2.5 text-xs font-mono text-[#34D399] sm:w-24 cursor-pointer"
           >
             {['A', 'AAAA', 'MX', 'TXT', 'NS', 'CNAME', 'CAA'].map((t) => (
-              <option key={t} value={t} className="bg-[#080A09] text-[#E6F0E8]">{t}</option>
+              <option key={t} value={t} className="bg-[#0D1015] text-[#E8EDF4]">{t}</option>
             ))}
           </select>
           <input
@@ -119,12 +119,12 @@ export const DnsResolverPage: React.FC = () => {
             value={domain}
             onChange={(e) => setDomain(e.target.value)}
             placeholder="Domain to compare across 5 DoH resolvers (e.g. cloudflare.com)"
-            className="flex-1 bg-[#030404] border border-[#1F2A23] rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E6F0E8]"
+            className="flex-1 bg-[#07080B] border border-[#222B38] rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E8EDF4]"
           />
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#A3FF6F] hover:bg-[#b8ff8f] disabled:opacity-50 text-[#030404] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#34D399] hover:bg-[#6EE7B7] disabled:opacity-50 text-[#07080B] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
             <span>Compare Live</span>
@@ -157,45 +157,45 @@ export const DnsResolverPage: React.FC = () => {
                     r.blocked
                       ? 'bg-[#FF5555]/10 border-[#FF5555]/50'
                       : r.ok
-                      ? 'bg-[#0C100E] border-[#1F2A23]'
-                      : 'bg-[#080A09] border-[#1F2A23] opacity-60'
+                      ? 'bg-[#11151C] border-[#222B38]'
+                      : 'bg-[#0D1015] border-[#222B38] opacity-60'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-sans font-semibold text-[#E6F0E8] truncate">{r.name}</span>
+                    <span className="font-sans font-semibold text-[#E8EDF4] truncate">{r.name}</span>
                     <span
                       className={`text-[9px] px-1.5 py-0.5 rounded-[2px] border shrink-0 ${
                         r.blocked
                           ? 'text-[#FF5555] border-[#FF5555]/45 bg-[#FF5555]/15'
                           : r.ok
-                          ? 'text-[#A3FF6F] border-[#A3FF6F]/35 bg-[#A3FF6F]/10'
-                          : 'text-[#84958B] border-[#1F2A23]'
+                          ? 'text-[#34D399] border-[#34D399]/35 bg-[#34D399]/10'
+                          : 'text-[#8C96A6] border-[#222B38]'
                       }`}
                     >
                       {r.blocked ? 'BLOCKED' : r.ok ? `${r.rtt} ms` : 'ERROR'}
                     </span>
                   </div>
-                  <div className="text-[10px] text-[#84958B]">{r.ip} · {r.note}</div>
-                  <div className="pt-1.5 border-t border-[#1F2A23]/60 text-[11px] text-[#45D6FF] space-y-0.5 break-all">
+                  <div className="text-[10px] text-[#8C96A6]">{r.ip} · {r.note}</div>
+                  <div className="pt-1.5 border-t border-[#222B38]/60 text-[11px] text-[#45D6FF] space-y-0.5 break-all">
                     {r.ok ? (
                       r.answers.slice(0, 4).map((a, idx) => <div key={idx}>{a}</div>)
                     ) : (
-                      <div className="text-[#84958B]">{r.err}</div>
+                      <div className="text-[#8C96A6]">{r.err}</div>
                     )}
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-[#1F2A23]">
-              <span className="text-xs font-mono text-[#84958B]">
-                Want true geo-distributed propagation? Run real <code className="text-[#E6F0E8]">dig</code> on 5 remote probes (US, DE, GB, JP, AU):
+            <div className="flex items-center justify-between pt-2 border-t border-[#222B38]">
+              <span className="text-xs font-mono text-[#8C96A6]">
+                Want true geo-distributed propagation? Run real <code className="text-[#E8EDF4]">dig</code> on 5 remote probes (US, DE, GB, JP, AU):
               </span>
               <button
                 type="button"
                 onClick={() => void runGlobalping()}
                 disabled={gpLoading}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-mono bg-[#0C100E] border border-[#45D6FF]/45 text-[#45D6FF] hover:bg-[#45D6FF]/10 rounded-[3px] cursor-pointer disabled:opacity-50 shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-mono bg-[#11151C] border border-[#45D6FF]/45 text-[#45D6FF] hover:bg-[#45D6FF]/10 rounded-[3px] cursor-pointer disabled:opacity-50 shrink-0"
               >
                 <Globe className="w-3.5 h-3.5" />
                 <span>{gpLoading ? 'Running 5 probes...' : 'Run 5-Country Probe'}</span>
@@ -205,20 +205,20 @@ export const DnsResolverPage: React.FC = () => {
             {gpError && <ApiErrorBanner message={gpError} onRetry={() => void runGlobalping()} />}
 
             {gpRows && (
-              <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] overflow-hidden">
-                <div className="px-4 py-2 border-b border-[#1F2A23] bg-[#080A09] text-[10px] font-mono text-[#45D6FF] uppercase">
+              <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] overflow-hidden">
+                <div className="px-4 py-2 border-b border-[#222B38] bg-[#0D1015] text-[10px] font-mono text-[#45D6FF] uppercase">
                   Globalping Multi-Continent DNS Propagation ({gpRows.length} probes)
                 </div>
-                <div className="divide-y divide-[#1F2A23]/60 font-mono text-[11px]">
+                <div className="divide-y divide-[#222B38]/60 font-mono text-[11px]">
                   {gpRows.map((g, i) => (
                     <div key={i} className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
-                        <span className="text-[#E6F0E8] font-semibold">{g.probe.city}, {g.probe.country}</span>
-                        <span className="text-[#84958B] ml-2">({g.probe.network} · resolver {g.resolver})</span>
+                        <span className="text-[#E8EDF4] font-semibold">{g.probe.city}, {g.probe.country}</span>
+                        <span className="text-[#8C96A6] ml-2">({g.probe.network} · resolver {g.resolver})</span>
                       </div>
-                      <div className="text-[#A3FF6F] break-all">
+                      <div className="text-[#34D399] break-all">
                         {g.answers.map((a) => a.value).slice(0, 3).join(', ') || g.statusCodeName}
-                        <span className="text-[#84958B] ml-2 tabular-nums">{g.totalMs}ms</span>
+                        <span className="text-[#8C96A6] ml-2 tabular-nums">{g.totalMs}ms</span>
                       </div>
                     </div>
                   ))}

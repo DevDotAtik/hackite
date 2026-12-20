@@ -22,20 +22,20 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ scope = 'site' }) =>
   const inWorkspace = scope === 'workspace';
 
   const panel = (
-    <div className="w-full max-w-lg bg-[#080A09] border border-[#1F2A23] rounded-[4px] p-6 sm:p-8 corner-brackets">
+    <div className="w-full max-w-lg bg-[#0D1015] border border-[#222B38] rounded-[4px] p-6 sm:p-8 corner-brackets">
       <p className="font-mono text-xs font-semibold tracking-[0.16em] text-[#F5C451]">
         404 // ROUTE NOT FOUND
       </p>
-      <h1 className="mt-3 text-2xl sm:text-[28px] font-bold tracking-tight text-[#E6F0E8]">
+      <h1 className="mt-3 text-2xl sm:text-[28px] font-bold tracking-tight text-[#E8EDF4]">
         Nothing lives at this address.
       </h1>
-      <p className="mt-2.5 text-sm text-[#84958B] leading-relaxed">
+      <p className="mt-2.5 text-sm text-[#8C96A6] leading-relaxed">
         {inWorkspace
           ? 'There is no module at this route. It may have been renamed, or the link is incomplete.'
           : 'The page you are looking for does not exist or has moved.'}
       </p>
 
-      <code className="mt-4 block px-3 py-2 bg-[#030404] border border-[#1F2A23] rounded-[3px] font-mono text-xs text-[#45D6FF] break-all">
+      <code className="mt-4 block px-3 py-2 bg-[#07080B] border border-[#222B38] rounded-[3px] font-mono text-xs text-[#45D6FF] break-all">
         {pathname}
       </code>
 
@@ -44,7 +44,7 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ scope = 'site' }) =>
           <>
             <Link
               href={ROUTES.overview}
-              className={`${ACTION} bg-[#A3FF6F] hover:bg-[#b8ff8f] border-[#A3FF6F] text-[#030404] font-semibold`}
+              className={`${ACTION} bg-[#34D399] hover:bg-[#6EE7B7] border-[#34D399] text-[#07080B] font-semibold`}
             >
               <LayoutDashboard className="w-3.5 h-3.5" />
               <span>Go to Overview</span>
@@ -52,7 +52,7 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ scope = 'site' }) =>
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className={`${ACTION} bg-[#0C100E] border-[#1F2A23] text-[#E6F0E8] hover:border-[#2F3D33]`}
+              className={`${ACTION} bg-[#11151C] border-[#222B38] text-[#E8EDF4] hover:border-[#2C3645]`}
             >
               <Search className="w-3.5 h-3.5" />
               <span>Search tools</span>
@@ -62,14 +62,14 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ scope = 'site' }) =>
           <>
             <Link
               href={ROUTES.home}
-              className={`${ACTION} bg-[#A3FF6F] hover:bg-[#b8ff8f] border-[#A3FF6F] text-[#030404] font-semibold`}
+              className={`${ACTION} bg-[#34D399] hover:bg-[#6EE7B7] border-[#34D399] text-[#07080B] font-semibold`}
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to home</span>
             </Link>
             <Link
               href={ROUTES.overview}
-              className={`${ACTION} bg-[#0C100E] border-[#1F2A23] text-[#E6F0E8] hover:border-[#2F3D33]`}
+              className={`${ACTION} bg-[#11151C] border-[#222B38] text-[#E8EDF4] hover:border-[#2C3645]`}
             >
               <LayoutDashboard className="w-3.5 h-3.5" />
               <span>Open workspace</span>
@@ -85,8 +85,8 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ scope = 'site' }) =>
   }
 
   return (
-    <div className="min-h-screen bg-[#030404] text-[#E6F0E8] flex flex-col">
-      <header className="h-14 px-4 sm:px-6 lg:px-10 flex items-center border-b border-[#1F2A23]">
+    <div className="min-h-screen bg-[#07080B] text-[#E8EDF4] flex flex-col">
+      <header className="h-14 px-4 sm:px-6 lg:px-10 flex items-center border-b border-[#222B38]">
         <Link href={ROUTES.home} aria-label="HackITE home">
           <BrandMark size="sm" />
         </Link>

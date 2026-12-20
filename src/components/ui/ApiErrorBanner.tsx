@@ -26,7 +26,7 @@ export const ApiErrorBanner: React.FC<ApiErrorBannerProps> = ({
       <AlertTriangle className="w-4 h-4 text-[#FF5555] shrink-0 mt-0.5" />
       <div className="space-y-1 min-w-0">
         <div className="text-xs font-mono text-[#FF5555] break-words">{message}</div>
-        {hint && <p className="text-[11px] text-[#84958B] leading-snug">{hint}</p>}
+        {hint && <p className="text-[11px] text-[#8C96A6] leading-snug">{hint}</p>}
       </div>
     </div>
     <div className="flex items-center gap-2 shrink-0">
@@ -34,7 +34,7 @@ export const ApiErrorBanner: React.FC<ApiErrorBannerProps> = ({
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono bg-[#080A09] border border-[#1F2A23] hover:border-[#A3FF6F]/50 text-[#E6F0E8] rounded-[3px] cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono bg-[#0D1015] border border-[#222B38] hover:border-[#34D399]/50 text-[#E8EDF4] rounded-[3px] cursor-pointer"
         >
           <RefreshCw className="w-3 h-3" />
           <span>Retry</span>
@@ -45,7 +45,7 @@ export const ApiErrorBanner: React.FC<ApiErrorBannerProps> = ({
           href={externalUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-mono bg-[#080A09] border border-[#1F2A23] hover:border-[#45D6FF]/50 text-[#45D6FF] rounded-[3px]"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-mono bg-[#0D1015] border border-[#222B38] hover:border-[#45D6FF]/50 text-[#45D6FF] rounded-[3px]"
         >
           <span>{externalLabel}</span>
           <ExternalLink className="w-3 h-3" />

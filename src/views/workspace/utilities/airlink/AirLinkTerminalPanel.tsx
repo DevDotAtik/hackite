@@ -193,7 +193,7 @@ export const AirLinkTerminalPanel: React.FC = () => {
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-4">
-      <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-3 sm:p-4 space-y-3 shrink-0">
+      <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-3 sm:p-4 space-y-3 shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -201,8 +201,8 @@ export const AirLinkTerminalPanel: React.FC = () => {
               onClick={() => setMode('interactive')}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono rounded-[3px] border cursor-pointer ${
                 mode === 'interactive'
-                  ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/15 text-[#A3FF6F]'
-                  : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+                  ? 'border-[#34D399]/60 bg-[#34D399]/15 text-[#34D399]'
+                  : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
               }`}
             >
               <Terminal className="w-3.5 h-3.5" />
@@ -213,8 +213,8 @@ export const AirLinkTerminalPanel: React.FC = () => {
               onClick={() => setMode('runner')}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono rounded-[3px] border cursor-pointer ${
                 mode === 'runner'
-                  ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/15 text-[#A3FF6F]'
-                  : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+                  ? 'border-[#34D399]/60 bg-[#34D399]/15 text-[#34D399]'
+                  : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
               }`}
             >
               <Play className="w-3.5 h-3.5" />
@@ -229,7 +229,7 @@ export const AirLinkTerminalPanel: React.FC = () => {
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono rounded-[3px] border cursor-pointer ${
                 mode === 'ssh'
                   ? 'border-[#45D6FF]/60 bg-[#45D6FF]/15 text-[#45D6FF]'
-                  : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+                  : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
               }`}
             >
               <Server className="w-3.5 h-3.5" />
@@ -255,15 +255,15 @@ export const AirLinkTerminalPanel: React.FC = () => {
                   type="button"
                   disabled={!isAttached || busy}
                   onClick={() => void execute(p.cmd)}
-                  className="px-2 py-1 text-[10px] font-mono rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[#45D6FF] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer transition-colors"
+                  className="px-2 py-1 text-[10px] font-mono rounded-[2px] border border-[#222B38] bg-[#0D1015] text-[#45D6FF] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer transition-colors"
                 >
                   {p.label}
                 </button>
               ))}
             </div>
 
-            <div className="flex items-center gap-2 bg-[#030404] border border-[#1F2A23] focus-within:border-[#A3FF6F]/60 rounded-[3px] px-3 py-2">
-              <span className="text-xs font-mono text-[#A3FF6F] shrink-0">
+            <div className="flex items-center gap-2 bg-[#07080B] border border-[#222B38] focus-within:border-[#34D399]/60 rounded-[3px] px-3 py-2">
+              <span className="text-xs font-mono text-[#34D399] shrink-0">
                 android@{(device?.model || 'device').toLowerCase().replace(/\s+/g, '-')}:~$
               </span>
               <input
@@ -277,13 +277,13 @@ export const AirLinkTerminalPanel: React.FC = () => {
                     ? 'Enter Android shell command (e.g. getprop, df -h, ls /sdcard)...'
                     : 'Attach an online Android device to run commands'
                 }
-                className="flex-1 bg-transparent text-xs font-mono text-[#E6F0E8] focus:outline-none disabled:opacity-50"
+                className="flex-1 bg-transparent text-xs font-mono text-[#E8EDF4] focus:outline-none disabled:opacity-50"
               />
               <button
                 type="button"
                 disabled={!isAttached || busy || !cmdInput.trim()}
                 onClick={() => void execute(cmdInput)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-[2px] bg-[#A3FF6F] text-[#030404] font-semibold hover:bg-[#b8ff91] disabled:opacity-40 cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-[2px] bg-[#34D399] text-[#07080B] font-semibold hover:bg-[#6EE7B7] disabled:opacity-40 cursor-pointer shrink-0"
               >
                 {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Play className="w-3 h-3" />}
                 <span>Run</span>
@@ -295,15 +295,15 @@ export const AirLinkTerminalPanel: React.FC = () => {
 
       {/* MODE 1: INTERACTIVE PERSISTENT SHELL OVER INTERNET */}
       {mode === 'interactive' && (
-        <div className="flex-1 min-h-0 flex flex-col rounded-[4px] border border-[#1F2A23] bg-[#080A09] overflow-hidden">
-          <div className="px-3.5 py-2 border-b border-[#1F2A23] bg-[#0C100E] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+        <div className="flex-1 min-h-0 flex flex-col rounded-[4px] border border-[#222B38] bg-[#0D1015] overflow-hidden">
+          <div className="px-3.5 py-2 border-b border-[#222B38] bg-[#11151C] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
             <div className="flex items-center gap-2">
               <span
                 className={`w-2 h-2 rounded-full ${
-                  sessionOpen ? 'bg-[#A3FF6F] animate-pulse' : 'bg-[#84958B]'
+                  sessionOpen ? 'bg-[#34D399] animate-pulse' : 'bg-[#8C96A6]'
                 }`}
               />
-              <span className="text-[#E6F0E8]">
+              <span className="text-[#E8EDF4]">
                 {sessionOpen ? 'Persistent Shell Connected (via AirLink Internet Relay)' : 'Persistent Shell Idle'}
               </span>
             </div>
@@ -313,7 +313,7 @@ export const AirLinkTerminalPanel: React.FC = () => {
                   type="button"
                   disabled={!isAttached || sessionBusy}
                   onClick={() => void startSession()}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] rounded-[2px] bg-[#A3FF6F] text-[#030404] font-semibold disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] rounded-[2px] bg-[#34D399] text-[#07080B] font-semibold disabled:opacity-40 cursor-pointer"
                 >
                   {sessionBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Play className="w-3 h-3" />}
                   <span>Start Session</span>
@@ -330,7 +330,7 @@ export const AirLinkTerminalPanel: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void stopSession()}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] rounded-[2px] bg-[#FF6B6B] text-[#030404] font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] rounded-[2px] bg-[#FF6B6B] text-[#07080B] font-semibold cursor-pointer"
                   >
                     <Square className="w-3 h-3" />
                     <span>Close</span>
@@ -341,16 +341,15 @@ export const AirLinkTerminalPanel: React.FC = () => {
                 type="button"
                 onClick={() => setSessionOutput('')}
                 title="Clear terminal output"
-                className="p-1 rounded-[2px] border border-[#1F2A23] text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
+                className="p-1 rounded-[2px] border border-[#222B38] text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
 
-          <pre className="flex-1 min-h-[260px] max-h-[520px] overflow-auto p-3.5 font-mono text-xs text-[#E6F0E8] whitespace-pre-wrap break-words bg-[#030404]">
-            {sessionOutput ||
-              'Click "Start Session" to open a persistent /system/bin/sh shell over the Internet (no LAN or port forwarding needed). Working directory (cd) and environment variables persist across commands.'}
+          <pre className="flex-1 min-h-[260px] max-h-[520px] overflow-auto p-3.5 font-mono text-xs text-[#E8EDF4] whitespace-pre-wrap break-words bg-[#07080B]">
+            {sessionOutput || 'Interactive /system/bin/sh relay session idle.'}
             <div ref={outputEndRef} />
           </pre>
 
@@ -359,21 +358,21 @@ export const AirLinkTerminalPanel: React.FC = () => {
               e.preventDefault();
               if (interactiveInput.trim()) void sendInteractive(interactiveInput, true);
             }}
-            className="flex items-center gap-2 px-3 py-2 border-t border-[#1F2A23] bg-[#0C100E]"
+            className="flex items-center gap-2 px-3 py-2 border-t border-[#222B38] bg-[#11151C]"
           >
-            <span className="text-xs font-mono text-[#A3FF6F]">$</span>
+            <span className="text-xs font-mono text-[#34D399]">$</span>
             <input
               type="text"
               value={interactiveInput}
               onChange={(e) => setInteractiveInput(e.target.value)}
               disabled={!sessionOpen}
               placeholder={sessionOpen ? 'Type shell command and press Enter...' : 'Start session first...'}
-              className="flex-1 bg-transparent text-xs font-mono text-[#E6F0E8] focus:outline-none disabled:opacity-40"
+              className="flex-1 bg-transparent text-xs font-mono text-[#E8EDF4] focus:outline-none disabled:opacity-40"
             />
             <button
               type="submit"
               disabled={!sessionOpen || !interactiveInput.trim()}
-              className="px-2.5 py-1 text-[11px] font-mono rounded-[2px] bg-[#A3FF6F] text-[#030404] font-semibold disabled:opacity-40 cursor-pointer"
+              className="px-2.5 py-1 text-[11px] font-mono rounded-[2px] bg-[#34D399] text-[#07080B] font-semibold disabled:opacity-40 cursor-pointer"
             >
               Send
             </button>
@@ -385,19 +384,19 @@ export const AirLinkTerminalPanel: React.FC = () => {
       {mode === 'runner' && (
         <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-0.5">
           {commandLogs.length === 0 ? (
-            <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-8 text-center text-xs font-mono text-[#84958B]">
-              No commands executed yet. Use the prompt or a preset above — every command and output is saved in MongoDB.
+            <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-8 text-center text-xs font-mono text-[#8C96A6]">
+              No commands logged
             </div>
           ) : (
             commandLogs.map((entry, idx) => (
               <div
                 key={entry.id || `${entry.ts}-${idx}`}
-                className="rounded-[4px] border border-[#1F2A23] bg-[#080A09] overflow-hidden"
+                className="rounded-[4px] border border-[#222B38] bg-[#0D1015] overflow-hidden"
               >
-                <div className="px-3.5 py-2 border-b border-[#1F2A23] bg-[#0C100E] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                <div className="px-3.5 py-2 border-b border-[#222B38] bg-[#11151C] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[#A3FF6F]">$</span>
-                    <code className="text-[#E6F0E8] break-all">{entry.command}</code>
+                    <span className="text-[#34D399]">$</span>
+                    <code className="text-[#E8EDF4] break-all">{entry.command}</code>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span
@@ -409,12 +408,12 @@ export const AirLinkTerminalPanel: React.FC = () => {
                     >
                       EXIT {entry.exitCode}
                     </span>
-                    <span className="text-[10px] text-[#84958B]">{entry.durationMs}ms</span>
-                    <span className="text-[10px] text-[#84958B]">{formatTime(entry.ts)}</span>
+                    <span className="text-[10px] text-[#8C96A6]">{entry.durationMs}ms</span>
+                    <span className="text-[10px] text-[#8C96A6]">{formatTime(entry.ts)}</span>
                     <CopyButton value={`${entry.stdout}${entry.stderr ? `\n${entry.stderr}` : ''}`} />
                   </div>
                 </div>
-                <pre className="p-3.5 text-[11px] font-mono text-[#E6F0E8] whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
+                <pre className="p-3.5 text-[11px] font-mono text-[#E8EDF4] whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
                   {entry.stdout || '(no stdout)'}
                 </pre>
                 {entry.stderr && (
@@ -430,9 +429,9 @@ export const AirLinkTerminalPanel: React.FC = () => {
 
       {/* MODE 3: SSH / TERMUX SERVER STATUS */}
       {mode === 'ssh' && (
-        <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-4 font-mono text-xs">
+        <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-4 font-mono text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-[#E6F0E8] font-semibold">
+            <div className="text-[#E8EDF4] font-semibold">
               Phone SSH Daemon (Termux / Local SSH) &amp; Internet Shell
             </div>
             <div className="flex items-center gap-2">
@@ -440,13 +439,13 @@ export const AirLinkTerminalPanel: React.FC = () => {
                 type="number"
                 value={sshPort}
                 onChange={(e) => setSshPort(Number(e.target.value) || 8022)}
-                className="w-20 bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2 py-1 text-xs text-[#E6F0E8]"
+                className="w-20 bg-[#07080B] border border-[#222B38] rounded-[3px] px-2 py-1 text-xs text-[#E8EDF4]"
               />
               <button
                 type="button"
                 disabled={!isAttached || sshBusy}
                 onClick={() => void checkSshStatus()}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#45D6FF] cursor-pointer disabled:opacity-40"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#45D6FF] cursor-pointer disabled:opacity-40"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${sshBusy ? 'animate-spin' : ''}`} />
                 <span>Probe SSH</span>
@@ -455,7 +454,7 @@ export const AirLinkTerminalPanel: React.FC = () => {
                 type="button"
                 disabled={!isAttached}
                 onClick={() => void handleLaunchTermux()}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-[#A3FF6F]/40 bg-[#A3FF6F]/10 text-[#A3FF6F] cursor-pointer disabled:opacity-40"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399] cursor-pointer disabled:opacity-40"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Launch Termux</span>
@@ -465,28 +464,28 @@ export const AirLinkTerminalPanel: React.FC = () => {
 
           {sshStatus && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div className="p-3 rounded-[3px] border border-[#1F2A23] bg-[#080A09]">
-                <div className="text-[10px] text-[#84958B] uppercase">SSH Listener</div>
-                <div className={sshStatus.listening ? 'text-[#A3FF6F] font-semibold mt-1' : 'text-[#F5C451] mt-1'}>
+              <div className="p-3 rounded-[3px] border border-[#222B38] bg-[#0D1015]">
+                <div className="text-[10px] text-[#8C96A6] uppercase">SSH Listener</div>
+                <div className={sshStatus.listening ? 'text-[#34D399] font-semibold mt-1' : 'text-[#F5C451] mt-1'}>
                   {sshStatus.listening ? `ACTIVE (ports: ${sshStatus.openPorts.join(', ')})` : 'Not Listening'}
                 </div>
               </div>
-              <div className="p-3 rounded-[3px] border border-[#1F2A23] bg-[#080A09]">
-                <div className="text-[10px] text-[#84958B] uppercase">Termux App</div>
-                <div className={sshStatus.termuxInstalled ? 'text-[#A3FF6F] font-semibold mt-1' : 'text-[#84958B] mt-1'}>
+              <div className="p-3 rounded-[3px] border border-[#222B38] bg-[#0D1015]">
+                <div className="text-[10px] text-[#8C96A6] uppercase">Termux App</div>
+                <div className={sshStatus.termuxInstalled ? 'text-[#34D399] font-semibold mt-1' : 'text-[#8C96A6] mt-1'}>
                   {sshStatus.termuxInstalled ? 'Installed (com.termux)' : 'Not Installed'}
                 </div>
               </div>
-              <div className="p-3 rounded-[3px] border border-[#1F2A23] bg-[#080A09]">
-                <div className="text-[10px] text-[#84958B] uppercase">Internet Relay Shell</div>
+              <div className="p-3 rounded-[3px] border border-[#222B38] bg-[#0D1015]">
+                <div className="text-[10px] text-[#8C96A6] uppercase">Internet Relay Shell</div>
                 <div className="text-[#45D6FF] font-semibold mt-1">Ready (No LAN Required)</div>
               </div>
             </div>
           )}
 
-          <div className="p-3 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[11px] text-[#84958B] space-y-1.5">
-            <div className="text-[#E6F0E8]">How to use over the Internet without LAN:</div>
-            <div>1. Use <span className="text-[#A3FF6F]">Interactive Shell (Internet)</span> tab above for a persistent remote shell directly through AirLink&apos;s WSS relay — works on 4G/5G/any Wi-Fi with zero extra apps.</div>
+          <div className="p-3 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[11px] text-[#8C96A6] space-y-1.5">
+            <div className="text-[#E8EDF4]">How to use over the Internet without LAN:</div>
+            <div>1. Use <span className="text-[#34D399]">Interactive Shell (Internet)</span> tab above for a persistent remote shell directly through AirLink&apos;s WSS relay — works on 4G/5G/any Wi-Fi with zero extra apps.</div>
             <div>2. If you want a full Linux/SSH environment in Termux on the phone, open Termux and run: <code className="text-[#45D6FF]">pkg install openssh &amp;&amp; sshd</code> (listens on port 8022).</div>
           </div>
         </div>

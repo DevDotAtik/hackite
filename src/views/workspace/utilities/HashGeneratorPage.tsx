@@ -159,7 +159,7 @@ export const HashGeneratorPage: React.FC = () => {
     >
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex bg-[#080A09] border border-[#1F2A23] rounded-[3px] p-0.5 font-mono text-xs">
+          <div className="inline-flex bg-[#0D1015] border border-[#222B38] rounded-[3px] p-0.5 font-mono text-xs">
             {(
               [
                 ['text', 'Text Input'],
@@ -172,7 +172,7 @@ export const HashGeneratorPage: React.FC = () => {
                 type="button"
                 onClick={() => setSourceTab(k)}
                 className={`px-3 py-1.5 rounded-[2px] cursor-pointer ${
-                  sourceTab === k ? 'bg-[#121815] text-[#A3FF6F] border border-[#1F2A23]' : 'text-[#84958B] border border-transparent'
+                  sourceTab === k ? 'bg-[#171D26] text-[#34D399] border border-[#222B38]' : 'text-[#8C96A6] border border-transparent'
                 }`}
               >
                 {lbl}
@@ -184,7 +184,7 @@ export const HashGeneratorPage: React.FC = () => {
             type="button"
             onClick={() => setUppercase((v) => !v)}
             className={`px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border cursor-pointer ${
-              uppercase ? 'bg-[#121815] border-[#45D6FF]/50 text-[#45D6FF]' : 'bg-[#080A09] border-[#1F2A23] text-[#84958B]'
+              uppercase ? 'bg-[#171D26] border-[#45D6FF]/50 text-[#45D6FF]' : 'bg-[#0D1015] border-[#222B38] text-[#8C96A6]'
             }`}
           >
             {uppercase ? 'UPPERCASE' : 'lowercase'}
@@ -200,7 +200,7 @@ export const HashGeneratorPage: React.FC = () => {
               if (f) void hashFile(f);
             }}
             onClick={() => fileInputRef.current?.click()}
-            className="bg-[#0C100E] border-2 border-dashed border-[#1F2A23] hover:border-[#A3FF6F]/55 rounded-[4px] p-8 text-center cursor-pointer transition-colors space-y-2"
+            className="bg-[#11151C] border-2 border-dashed border-[#222B38] hover:border-[#34D399]/55 rounded-[4px] p-8 text-center cursor-pointer transition-colors space-y-2"
           >
             <input
               ref={fileInputRef}
@@ -211,26 +211,26 @@ export const HashGeneratorPage: React.FC = () => {
                 if (f) void hashFile(f);
               }}
             />
-            <FileUp className="w-6 h-6 mx-auto text-[#A3FF6F]" />
-            <div className="text-sm font-mono text-[#E6F0E8]">
+            <FileUp className="w-6 h-6 mx-auto text-[#34D399]" />
+            <div className="text-sm font-mono text-[#E8EDF4]">
               {fileHashing
                 ? `Hashing ${fileMeta?.name}...`
                 : fileMeta
                 ? `${fileMeta.name} (${fileMeta.size.toLocaleString()} bytes) — drop another to replace`
                 : 'Drop any file here or click to browse (max 50 MB)'}
             </div>
-            <p className="text-xs text-[#84958B]">
+            <p className="text-xs text-[#8C96A6]">
               100% offline in browser RAM — your file is never uploaded anywhere.
             </p>
           </div>
         ) : (
-          <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-3">
+          <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-3">
             <textarea
               rows={4}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Enter UTF-8 plaintext payload..."
-              className="w-full bg-[#030404] border border-[#1F2A23] focus:border-[#A3FF6F]/60 rounded-[3px] p-3 text-sm font-mono text-[#E6F0E8]"
+              className="w-full bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] p-3 text-sm font-mono text-[#E8EDF4]"
             />
             {sourceTab === 'hmac' && (
               <input
@@ -238,7 +238,7 @@ export const HashGeneratorPage: React.FC = () => {
                 value={hmacSecret}
                 onChange={(e) => setHmacSecret(e.target.value)}
                 placeholder="HMAC secret key (e.g. webhook-signing-secret)"
-                className="w-full bg-[#030404] border border-[#1F2A23] focus:border-[#45D6FF]/60 rounded-[3px] px-3 py-2 text-xs font-mono text-[#45D6FF]"
+                className="w-full bg-[#07080B] border border-[#222B38] focus:border-[#45D6FF]/60 rounded-[3px] px-3 py-2 text-xs font-mono text-[#45D6FF]"
               />
             )}
           </div>
@@ -251,10 +251,10 @@ export const HashGeneratorPage: React.FC = () => {
                 ['HMAC-SHA256', uppercase ? hmac256.toUpperCase() : hmac256],
                 ['HMAC-SHA512', uppercase ? hmac512.toUpperCase() : hmac512],
               ].map(([name, val]) => (
-                <div key={name} className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-3.5 flex items-center justify-between gap-3">
+                <div key={name} className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-3.5 flex items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="text-[10px] font-mono text-[#45D6FF] font-semibold">{name}</div>
-                    <div className="font-mono text-xs text-[#E6F0E8] break-all mt-1 select-all">{val}</div>
+                    <div className="font-mono text-xs text-[#E8EDF4] break-all mt-1 select-all">{val}</div>
                   </div>
                   <CopyButton value={val} label="Copy" size="sm" />
                 </div>
@@ -276,23 +276,23 @@ export const HashGeneratorPage: React.FC = () => {
               return (
                 <div
                   key={alg.id}
-                  className={`bg-[#0C100E] border rounded-[4px] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                    isMatch ? 'border-[#A3FF6F] bg-[#A3FF6F]/5' : 'border-[#1F2A23]'
+                  className={`bg-[#11151C] border rounded-[4px] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    isMatch ? 'border-[#34D399] bg-[#34D399]/5' : 'border-[#222B38]'
                   }`}
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2 font-mono text-[10px]">
-                      <span className="font-semibold text-[#A3FF6F]">{alg.id}</span>
-                      <span className="text-[#84958B]">{alg.bits}</span>
-                      <span className="text-[#1F2A23]">·</span>
-                      <span className="text-[#84958B]">{alg.note}</span>
+                      <span className="font-semibold text-[#34D399]">{alg.id}</span>
+                      <span className="text-[#8C96A6]">{alg.bits}</span>
+                      <span className="text-[#222B38]">·</span>
+                      <span className="text-[#8C96A6]">{alg.note}</span>
                       {isMatch && (
-                        <span className="px-1.5 py-0.5 rounded-[2px] bg-[#A3FF6F]/15 text-[#A3FF6F] border border-[#A3FF6F]/40">
+                        <span className="px-1.5 py-0.5 rounded-[2px] bg-[#34D399]/15 text-[#34D399] border border-[#34D399]/40">
                           VERIFIED MATCH
                         </span>
                       )}
                     </div>
-                    <div className="font-mono text-xs text-[#E6F0E8] break-all select-all">{formatted}</div>
+                    <div className="font-mono text-xs text-[#E8EDF4] break-all select-all">{formatted}</div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
                     {alg.id === 'SHA-256' && sourceTab === 'file' && (
@@ -300,7 +300,7 @@ export const HashGeneratorPage: React.FC = () => {
                         href={`https://www.virustotal.com/gui/file/${raw}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-2 py-1.5 text-[10px] font-mono bg-[#080A09] border border-[#1F2A23] text-[#45D6FF] hover:border-[#45D6FF]/50 rounded-[3px]"
+                        className="px-2 py-1.5 text-[10px] font-mono bg-[#0D1015] border border-[#222B38] text-[#45D6FF] hover:border-[#45D6FF]/50 rounded-[3px]"
                       >
                         VT Lookup ↗
                       </a>
@@ -314,16 +314,16 @@ export const HashGeneratorPage: React.FC = () => {
         ) : null}
 
         {sourceTab !== 'hmac' && (
-          <div className="bg-[#080A09] border border-[#1F2A23] rounded-[4px] p-4 space-y-2">
+          <div className="bg-[#0D1015] border border-[#222B38] rounded-[4px] p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
+              <label className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6]">
                 Verify Expected Checksum
               </label>
               {normalizedCompare && (
                 <span
                   className={`text-[10px] font-mono px-2 py-0.5 rounded-[2px] border ${
                     matchedAlg
-                      ? 'text-[#A3FF6F] border-[#A3FF6F]/40 bg-[#A3FF6F]/10'
+                      ? 'text-[#34D399] border-[#34D399]/40 bg-[#34D399]/10'
                       : 'text-[#FF5555] border-[#FF5555]/40 bg-[#FF5555]/10'
                   }`}
                 >
@@ -336,7 +336,7 @@ export const HashGeneratorPage: React.FC = () => {
               value={compareHash}
               onChange={(e) => setCompareHash(e.target.value)}
               placeholder="Paste expected MD5 / SHA-1 / SHA-256 / SHA-512 hash..."
-              className="w-full bg-[#030404] border border-[#1F2A23] rounded-[3px] px-3 py-2 text-xs font-mono text-[#E6F0E8]"
+              className="w-full bg-[#07080B] border border-[#222B38] rounded-[3px] px-3 py-2 text-xs font-mono text-[#E8EDF4]"
             />
           </div>
         )}

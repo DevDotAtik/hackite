@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowUpDown,
   Clock,
+  MessageSquare,
   Phone,
   PhoneIncoming,
   PhoneMissed,
@@ -13,11 +14,13 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Send,
   Users,
   X,
 } from 'lucide-react';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { useAirLink } from '@/context/AirLinkContext';
+import { useWorkbench } from '@/context/WorkbenchContext';
 import type { CallLogEntry, CallLogType } from '@/lib/deviceLink/protocol';
 import { AirLinkDateDeleteControl } from './AirLinkDateDeleteControl';
 import { formatDateTime, formatTime } from './airlinkHelpers';
@@ -77,20 +80,23 @@ function callTypeBadge(type: CallLogType): {
     default:
       return {
         label: type.toUpperCase(),
-        tone: 'border-[#1F2A23] bg-[#080A09] text-[#84958B]',
+        tone: 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]',
         Icon: Phone,
       };
   }
 }
 
 export const AirLinkCallLogsPanel: React.FC = () => {
+  const { pushToast } = useWorkbench();
   const {
+    client,
     connState,
     callLogs,
     callLogsBusy,
     attachedDeviceId,
     selectedDeviceId,
     loadCallLogs,
+    setErrorBanner,
   } = useAirLink();
 
   const [filterKind, setFilterKind] = useState<CallFilterKind>('all');
@@ -100,9 +106,52 @@ export const AirLinkCallLogsPanel: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const [dialInput, setDialInput] = useState('');
+  const [smsOpen, setSmsOpen] = useState(false);
+  const [smsText, setSmsText] = useState('');
+  const [commsBusy, setCommsBusy] = useState(false);
 
   const isAttached = connState === 'paired';
   const targetDeviceId = attachedDeviceId || selectedDeviceId;
+
+  const triggerCall = async (number: string) => {
+    const clean = number.trim();
+    if (!client || !isAttached || !clean || commsBusy) return;
+    setCommsBusy(true);
+    setErrorBanner(null);
+    try {
+      const res = await client.call<{ message?: string }>('calls.dial', {
+        number: clean,
+        directCall: true,
+      });
+      pushToast(res?.message || `Dialing ${clean}`, 'success');
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to initiate call');
+    } finally {
+      setCommsBusy(false);
+    }
+  };
+
+  const triggerSms = async (number: string, text: string) => {
+    const cleanNum = number.trim();
+    const cleanMsg = text.trim();
+    if (!client || !isAttached || !cleanNum || !cleanMsg || commsBusy) return;
+    setCommsBusy(true);
+    setErrorBanner(null);
+    try {
+      const res = await client.call<{ sent?: boolean; message?: string }>('sms.send', {
+        number: cleanNum,
+        message: cleanMsg,
+      });
+      pushToast(res?.message || `SMS sent to ${cleanNum}`, res?.sent ? 'success' : 'info');
+      setSmsText('');
+      setSmsOpen(false);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to send SMS');
+    } finally {
+      setCommsBusy(false);
+    }
+  };
 
   const callerStats = useMemo(() => {
     const map = new Map<
@@ -278,24 +327,24 @@ export const AirLinkCallLogsPanel: React.FC = () => {
         onClick={() => handleSelectCall(entry.id)}
         className={`w-full text-left p-2.5 sm:p-3 rounded-[4px] border transition-colors cursor-pointer space-y-1.5 ${
           active
-            ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/10'
-            : 'border-[#1F2A23] bg-[#080A09] hover:border-[#45D6FF]/40'
+            ? 'border-[#34D399]/60 bg-[#34D399]/10'
+            : 'border-[#222B38] bg-[#0D1015] hover:border-[#45D6FF]/40'
         }`}
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
-            <TypeIcon className="w-3.5 h-3.5 shrink-0 text-[#84958B]" />
-            <span className="text-xs font-semibold text-[#E6F0E8] truncate">{label}</span>
+            <TypeIcon className="w-3.5 h-3.5 shrink-0 text-[#8C96A6]" />
+            <span className="text-xs font-semibold text-[#E8EDF4] truncate">{label}</span>
             <span className={`px-1.5 py-0.2 text-[9px] font-mono rounded-[2px] border shrink-0 ${badge.tone}`}>
               {badge.label}
             </span>
           </div>
-          <span className="text-[10px] font-mono text-[#84958B] shrink-0">{formatTime(entry.date)}</span>
+          <span className="text-[10px] font-mono text-[#8C96A6] shrink-0">{formatTime(entry.date)}</span>
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#84958B]">
+        <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#8C96A6]">
           <span className="truncate">{entry.number}</span>
-          <span className="inline-flex items-center gap-1 text-[#A3FF6F] shrink-0">
+          <span className="inline-flex items-center gap-1 text-[#34D399] shrink-0">
             <Clock className="w-3 h-3" />
             {formatCallDuration(entry.durationSec)}
           </span>
@@ -311,7 +360,7 @@ export const AirLinkCallLogsPanel: React.FC = () => {
 
     return (
       <div className="flex-1 flex flex-col min-h-0 overflow-y-auto space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#1F2A23] pb-3">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#222B38] pb-3">
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono rounded-[2px] border ${badge.tone}`}>
@@ -321,28 +370,81 @@ export const AirLinkCallLogsPanel: React.FC = () => {
               {entry.geocodedLocation && (
                 <span className="text-[11px] font-mono text-[#45D6FF]">{entry.geocodedLocation}</span>
               )}
-              <span className="text-[11px] font-mono text-[#84958B]">{formatDateTime(entry.date)}</span>
+              <span className="text-[11px] font-mono text-[#8C96A6]">{formatDateTime(entry.date)}</span>
             </div>
-            <h3 className="text-base font-semibold text-[#E6F0E8] break-words">
+            <h3 className="text-base font-semibold text-[#E8EDF4] break-words">
               {callerDisplay(entry)}
             </h3>
-            <div className="flex items-center gap-2 text-xs font-mono text-[#84958B]">
+            <div className="flex items-center gap-2 text-xs font-mono text-[#8C96A6]">
               <span>{entry.number}</span>
               <CopyButton value={entry.number} />
             </div>
           </div>
 
-          <div className="px-2.5 py-1.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-right font-mono shrink-0">
-            <div className="text-xs font-semibold text-[#A3FF6F]">
-              {formatCallDuration(entry.durationSec)}
-            </div>
-            <div className="text-[10px] text-[#84958B]">
-              {relatedCalls.length} total call{relatedCalls.length === 1 ? '' : 's'} ({formatCallDuration(totalTalkSec)})
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {isAttached && entry.number && entry.number !== 'Unknown' && entry.number !== 'Private / Unknown' && (
+              <>
+                <button
+                  type="button"
+                  disabled={commsBusy}
+                  onClick={() => void triggerCall(entry.number)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] bg-[#34D399] text-[#07080B] font-semibold hover:bg-[#6EE7B7] disabled:opacity-40 cursor-pointer"
+                >
+                  <Phone className="w-3 h-3" />
+                  <span>Call</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDialInput(entry.number);
+                    setSmsOpen((v) => !v);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#45D6FF]/40 bg-[#45D6FF]/10 text-[#45D6FF] hover:bg-[#45D6FF]/20 cursor-pointer"
+                >
+                  <MessageSquare className="w-3 h-3" />
+                  <span>SMS</span>
+                </button>
+              </>
+            )}
+            <div className="px-2.5 py-1.5 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-right font-mono shrink-0">
+              <div className="text-xs font-semibold text-[#34D399]">
+                {formatCallDuration(entry.durationSec)}
+              </div>
+              <div className="text-[10px] text-[#8C96A6]">
+                {relatedCalls.length} total call{relatedCalls.length === 1 ? '' : 's'} ({formatCallDuration(totalTalkSec)})
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
+        {isAttached && smsOpen && dialInput === entry.number && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void triggerSms(entry.number, smsText);
+            }}
+            className="flex items-center gap-2 p-2.5 rounded-[3px] border border-[#45D6FF]/35 bg-[#0D1015]"
+          >
+            <input
+              type="text"
+              value={smsText}
+              onChange={(e) => setSmsText(e.target.value)}
+              placeholder={`Send SMS to ${entry.number}...`}
+              autoFocus
+              className="flex-1 min-w-0 bg-[#07080B] border border-[#222B38] focus:border-[#45D6FF]/60 rounded-[2px] px-2.5 py-1 text-xs font-mono text-[#E8EDF4] focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={commsBusy || !smsText.trim()}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-mono rounded-[2px] bg-[#34D399] text-[#07080B] font-semibold disabled:opacity-40 cursor-pointer"
+            >
+              <Send className="w-3 h-3" />
+              <span>Send</span>
+            </button>
+          </form>
+        )}
+
+        <div className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6]">
           Call Timeline for {callerDisplay(entry)}
         </div>
 
@@ -353,18 +455,18 @@ export const AirLinkCallLogsPanel: React.FC = () => {
             return (
               <div
                 key={`${item.id || item.date}-${idx}`}
-                className={`p-2.5 rounded-[3px] border bg-[#080A09] flex items-center justify-between gap-2 text-xs font-mono ${
-                  item.id === entry.id ? 'border-[#A3FF6F]/50' : 'border-[#1F2A23]'
+                className={`p-2.5 rounded-[3px] border bg-[#0D1015] flex items-center justify-between gap-2 text-xs font-mono ${
+                  item.id === entry.id ? 'border-[#34D399]/50' : 'border-[#222B38]'
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <Icon className="w-3.5 h-3.5 shrink-0 text-[#84958B]" />
+                  <Icon className="w-3.5 h-3.5 shrink-0 text-[#8C96A6]" />
                   <span className={`px-1.5 py-0.2 text-[9px] rounded-[2px] border ${b.tone}`}>
                     {b.label}
                   </span>
-                  <span className="text-[#E6F0E8] truncate">{formatDateTime(item.date)}</span>
+                  <span className="text-[#E8EDF4] truncate">{formatDateTime(item.date)}</span>
                 </div>
-                <span className="text-[#A3FF6F] shrink-0">{formatCallDuration(item.durationSec)}</span>
+                <span className="text-[#34D399] shrink-0">{formatCallDuration(item.durationSec)}</span>
               </div>
             );
           })}
@@ -376,7 +478,7 @@ export const AirLinkCallLogsPanel: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col gap-3 min-h-0">
       {/* Toolbar */}
-      <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-3 space-y-2.5 shrink-0">
+      <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-3 space-y-2.5 shrink-0">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {(
@@ -394,8 +496,8 @@ export const AirLinkCallLogsPanel: React.FC = () => {
                 onClick={() => setFilterKind(tab.id)}
                 className={`px-2.5 py-1 text-[11px] font-mono rounded-[3px] border cursor-pointer ${
                   filterKind === tab.id
-                    ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/15 text-[#A3FF6F]'
-                    : 'border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8]'
+                    ? 'border-[#34D399]/60 bg-[#34D399]/15 text-[#34D399]'
+                    : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4]'
                 }`}
               >
                 {tab.label}
@@ -405,37 +507,37 @@ export const AirLinkCallLogsPanel: React.FC = () => {
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 sm:w-52 sm:flex-none">
-              <Search className="w-3.5 h-3.5 text-[#84958B] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#8C96A6] absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search contact, number, region..."
-                className="w-full bg-[#030404] border border-[#1F2A23] focus:border-[#A3FF6F]/60 rounded-[3px] pl-8 pr-7 py-1.5 text-xs font-mono text-[#E6F0E8]"
+                className="w-full bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] pl-8 pr-7 py-1.5 text-xs font-mono text-[#E8EDF4]"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </button>
               )}
             </div>
 
-            <label className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[11px] font-mono text-[#84958B]">
+            <label className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[11px] font-mono text-[#8C96A6]">
               <ArrowUpDown className="w-3 h-3 text-[#45D6FF]" />
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as CallSortMode)}
-                className="bg-transparent text-[#E6F0E8] focus:outline-none cursor-pointer"
+                className="bg-transparent text-[#E8EDF4] focus:outline-none cursor-pointer"
               >
-                <option value="newest" className="bg-[#080A09]">Newest First</option>
-                <option value="oldest" className="bg-[#080A09]">Oldest First</option>
-                <option value="duration_desc" className="bg-[#080A09]">Longest Duration</option>
-                <option value="frequent" className="bg-[#080A09]">Most Frequent</option>
-                <option value="caller_asc" className="bg-[#080A09]">Caller A–Z</option>
+                <option value="newest" className="bg-[#0D1015]">Newest First</option>
+                <option value="oldest" className="bg-[#0D1015]">Oldest First</option>
+                <option value="duration_desc" className="bg-[#0D1015]">Longest Duration</option>
+                <option value="frequent" className="bg-[#0D1015]">Most Frequent</option>
+                <option value="caller_asc" className="bg-[#0D1015]">Caller A–Z</option>
               </select>
             </label>
 
@@ -445,7 +547,7 @@ export const AirLinkCallLogsPanel: React.FC = () => {
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border cursor-pointer ${
                 groupByCaller
                   ? 'border-[#45D6FF]/60 bg-[#45D6FF]/15 text-[#45D6FF]'
-                  : 'border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8]'
+                  : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4]'
               }`}
             >
               <Users className="w-3 h-3" />
@@ -456,7 +558,7 @@ export const AirLinkCallLogsPanel: React.FC = () => {
               type="button"
               onClick={() => void loadCallLogs(200, false)}
               disabled={!isAttached || callLogsBusy}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#A3FF6F] hover:border-[#A3FF6F]/50 disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#34D399] hover:border-[#34D399]/50 disabled:opacity-40 cursor-pointer"
             >
               <RefreshCw className={`w-3 h-3 ${callLogsBusy ? 'animate-spin' : ''}`} />
               <span>{callLogsBusy ? 'Syncing...' : 'Sync Phone'}</span>
@@ -472,10 +574,66 @@ export const AirLinkCallLogsPanel: React.FC = () => {
           </div>
         </div>
 
+        {/* Quick Dialer & SMS Composer */}
+        {isAttached && (
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#222B38]/70">
+            <input
+              type="tel"
+              value={dialInput}
+              onChange={(e) => setDialInput(e.target.value)}
+              placeholder="Dial or SMS phone number..."
+              className="w-48 sm:w-56 bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] px-2.5 py-1 text-xs font-mono text-[#E8EDF4]"
+            />
+            <button
+              type="button"
+              disabled={commsBusy || !dialInput.trim()}
+              onClick={() => void triggerCall(dialInput)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-[3px] bg-[#34D399] text-[#07080B] font-semibold hover:bg-[#6EE7B7] disabled:opacity-40 cursor-pointer"
+            >
+              <Phone className="w-3 h-3" />
+              <span>Call</span>
+            </button>
+            <button
+              type="button"
+              disabled={!dialInput.trim()}
+              onClick={() => setSmsOpen((v) => !v)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#45D6FF]/40 bg-[#45D6FF]/10 text-[#45D6FF] hover:bg-[#45D6FF]/20 disabled:opacity-40 cursor-pointer"
+            >
+              <MessageSquare className="w-3 h-3" />
+              <span>SMS</span>
+            </button>
+            {smsOpen && dialInput.trim() && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void triggerSms(dialInput, smsText);
+                }}
+                className="flex-1 min-w-[220px] flex items-center gap-1.5"
+              >
+                <input
+                  type="text"
+                  value={smsText}
+                  onChange={(e) => setSmsText(e.target.value)}
+                  placeholder={`SMS to ${dialInput}...`}
+                  className="flex-1 bg-[#07080B] border border-[#222B38] focus:border-[#45D6FF]/60 rounded-[3px] px-2.5 py-1 text-xs font-mono text-[#E8EDF4]"
+                />
+                <button
+                  type="submit"
+                  disabled={commsBusy || !smsText.trim()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-[3px] bg-[#34D399] text-[#07080B] font-semibold disabled:opacity-40 cursor-pointer"
+                >
+                  <Send className="w-3 h-3" />
+                  <span>Send</span>
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+
         {/* Caller / Contact Filter Strip */}
         {callerStats.length > 0 && (
-          <div className="flex items-center gap-1.5 pt-2 border-t border-[#1F2A23]/70 overflow-x-auto pb-0.5">
-            <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#84958B] uppercase tracking-wider shrink-0 mr-1">
+          <div className="flex items-center gap-1.5 pt-2 border-t border-[#222B38]/70 overflow-x-auto pb-0.5">
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#8C96A6] uppercase tracking-wider shrink-0 mr-1">
               <Phone className="w-3 h-3 text-[#45D6FF]" />
               Callers ({callerStats.length}):
             </span>
@@ -484,8 +642,8 @@ export const AirLinkCallLogsPanel: React.FC = () => {
               onClick={() => setSelectedCaller('all')}
               className={`px-2 py-0.5 text-[10px] font-mono rounded-[2px] border whitespace-nowrap cursor-pointer shrink-0 ${
                 selectedCaller === 'all'
-                  ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/15 text-[#A3FF6F]'
-                  : 'border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8]'
+                  ? 'border-[#34D399]/60 bg-[#34D399]/15 text-[#34D399]'
+                  : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4]'
               }`}
             >
               All ({callLogs.length})
@@ -500,7 +658,7 @@ export const AirLinkCallLogsPanel: React.FC = () => {
                   className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono rounded-[2px] border whitespace-nowrap cursor-pointer shrink-0 ${
                     active
                       ? 'border-[#45D6FF]/60 bg-[#45D6FF]/15 text-[#45D6FF]'
-                      : 'border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8]'
+                      : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4]'
                   }`}
                 >
                   <span>{c.label}</span>
@@ -526,13 +684,13 @@ export const AirLinkCallLogsPanel: React.FC = () => {
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
         {/* Call List */}
         <div
-          className={`lg:col-span-5 rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-3 overflow-y-auto space-y-2 min-h-[280px] ${
+          className={`lg:col-span-5 rounded-[4px] border border-[#222B38] bg-[#11151C] p-3 overflow-y-auto space-y-2 min-h-[280px] ${
             mobileDetailOpen ? 'hidden lg:block' : 'block'
           }`}
         >
           {filteredAndSorted.length === 0 ? (
-            <div className="p-8 text-center text-xs font-mono text-[#84958B] space-y-2">
-              <Phone className="w-7 h-7 mx-auto text-[#84958B]/50" />
+            <div className="p-8 text-center text-xs font-mono text-[#8C96A6] space-y-2">
+              <Phone className="w-7 h-7 mx-auto text-[#8C96A6]/50" />
               <p>No call log entries synced yet.</p>
               <p className="text-[11px] opacity-80">
                 Enable &quot;Call Logs &amp; Contacts Sync&quot; in the AirLink Android app, then click Sync Phone.
@@ -543,13 +701,13 @@ export const AirLinkCallLogsPanel: React.FC = () => {
               {groupedByCaller.map((grp) => (
                 <div
                   key={grp.key}
-                  className="rounded-[4px] border border-[#1F2A23] bg-[#060807] overflow-hidden"
+                  className="rounded-[4px] border border-[#222B38] bg-[#090B0F] overflow-hidden"
                 >
-                  <div className="px-3 py-1.5 bg-[#080A09] border-b border-[#1F2A23] flex items-center justify-between gap-2">
+                  <div className="px-3 py-1.5 bg-[#0D1015] border-b border-[#222B38] flex items-center justify-between gap-2">
                     <span className="text-[11px] font-mono font-semibold text-[#45D6FF] truncate">
                       {grp.label}
                     </span>
-                    <span className="text-[10px] font-mono text-[#84958B] shrink-0">
+                    <span className="text-[10px] font-mono text-[#8C96A6] shrink-0">
                       {grp.items.length} calls · {formatCallDuration(grp.totalSec)}
                     </span>
                   </div>
@@ -566,13 +724,13 @@ export const AirLinkCallLogsPanel: React.FC = () => {
 
         {/* Call Inspector */}
         <div
-          className={`lg:col-span-7 rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-3.5 sm:p-4 flex flex-col min-h-[280px] ${
+          className={`lg:col-span-7 rounded-[4px] border border-[#222B38] bg-[#11151C] p-3.5 sm:p-4 flex flex-col min-h-[280px] ${
             mobileDetailOpen ? 'flex' : 'hidden lg:flex'
           }`}
         >
           {selectedCall ? (
             <>
-              <div className="lg:hidden mb-3 pb-2 border-b border-[#1F2A23] flex items-center justify-between">
+              <div className="lg:hidden mb-3 pb-2 border-b border-[#222B38] flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => setMobileDetailOpen(false)}
@@ -581,15 +739,15 @@ export const AirLinkCallLogsPanel: React.FC = () => {
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Call Logs</span>
                 </button>
-                <span className="text-[10px] font-mono text-[#84958B]">
+                <span className="text-[10px] font-mono text-[#8C96A6]">
                   {formatTime(selectedCall.date)}
                 </span>
               </div>
               {renderInspector(selectedCall)}
             </>
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center text-center text-xs font-mono text-[#84958B] gap-2">
-              <Phone className="w-8 h-8 text-[#84958B]/50" />
+            <div className="flex-1 flex flex-col items-center justify-center text-center text-xs font-mono text-[#8C96A6] gap-2">
+              <Phone className="w-8 h-8 text-[#8C96A6]/50" />
               <span>Select any call log entry to view caller details and history</span>
             </div>
           )}

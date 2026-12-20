@@ -18,13 +18,25 @@ export type RpcMethod =
   | 'clipboard.refresh'
   | 'clipboard.set'
   | 'apps.list'
+  | 'apps.inspect'
   | 'apps.launch'
+  | 'apps.open_info'
+  | 'apps.uninstall'
+  | 'apps.install_apk'
   | 'usage.stats'
   | 'notifications.list'
   | 'notifications.dismiss'
   | 'notifications.dismiss_all'
+  | 'notifications.reply'
+  | 'notifications.action'
+  | 'notifications.open'
   | 'calllogs.list'
+  | 'calls.dial'
+  | 'sms.send'
+  | 'sms.list'
   | 'contacts.list'
+  | 'audio.live.start'
+  | 'audio.live.stop'
   | 'audio.start'
   | 'audio.stop'
   | 'audio.record'
@@ -52,7 +64,13 @@ export type RpcMethod =
   | 'settings.set'
   | 'settings.torch'
   | 'settings.buzz'
-  | 'settings.open';
+  | 'settings.open'
+  | 'wifi.scan'
+  | 'wifi.connect'
+  | 'wifi.open_panel'
+  | 'bluetooth.scan'
+  | 'bluetooth.open_panel'
+  | 'sensors.read';
 
 export type DeviceEventName =
   | 'telemetry.update'
@@ -273,6 +291,12 @@ export interface ChatMessageDetail {
   ts: number;
 }
 
+export interface NotificationActionItem {
+  index: number;
+  title: string;
+  hasRemoteInput: boolean;
+}
+
 export interface DeviceNotification {
   key: string;
   packageName: string;
@@ -289,6 +313,9 @@ export interface DeviceNotification {
   textLines?: string[];
   messages?: ChatMessageDetail[];
   actions?: string[];
+  actionItems?: NotificationActionItem[];
+  canReply?: boolean;
+  replyActionTitle?: string;
   postedAt: number;
   ongoing?: boolean;
   deviceId?: string;
@@ -407,8 +434,38 @@ export interface InstalledAppInfo {
   packageName: string;
   label: string;
   versionName: string;
+  versionCode?: number;
   isSystem: boolean;
+  enabled?: boolean;
+  targetSdk?: number;
   firstInstallTime: number;
+  lastUpdateTime?: number;
+  apkSizeBytes?: number;
+}
+
+export interface AppInspectResult extends InstalledAppInfo {
+  minSdk: number;
+  sourceDir: string;
+  dataDir: string;
+  permissions: { name: string; granted: boolean }[];
+}
+
+export interface SmsMessageEntry {
+  id: string;
+  address: string;
+  contactName?: string;
+  body: string;
+  date: number;
+  direction: 'inbox' | 'sent';
+  read: boolean;
+}
+
+export interface SmsListResult {
+  granted: boolean;
+  messages: SmsMessageEntry[];
+  count?: number;
+  note?: string;
+  ts: number;
 }
 
 export interface AudioChunkPayload {
@@ -425,6 +482,65 @@ export interface CameraRecordingInfo {
   sizeBytes: number;
   durationMs: number;
   hasAudio: boolean;
+  ts: number;
+}
+
+export interface WifiNetworkEntry {
+  ssid: string;
+  bssid: string;
+  rssi: number;
+  frequencyMhz: number;
+  channel: number;
+  capabilities: string;
+  security: string;
+}
+
+export interface WifiScanResult {
+  granted: boolean;
+  wifiEnabled?: boolean;
+  locationEnabled?: boolean;
+  note?: string;
+  current?: {
+    ssid: string;
+    bssid: string;
+    rssi: number;
+    frequencyMhz: number;
+    linkSpeedMbps: number;
+  } | null;
+  networks: WifiNetworkEntry[];
+  ts: number;
+}
+
+export interface BluetoothDeviceEntry {
+  name: string;
+  address: string;
+  rssi?: number | null;
+  type: string;
+  bondState: 'paired' | 'pairing' | 'none';
+}
+
+export interface BluetoothScanResult {
+  supported: boolean;
+  enabled: boolean;
+  granted: boolean;
+  adapterName?: string;
+  note?: string;
+  pairedDevices: BluetoothDeviceEntry[];
+  nearbyDevices: BluetoothDeviceEntry[];
+  ts: number;
+}
+
+export interface DeviceSensorReading {
+  type: number;
+  key: string;
+  name: string;
+  vendor: string;
+  values: number[];
+  unit: string;
+}
+
+export interface SensorsReadResult {
+  sensors: DeviceSensorReading[];
   ts: number;
 }
 

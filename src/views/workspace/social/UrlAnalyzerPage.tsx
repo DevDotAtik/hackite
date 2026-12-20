@@ -124,7 +124,7 @@ export const UrlAnalyzerPage: React.FC = () => {
             e.preventDefault();
             runAnalyze();
           }}
-          className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-2.5"
+          className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-2.5"
         >
           <div className="flex flex-col sm:flex-row gap-2.5">
             <input
@@ -132,17 +132,17 @@ export const UrlAnalyzerPage: React.FC = () => {
               value={rawUrl}
               onChange={(e) => setRawUrl(e.target.value)}
               placeholder="Paste raw or defanged URL (hxxps://...[.]...) — parsed offline, never opened"
-              className="flex-1 bg-[#030404] border border-[#1F2A23] focus:border-[#A3FF6F]/60 rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E6F0E8]"
+              className="flex-1 bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E8EDF4]"
             />
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#A3FF6F] hover:bg-[#b8ff8f] text-[#030404] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#34D399] hover:bg-[#6EE7B7] text-[#07080B] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>Analyze URL</span>
             </button>
           </div>
-          <p className="text-[10px] font-mono text-[#84958B]">
+          <p className="text-[10px] font-mono text-[#8C96A6]">
             Offline by default. Optional live check queries ONLY the hostname via Cloudflare 1.1.1.2 malware DNS &amp; RDAP domain age.
           </p>
         </form>
@@ -177,10 +177,10 @@ export const UrlAnalyzerPage: React.FC = () => {
 
         {analysis && analysis.valid && (
           <div className="space-y-4">
-            <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-5 corner-brackets space-y-3">
+            <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-5 corner-brackets space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6]">
                     DEFANGED SAFE REPRESENTATION
                   </span>
                   <div className="flex flex-wrap items-center gap-2 mt-1">
@@ -202,14 +202,14 @@ export const UrlAnalyzerPage: React.FC = () => {
 
                 <div className="flex items-center gap-3 shrink-0 self-start sm:self-auto">
                   <div className="text-right font-mono">
-                    <div className="text-[10px] text-[#84958B]">RISK SCORE</div>
+                    <div className="text-[10px] text-[#8C96A6]">RISK SCORE</div>
                     <div
                       className={`text-xl font-bold tabular-nums ${
                         analysis.verdict === 'HIGH RISK'
                           ? 'text-[#FF5555]'
                           : analysis.verdict === 'SUSPICIOUS'
                           ? 'text-[#F5C451]'
-                          : 'text-[#A3FF6F]'
+                          : 'text-[#34D399]'
                       }`}
                     >
                       {analysis.riskScore}/100
@@ -221,7 +221,7 @@ export const UrlAnalyzerPage: React.FC = () => {
                         ? 'text-[#FF5555] border-[#FF5555]/45 bg-[#FF5555]/10'
                         : analysis.verdict === 'SUSPICIOUS'
                         ? 'text-[#F5C451] border-[#F5C451]/45 bg-[#F5C451]/10'
-                        : 'text-[#A3FF6F] border-[#A3FF6F]/45 bg-[#A3FF6F]/10'
+                        : 'text-[#34D399] border-[#34D399]/45 bg-[#34D399]/10'
                     }`}
                   >
                     {analysis.verdict}
@@ -230,22 +230,22 @@ export const UrlAnalyzerPage: React.FC = () => {
               </div>
 
               {liveCheck && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-[#1F2A23] font-mono text-[11px]">
-                  <div className="bg-[#080A09] border border-[#1F2A23] rounded-[3px] p-2.5">
-                    <div className="text-[9px] text-[#84958B] uppercase">Live DNS A/CNAME</div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-[#222B38] font-mono text-[11px]">
+                  <div className="bg-[#0D1015] border border-[#222B38] rounded-[3px] p-2.5">
+                    <div className="text-[9px] text-[#8C96A6] uppercase">Live DNS A/CNAME</div>
                     <div className="text-[#45D6FF] mt-0.5 truncate">
                       {liveCheck.resolvedIps.join(', ') || 'NXDOMAIN / unresolved'}
                     </div>
                   </div>
-                  <div className={`border rounded-[3px] p-2.5 ${liveCheck.cfMalwareBlocked ? 'bg-[#FF5555]/10 border-[#FF5555]/50 text-[#FF5555]' : 'bg-[#080A09] border-[#1F2A23] text-[#4ADE80]'}`}>
-                    <div className="text-[9px] text-[#84958B] uppercase">Cloudflare 1.1.1.2 Filter</div>
+                  <div className={`border rounded-[3px] p-2.5 ${liveCheck.cfMalwareBlocked ? 'bg-[#FF5555]/10 border-[#FF5555]/50 text-[#FF5555]' : 'bg-[#0D1015] border-[#222B38] text-[#4ADE80]'}`}>
+                    <div className="text-[9px] text-[#8C96A6] uppercase">Cloudflare 1.1.1.2 Filter</div>
                     <div className="mt-0.5 font-semibold">
                       {liveCheck.cfMalwareBlocked ? 'BLOCKED (0.0.0.0 — MALWARE)' : 'Not blocked'}
                     </div>
                   </div>
-                  <div className="bg-[#080A09] border border-[#1F2A23] rounded-[3px] p-2.5">
-                    <div className="text-[9px] text-[#84958B] uppercase">RDAP Domain Age</div>
-                    <div className={`mt-0.5 ${liveCheck.domainAgeDays !== null && liveCheck.domainAgeDays < 30 ? 'text-[#FF5555] font-semibold' : 'text-[#E6F0E8]'}`}>
+                  <div className="bg-[#0D1015] border border-[#222B38] rounded-[3px] p-2.5">
+                    <div className="text-[9px] text-[#8C96A6] uppercase">RDAP Domain Age</div>
+                    <div className={`mt-0.5 ${liveCheck.domainAgeDays !== null && liveCheck.domainAgeDays < 30 ? 'text-[#FF5555] font-semibold' : 'text-[#E8EDF4]'}`}>
                       {liveCheck.domainAgeDays !== null
                         ? `${liveCheck.domainAgeDays.toLocaleString()} days (${liveCheck.createdDate})`
                         : 'Not returned'}
@@ -257,8 +257,8 @@ export const UrlAnalyzerPage: React.FC = () => {
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <div className="lg:col-span-5 space-y-4">
-                <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-2 text-xs">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] pb-2 border-b border-[#1F2A23]">
+                <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-2 text-xs">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6] pb-2 border-b border-[#222B38]">
                     Parsed Structure
                   </div>
                   {[
@@ -271,16 +271,16 @@ export const UrlAnalyzerPage: React.FC = () => {
                     ['Path', analysis.pathname],
                     ['Fragment (#)', analysis.hash || '—'],
                   ].map(([k, v]) => (
-                    <div key={k} className="flex items-start justify-between gap-3 py-1.5 border-b border-[#1F2A23]/45 last:border-b-0">
-                      <span className="text-[#84958B] shrink-0">{k}</span>
-                      <span className="font-mono text-[11px] text-[#E6F0E8] text-right break-all">{v}</span>
+                    <div key={k} className="flex items-start justify-between gap-3 py-1.5 border-b border-[#222B38]/45 last:border-b-0">
+                      <span className="text-[#8C96A6] shrink-0">{k}</span>
+                      <span className="font-mono text-[11px] text-[#E8EDF4] text-right break-all">{v}</span>
                     </div>
                   ))}
                 </div>
 
                 {analysis.params.length > 0 && (
-                  <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-2">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] pb-2 border-b border-[#1F2A23]">
+                  <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-2">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6] pb-2 border-b border-[#222B38]">
                       Query Parameters ({analysis.params.length})
                     </div>
                     <div className="space-y-2 font-mono text-[11px]">
@@ -288,14 +288,14 @@ export const UrlAnalyzerPage: React.FC = () => {
                         <div
                           key={`${p.key}-${idx}`}
                           className={`p-2 rounded-[3px] border break-all ${
-                            p.suspicious ? 'bg-[#F5C451]/10 border-[#F5C451]/40' : 'bg-[#080A09] border-[#1F2A23]'
+                            p.suspicious ? 'bg-[#F5C451]/10 border-[#F5C451]/40' : 'bg-[#0D1015] border-[#222B38]'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[#45D6FF]">{p.key}</span>
                             {p.suspicious && <span className="text-[9px] text-[#F5C451] uppercase">REVIEW</span>}
                           </div>
-                          <div className="text-[#E6F0E8] mt-0.5">{p.value}</div>
+                          <div className="text-[#E8EDF4] mt-0.5">{p.value}</div>
                         </div>
                       ))}
                     </div>
@@ -303,15 +303,15 @@ export const UrlAnalyzerPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="lg:col-span-7 bg-[#0C100E] border border-[#1F2A23] rounded-[4px] overflow-hidden">
-                <div className="px-4 py-2.5 border-b border-[#1F2A23] bg-[#080A09] flex items-center justify-between text-[10px] font-mono uppercase tracking-wider">
-                  <span className="text-[#E6F0E8]">Suspicious Indicator Checklist</span>
-                  <span className="text-[#84958B]">
+              <div className="lg:col-span-7 bg-[#11151C] border border-[#222B38] rounded-[4px] overflow-hidden">
+                <div className="px-4 py-2.5 border-b border-[#222B38] bg-[#0D1015] flex items-center justify-between text-[10px] font-mono uppercase tracking-wider">
+                  <span className="text-[#E8EDF4]">Suspicious Indicator Checklist</span>
+                  <span className="text-[#8C96A6]">
                     {analysis.indicators.filter((i) => i.severity === 'alert').length} alerts ·{' '}
                     {analysis.indicators.filter((i) => i.severity === 'warn').length} warnings
                   </span>
                 </div>
-                <div className="divide-y divide-[#1F2A23]/60">
+                <div className="divide-y divide-[#222B38]/60">
                   {analysis.indicators.map((ind) => (
                     <div key={ind.id} className="p-3.5 flex items-start gap-3">
                       {ind.severity === 'alert' ? (
@@ -323,7 +323,7 @@ export const UrlAnalyzerPage: React.FC = () => {
                       )}
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium text-[#E6F0E8]">{ind.label}</span>
+                          <span className="text-xs font-medium text-[#E8EDF4]">{ind.label}</span>
                           <span
                             className={`text-[9px] font-mono uppercase px-1.5 py-0.5 rounded-[2px] border shrink-0 ${
                               ind.severity === 'alert'
@@ -336,7 +336,7 @@ export const UrlAnalyzerPage: React.FC = () => {
                             {ind.severity}
                           </span>
                         </div>
-                        <p className="text-[11px] text-[#84958B] mt-0.5 leading-relaxed">{ind.detail}</p>
+                        <p className="text-[11px] text-[#8C96A6] mt-0.5 leading-relaxed">{ind.detail}</p>
                       </div>
                     </div>
                   ))}

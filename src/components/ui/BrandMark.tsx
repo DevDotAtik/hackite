@@ -23,20 +23,20 @@ export const BrandMark: React.FC<BrandMarkProps> = ({
   return (
     <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
       <div
-        className={`${iconSize} relative flex items-center justify-center rounded-[3px] bg-[#0C100E] border border-[#1F2A23] shrink-0`}
+        className={`${iconSize} relative flex items-center justify-center rounded-[3px] bg-[#11151C] border border-[#222B38] shrink-0`}
       >
         <svg viewBox="0 0 28 28" className="w-[78%] h-[78%]" fill="none" aria-hidden="true">
           {/* Corner reticle ticks */}
           <path
             d="M8.5 3H3v5.5M19.5 3H25v5.5M3 19.5V25h5.5M25 19.5V25h-5.5"
-            stroke="#A3FF6F"
+            stroke="#34D399"
             strokeWidth="1.8"
             strokeLinecap="square"
           />
           {/* Inner tactical diamond */}
           <polygon
             points="14,6.5 21.5,14 14,21.5 6.5,14"
-            stroke="#E6F0E8"
+            stroke="#E8EDF4"
             strokeWidth="1.35"
             strokeOpacity="0.9"
           />
@@ -47,27 +47,27 @@ export const BrandMark: React.FC<BrandMarkProps> = ({
             strokeWidth="1.2"
           />
           {/* Phosphor center node */}
-          <rect x="12.5" y="12.5" width="3" height="3" fill="#A3FF6F" />
+          <rect x="12.5" y="12.5" width="3" height="3" fill="#34D399" />
         </svg>
       </div>
 
       {!compact && (
         <div className="flex flex-col leading-none">
           <span
-            className={`${textSize} font-bold tracking-[0.16em] text-[#E6F0E8] font-mono`}
+            className={`${textSize} font-bold tracking-[0.16em] text-[#E8EDF4] font-mono`}
           >
             {dotted ? (
               <>
-                Hack.<span className="text-[#A3FF6F]">I.T.E</span>
+                Hack.<span className="text-[#34D399]">I.T.E</span>
               </>
             ) : (
               <>
-                Hack<span className="text-[#A3FF6F]">ITE</span>
+                Hack<span className="text-[#34D399]">ITE</span>
               </>
             )}
           </span>
           {(size !== 'sm' || showSubtitle) && (
-            <span className="text-[9px] font-mono tracking-[0.16em] text-[#84958B] mt-1 uppercase">
+            <span className="text-[9px] font-mono tracking-[0.16em] text-[#8C96A6] mt-1 uppercase">
               Intelligence Tools Explorer
             </span>
           )}

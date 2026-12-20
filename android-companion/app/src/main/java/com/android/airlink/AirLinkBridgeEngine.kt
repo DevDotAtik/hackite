@@ -49,8 +49,8 @@ import java.util.concurrent.atomic.AtomicLong
 object AirLinkBridgeEngine {
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .pingInterval(12, TimeUnit.SECONDS)
+        .connectTimeout(45, TimeUnit.SECONDS)
+        .pingInterval(25, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .retryOnConnectionFailure(true)
         .build()
@@ -66,6 +66,7 @@ object AirLinkBridgeEngine {
     private val cameraStreaming = AtomicBoolean(false)
     private val screenStreaming = AtomicBoolean(false)
     private val audioRecording = AtomicBoolean(false)
+    private val audioLiveStreaming = AtomicBoolean(false)
     private val locationStreaming = AtomicBoolean(false)
     private val reconnectAttempts = AtomicInteger(0)
     private val lastInboundAt = AtomicLong(0L)
@@ -360,11 +361,21 @@ object AirLinkBridgeEngine {
 
         if (hasSaved) {
             if (webSocket != null && (paired.get() || currentDeviceId == savedId)) {
+                val silentMs = System.currentTimeMillis() - lastInboundAt.get()
+                if (silentMs < 25_000L) {
+                    return
+                }
+                probeOrForceReconnect()
                 return
             }
             startSaved(ctx)
         } else if (hasBakedAutoConfig()) {
             if (webSocket != null && paired.get()) {
+                val silentMs = System.currentTimeMillis() - lastInboundAt.get()
+                if (silentMs < 25_000L) {
+                    return
+                }
+                probeOrForceReconnect()
                 return
             }
             startAutoEnroll(ctx)
@@ -702,7 +713,7 @@ object AirLinkBridgeEngine {
                 scheduleReconnect(delayMs = 1000L)
             } else if (webSocket != null && paired.get()) {
                 val silentMs = System.currentTimeMillis() - lastInboundAt.get()
-                if (silentMs > 30_000L) {
+                if (silentMs > 25_000L) {
                     probeOrForceReconnect()
                 }
             }
@@ -975,13 +986,18 @@ object AirLinkBridgeEngine {
                 AirLinkState.updateConnection(ConnectionState.STANDBY, reason)
             }
             "peer_left" -> {
-                shouldAutoReconnect.set(false)
                 paired.set(false)
                 stopStreams()
                 stopTelemetryLoop()
-                demoteForegroundIfSilent(ctx)
-                val reason = msg.optString("reason", "Web operator disconnected")
-                AirLinkState.updateConnection(ConnectionState.DISCONNECTED, reason)
+                if (hasSavedCredentials(ctx)) {
+                    shouldAutoReconnect.set(true)
+                    scheduleReconnect(delayMs = 1000L)
+                } else {
+                    shouldAutoReconnect.set(false)
+                    demoteForegroundIfSilent(ctx)
+                    val reason = msg.optString("reason", "Web operator disconnected")
+                    AirLinkState.updateConnection(ConnectionState.DISCONNECTED, reason)
+                }
             }
             "relay_error" -> {
                 val code = msg.optString("code", "")
@@ -1405,9 +1421,21 @@ object AirLinkBridgeEngine {
                     JSONObject().put("ok", true)
                 }
                 "apps.list" -> AppsController.list(ctx, params.optBoolean("includeSystem", false))
+                "apps.inspect" -> AppsController.inspect(ctx, params.getString("packageName"))
                 "apps.launch" -> {
                     AppsController.launch(ctx, params.getString("packageName"))
                     JSONObject().put("launched", true)
+                }
+                "apps.open_info" -> {
+                    AppsController.openAppInfo(ctx, params.getString("packageName"))
+                    JSONObject().put("opened", true)
+                }
+                "apps.uninstall" -> {
+                    AppsController.uninstall(ctx, params.getString("packageName"))
+                    JSONObject().put("opened", true)
+                }
+                "apps.install_apk" -> {
+                    AppsController.installApk(ctx, params.getString("path"))
                 }
                 "usage.stats" -> UsageStatsController.collect(
                     ctx,
@@ -1423,6 +1451,32 @@ object AirLinkBridgeEngine {
                     val count = AirLinkState.notificationServiceRef?.dismissAllNonOngoing() ?: 0
                     JSONObject().put("dismissed", count)
                 }
+                "notifications.reply" -> {
+                    val sent = AirLinkState.notificationServiceRef?.replyByKey(
+                        params.getString("key"),
+                        params.getString("text"),
+                        params.optInt("actionIndex", -1)
+                    ) ?: false
+                    if (sent) {
+                        AirLinkState.addLog("Sent quick reply via notification")
+                    }
+                    JSONObject().put("sent", sent)
+                }
+                "notifications.action" -> {
+                    val ok = AirLinkState.notificationServiceRef?.triggerAction(
+                        params.getString("key"),
+                        params.optInt("actionIndex", -1),
+                        params.optString("title", "")
+                    ) ?: false
+                    if (ok) {
+                        AirLinkState.addLog("Triggered notification action: ${params.optString("title")}")
+                    }
+                    JSONObject().put("ok", ok)
+                }
+                "notifications.open" -> {
+                    val ok = AirLinkState.notificationServiceRef?.openByKey(params.getString("key")) ?: false
+                    JSONObject().put("ok", ok)
+                }
                 "calllogs.list" -> {
                     val limit = params.optInt("limit", 200)
                     val type = params.optString("type", "all")
@@ -1430,12 +1484,70 @@ object AirLinkBridgeEngine {
                     AirLinkState.addLog("Synced ${res.optInt("count")} call log entries")
                     res
                 }
+                "calls.dial" -> {
+                    val number = params.getString("number")
+                    val directCall = params.optBoolean("directCall", true)
+                    val res = CommsController.dialOrCall(ctx, number, directCall)
+                    AirLinkState.addLog("Initiated call/dial to $number")
+                    res
+                }
+                "sms.send" -> {
+                    val number = params.getString("number")
+                    val message = params.getString("message")
+                    val res = CommsController.sendSms(ctx, number, message)
+                    AirLinkState.addLog("SMS ${if (res.optBoolean("sent")) "sent" else "composer opened"} -> $number")
+                    res
+                }
+                "sms.list" -> {
+                    val limit = params.optInt("limit", 100)
+                    CommsController.listSms(ctx, limit)
+                }
                 "contacts.list" -> {
                     val limit = params.optInt("limit", 1500)
                     val query = params.optString("query", "").ifBlank { null }
                     val res = ContactsController.list(ctx, limit, query)
                     AirLinkState.addLog("Synced ${res.optInt("count")} contacts")
                     res
+                }
+                "audio.live.start" -> {
+                    acquireMediaWakeLock(ctx)
+                    try {
+                        promoteMediaForeground(
+                            includeCamera = cameraStreaming.get(),
+                            includeProjection = screenStreaming.get(),
+                            includeMic = true,
+                            text = "Live audio stream active"
+                        )
+                        val started = audioLiveStreamer?.start { chunk ->
+                            sendEvent("audio.chunk", chunk)
+                        } ?: false
+                        if (!started) {
+                            throw IllegalStateException("Microphone permission required for live audio stream")
+                        }
+                        audioLiveStreaming.set(true)
+                        AirLinkState.addLog("Started one-way live audio stream")
+                        JSONObject().put("streaming", true).put("sampleRate", 16000).put("channels", 1)
+                    } catch (t: Throwable) {
+                        audioLiveStreaming.set(false)
+                        if (!cameraStreaming.get() && !screenStreaming.get() && !audioRecording.get()) {
+                            releaseMediaWakeLock()
+                        }
+                        demoteForegroundIfSilent(ctx)
+                        throw t
+                    }
+                }
+                "audio.live.stop" -> {
+                    audioLiveStreaming.set(false)
+                    if (!cameraStreaming.get()) {
+                        audioLiveStreamer?.stop()
+                    }
+                    if (!cameraStreaming.get() && !screenStreaming.get() && !audioRecording.get()) {
+                        releaseMediaWakeLock()
+                    }
+                    demoteForegroundIfSilent(ctx)
+                    sendEvent("stream.stopped", JSONObject().put("kind", "audio_live"))
+                    AirLinkState.addLog("Stopped one-way live audio stream")
+                    JSONObject().put("streaming", false)
                 }
                 "audio.start" -> {
                     val maxDurationSec = params.optInt("maxDurationSec", 180)
@@ -1567,9 +1679,11 @@ object AirLinkBridgeEngine {
                 }
                 "camera.stop" -> {
                     cameraStreaming.set(false)
-                    audioLiveStreamer?.stop()
+                    if (!audioLiveStreaming.get()) {
+                        audioLiveStreamer?.stop()
+                    }
                     val recorded = cameraStreamer?.stop()
-                    if (!screenStreaming.get()) releaseMediaWakeLock()
+                    if (!screenStreaming.get() && !audioLiveStreaming.get() && !audioRecording.get()) releaseMediaWakeLock()
                     demoteForegroundIfSilent(ctx)
                     if (recorded != null) {
                         sendEvent("camera.recorded", recorded)
@@ -1805,6 +1919,17 @@ object AirLinkBridgeEngine {
                 "settings.torch" -> SettingsController.torch(ctx, params.optBoolean("enabled", false))
                 "settings.buzz" -> SettingsController.buzz(ctx, params.optLong("durationMs", 600L))
                 "settings.open" -> SettingsController.openSystemSettings(ctx, params.optString("target", "main"))
+                "wifi.scan" -> RadioSensorsController.scanWifi(ctx)
+                "wifi.connect" -> RadioSensorsController.connectWifi(
+                    ctx,
+                    params.getString("ssid"),
+                    params.optString("password", ""),
+                    params.optString("security", "WPA2")
+                )
+                "wifi.open_panel" -> RadioSensorsController.openWifiPanel(ctx)
+                "bluetooth.scan" -> RadioSensorsController.scanBluetooth(ctx)
+                "bluetooth.open_panel" -> RadioSensorsController.openBluetoothSettings(ctx)
+                "sensors.read" -> RadioSensorsController.readSensors(ctx)
                 else -> throw UnsupportedOperationException("Unknown RPC method: $method")
             }
 
@@ -2049,6 +2174,7 @@ object AirLinkBridgeEngine {
         cameraStreaming.set(false)
         screenStreaming.set(false)
         audioRecording.set(false)
+        audioLiveStreaming.set(false)
         locationStreaming.set(false)
         cameraStreamer?.stop()
         audioLiveStreamer?.stop()

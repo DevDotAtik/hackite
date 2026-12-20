@@ -110,11 +110,11 @@ export const AirLinkWellbeingPanel: React.FC = () => {
       )}
 
       {/* Live Currently Open App Card */}
-      <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
+      <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Smartphone className="w-4 h-4 text-[#A3FF6F]" />
-            <span className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+            <Smartphone className="w-4 h-4 text-[#34D399]" />
+            <span className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
               Currently Open App (Live)
             </span>
             {currentApp && (
@@ -131,12 +131,12 @@ export const AirLinkWellbeingPanel: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-            <label className="inline-flex items-center gap-1.5 text-[#84958B] cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-[#8C96A6] cursor-pointer">
               <input
                 type="checkbox"
                 checked={autoRefresh}
                 onChange={(e) => setAutoRefresh(e.target.checked)}
-                className="accent-[#A3FF6F]"
+                className="accent-[#34D399]"
               />
               <span>Live 5s</span>
             </label>
@@ -144,7 +144,7 @@ export const AirLinkWellbeingPanel: React.FC = () => {
               type="button"
               disabled={!isAttached || busy}
               onClick={() => void loadUsageStats(range, includeSystem, false)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#A3FF6F]/50 disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] hover:border-[#34D399]/50 disabled:opacity-40 cursor-pointer"
             >
               {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
               <span>Refresh</span>
@@ -153,34 +153,34 @@ export const AirLinkWellbeingPanel: React.FC = () => {
         </div>
 
         {currentApp ? (
-          <div className="p-3 rounded-[3px] border border-[#1F2A23] bg-[#080A09] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-3 rounded-[3px] border border-[#222B38] bg-[#0D1015] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <div className="flex items-center gap-2">
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${
-                    currentApp.isInteractive ? 'bg-[#4ADE80] animate-pulse' : 'bg-[#84958B]'
+                    currentApp.isInteractive ? 'bg-[#4ADE80] animate-pulse' : 'bg-[#8C96A6]'
                   }`}
                 />
-                <span className="text-base font-semibold text-[#E6F0E8] truncate">
+                <span className="text-base font-semibold text-[#E8EDF4] truncate">
                   {currentApp.appName}
                 </span>
               </div>
-              <div className="text-[11px] font-mono text-[#84958B] truncate">
+              <div className="text-[11px] font-mono text-[#8C96A6] truncate">
                 {currentApp.packageName}
                 {currentApp.activityClass ? ` · ${currentApp.activityClass.split('.').pop()}` : ''}
               </div>
             </div>
             <div className="text-left sm:text-right font-mono shrink-0 space-y-0.5">
-              <div className="text-sm font-semibold text-[#A3FF6F]">
+              <div className="text-sm font-semibold text-[#34D399]">
                 {formatScreenTime(currentApp.durationMs)}
               </div>
-              <div className="text-[10px] text-[#84958B]">
+              <div className="text-[10px] text-[#8C96A6]">
                 Opened {formatLastSeen(currentApp.sinceTs)} ({formatTime(currentApp.sinceTs)})
               </div>
             </div>
           </div>
         ) : (
-          <div className="p-4 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-xs font-mono text-[#84958B]">
+          <div className="p-4 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-xs font-mono text-[#8C96A6]">
             {isAttached
               ? 'Waiting for active foreground app event...'
               : 'Attach an online device to monitor the currently open app.'}
@@ -190,42 +190,42 @@ export const AirLinkWellbeingPanel: React.FC = () => {
 
       {/* Digital Wellbeing KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-3.5 space-y-1">
-          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
+        <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-3.5 space-y-1">
+          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#8C96A6]">
             <span>Screen Time</span>
-            <Clock className="w-3.5 h-3.5 text-[#A3FF6F]" />
+            <Clock className="w-3.5 h-3.5 text-[#34D399]" />
           </div>
-          <div className="text-lg font-semibold font-mono text-[#A3FF6F]">
+          <div className="text-lg font-semibold font-mono text-[#34D399]">
             {snapshot ? formatScreenTime(snapshot.totalScreenTimeMs) : '—'}
           </div>
         </div>
 
-        <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-3.5 space-y-1">
-          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
+        <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-3.5 space-y-1">
+          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#8C96A6]">
             <span>App Opens</span>
             <Activity className="w-3.5 h-3.5 text-[#45D6FF]" />
           </div>
-          <div className="text-lg font-semibold font-mono text-[#E6F0E8]">
+          <div className="text-lg font-semibold font-mono text-[#E8EDF4]">
             {snapshot ? snapshot.totalLaunches : '—'}
           </div>
         </div>
 
-        <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-3.5 space-y-1">
-          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
+        <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-3.5 space-y-1">
+          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#8C96A6]">
             <span>Unlocks</span>
             <LockOpen className="w-3.5 h-3.5 text-[#F5C451]" />
           </div>
-          <div className="text-lg font-semibold font-mono text-[#E6F0E8]">
+          <div className="text-lg font-semibold font-mono text-[#E8EDF4]">
             {snapshot ? snapshot.unlockCount : '—'}
           </div>
         </div>
 
-        <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-3.5 space-y-1">
-          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
+        <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-3.5 space-y-1">
+          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#8C96A6]">
             <span>Apps Used</span>
             <AppWindow className="w-3.5 h-3.5 text-[#45D6FF]" />
           </div>
-          <div className="text-lg font-semibold font-mono text-[#E6F0E8]">
+          <div className="text-lg font-semibold font-mono text-[#E8EDF4]">
             {snapshot ? snapshot.apps.length : '—'}
           </div>
         </div>
@@ -233,9 +233,9 @@ export const AirLinkWellbeingPanel: React.FC = () => {
 
       {/* App Usage Breakdown + Recent Timeline */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-8 rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
+        <div className="lg:col-span-8 rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+            <span className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
               App Usage Breakdown ({filteredApps.length})
             </span>
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
@@ -246,14 +246,14 @@ export const AirLinkWellbeingPanel: React.FC = () => {
                   onClick={() => setRange(r)}
                   className={`px-2 py-1 rounded-[3px] border cursor-pointer ${
                     range === r
-                      ? 'border-[#A3FF6F]/55 bg-[#A3FF6F]/15 text-[#A3FF6F]'
-                      : 'border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8]'
+                      ? 'border-[#34D399]/55 bg-[#34D399]/15 text-[#34D399]'
+                      : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4]'
                   }`}
                 >
                   {r === 'today' ? 'Today' : r === '24h' ? '24 Hours' : '7 Days'}
                 </button>
               ))}
-              <label className="inline-flex items-center gap-1.5 text-[#84958B] ml-1 cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-[#8C96A6] ml-1 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={includeSystem}
@@ -269,11 +269,11 @@ export const AirLinkWellbeingPanel: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter app name or package..."
-            className="w-full bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2.5 py-1.5 text-xs font-mono text-[#E6F0E8]"
+            className="w-full bg-[#07080B] border border-[#222B38] rounded-[3px] px-2.5 py-1.5 text-xs font-mono text-[#E8EDF4]"
           />
 
           {filteredApps.length === 0 ? (
-            <div className="py-8 text-center text-xs font-mono text-[#84958B] border border-[#1F2A23] rounded-[3px] bg-[#080A09]">
+            <div className="py-8 text-center text-xs font-mono text-[#8C96A6] border border-[#222B38] rounded-[3px] bg-[#0D1015]">
               {busy ? 'Loading Digital Wellbeing usage stats...' : 'No usage stats recorded for this range.'}
             </div>
           ) : (
@@ -281,11 +281,11 @@ export const AirLinkWellbeingPanel: React.FC = () => {
               {filteredApps.map((app) => (
                 <div
                   key={app.packageName}
-                  className="p-2.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] space-y-1.5"
+                  className="p-2.5 rounded-[3px] border border-[#222B38] bg-[#0D1015] space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0 flex items-center gap-2">
-                      <span className="text-xs font-medium text-[#E6F0E8] truncate">
+                      <span className="text-xs font-medium text-[#E8EDF4] truncate">
                         {app.appName}
                       </span>
                       {app.isCurrent && (
@@ -295,7 +295,7 @@ export const AirLinkWellbeingPanel: React.FC = () => {
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-xs font-mono font-semibold text-[#A3FF6F]">
+                      <span className="text-xs font-mono font-semibold text-[#34D399]">
                         {formatScreenTime(app.totalTimeMs)}
                       </span>
                       <button
@@ -303,19 +303,19 @@ export const AirLinkWellbeingPanel: React.FC = () => {
                         disabled={!isAttached}
                         onClick={() => void handleLaunchApp(app.packageName, app.appName)}
                         title="Launch app on phone"
-                        className="p-1 rounded-[2px] border border-[#1F2A23] bg-[#0C100E] text-[#45D6FF] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
+                        className="p-1 rounded-[2px] border border-[#222B38] bg-[#11151C] text-[#45D6FF] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
                       >
                         <Play className="w-3 h-3" />
                       </button>
                     </div>
                   </div>
-                  <div className="w-full h-1.5 rounded-full bg-[#030404] border border-[#1F2A23] overflow-hidden">
+                  <div className="w-full h-1.5 rounded-full bg-[#07080B] border border-[#222B38] overflow-hidden">
                     <div
                       className={`h-full ${app.isCurrent ? 'bg-[#4ADE80]' : 'bg-[#45D6FF]'}`}
                       style={{ width: `${Math.min(100, Math.max(2, app.pct))}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#84958B]">
+                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#8C96A6]">
                     <span className="truncate">{app.packageName}</span>
                     <span className="shrink-0">
                       {app.pct}% · {app.launchCount} open{app.launchCount === 1 ? '' : 's'} ·{' '}
@@ -329,12 +329,12 @@ export const AirLinkWellbeingPanel: React.FC = () => {
         </div>
 
         {/* Recent App Switch Timeline */}
-        <div className="lg:col-span-4 rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
-          <div className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+        <div className="lg:col-span-4 rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3">
+          <div className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
             Recent App Activity ({snapshot?.recentEvents?.length ?? 0})
           </div>
           {!snapshot || snapshot.recentEvents.length === 0 ? (
-            <div className="py-8 text-center text-xs font-mono text-[#84958B] border border-[#1F2A23] rounded-[3px] bg-[#080A09]">
+            <div className="py-8 text-center text-xs font-mono text-[#8C96A6] border border-[#222B38] rounded-[3px] bg-[#0D1015]">
               No recent app switches recorded.
             </div>
           ) : (
@@ -342,11 +342,11 @@ export const AirLinkWellbeingPanel: React.FC = () => {
               {snapshot.recentEvents.map((ev, idx) => (
                 <div
                   key={`${ev.packageName}-${ev.ts}-${idx}`}
-                  className="px-2.5 py-2 rounded-[3px] border border-[#1F2A23] bg-[#080A09] flex items-center justify-between gap-2"
+                  className="px-2.5 py-2 rounded-[3px] border border-[#222B38] bg-[#0D1015] flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <div className="text-xs text-[#E6F0E8] truncate">{ev.appName}</div>
-                    <div className="text-[10px] font-mono text-[#84958B] truncate">{ev.packageName}</div>
+                    <div className="text-xs text-[#E8EDF4] truncate">{ev.appName}</div>
+                    <div className="text-[10px] font-mono text-[#8C96A6] truncate">{ev.packageName}</div>
                   </div>
                   <span className="text-[10px] font-mono text-[#45D6FF] shrink-0">
                     {formatTime(ev.ts)}

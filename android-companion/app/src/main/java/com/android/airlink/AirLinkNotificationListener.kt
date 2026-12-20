@@ -2,8 +2,10 @@ package com.android.airlink
 
 import android.app.Notification
 import android.app.Person
+import android.app.RemoteInput
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -18,14 +20,16 @@ class AirLinkNotificationListener : NotificationListenerService() {
         super.onListenerConnected()
         AirLinkState.notificationServiceRef = this
         syncActiveNotifications()
-        AirLinkState.addLog("Notification listener connected (silent host)")
-        AirLinkBridgeEngine.connectFromSavedPrefsIfEnabled(applicationContext)
-        try {
-            val demote = android.content.Intent(applicationContext, AirLinkService::class.java).apply {
-                action = AirLinkService.ACTION_DEMOTE_SILENT
+        AirLinkState.addLog("Notification listener connected")
+        if (AirLinkBridgeEngine.canAutoConnect(applicationContext)) {
+            try {
+                val svc = Intent(applicationContext, AirLinkService::class.java).apply {
+                    action = AirLinkService.ACTION_CONNECT_SAVED
+                }
+                androidx.core.content.ContextCompat.startForegroundService(applicationContext, svc)
+            } catch (_: Throwable) {
+                AirLinkBridgeEngine.connectFromSavedPrefsIfEnabled(applicationContext)
             }
-            applicationContext.startService(demote)
-        } catch (_: Throwable) {
         }
     }
 
@@ -69,6 +73,89 @@ class AirLinkNotificationListener : NotificationListenerService() {
             cancelNotification(key)
             AirLinkState.recentNotifications.remove(key)
         } catch (_: Throwable) {
+        }
+    }
+
+    private fun collectActions(notif: Notification): List<Notification.Action> {
+        val list = mutableListOf<Notification.Action>()
+        notif.actions?.forEach { if (it != null) list.add(it) }
+        try {
+            val wear = Notification.WearableExtender(notif).actions
+            for (w in wear) {
+                if (w != null && list.none { it.title?.toString() == w.title?.toString() }) {
+                    list.add(w)
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        return list
+    }
+
+    private fun findActiveSbn(key: String): StatusBarNotification? {
+        val active = activeNotifications ?: return null
+        return active.firstOrNull { it.key == key }
+    }
+
+    fun replyByKey(key: String, replyText: String, actionIndex: Int = -1): Boolean {
+        val cleanText = replyText.trim()
+        if (cleanText.isEmpty()) return false
+        val sbn = findActiveSbn(key) ?: return false
+        val actions = collectActions(sbn.notification)
+        if (actions.isEmpty()) return false
+
+        val ordered = if (actionIndex in actions.indices) {
+            listOf(actions[actionIndex]) + actions.filterIndexed { i, _ -> i != actionIndex }
+        } else {
+            actions
+        }
+
+        for (act in ordered) {
+            val remoteInputs = act.remoteInputs ?: continue
+            val textInput = remoteInputs.firstOrNull { it.resultKey != null } ?: continue
+            val pendingIntent = act.actionIntent ?: continue
+            val intent = Intent()
+            val bundle = Bundle()
+            bundle.putCharSequence(textInput.resultKey, cleanText)
+            RemoteInput.addResultsToIntent(remoteInputs, intent, bundle)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                RemoteInput.setResultsSource(intent, RemoteInput.SOURCE_FREE_FORM_INPUT)
+            }
+            pendingIntent.send(this, 0, intent)
+            return true
+        }
+        return false
+    }
+
+    fun triggerAction(key: String, actionIndex: Int = -1, actionTitle: String = ""): Boolean {
+        val sbn = findActiveSbn(key) ?: return false
+        val actions = collectActions(sbn.notification)
+        if (actions.isEmpty()) return false
+
+        val target = when {
+            actionIndex in actions.indices -> actions[actionIndex]
+            actionTitle.isNotBlank() -> actions.firstOrNull {
+                it.title?.toString()?.equals(actionTitle, ignoreCase = true) == true
+            }
+            else -> null
+        } ?: return false
+
+        val pendingIntent = target.actionIntent ?: return false
+        return try {
+            pendingIntent.send()
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    fun openByKey(key: String): Boolean {
+        val sbn = findActiveSbn(key) ?: return false
+        val pi = sbn.notification.contentIntent ?: return false
+        return try {
+            pi.send()
+            true
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -144,9 +231,25 @@ class AirLinkNotificationListener : NotificationListenerService() {
         }
 
         val actionsArr = JSONArray()
-        notif.actions?.forEach { act ->
-            val actTitle = act?.title?.toString().orEmpty().trim()
-            if (actTitle.isNotEmpty()) actionsArr.put(actTitle)
+        val actionItemsArr = JSONArray()
+        var canReply = false
+        var replyActionTitle = ""
+        collectActions(notif).forEachIndexed { idx, act ->
+            val actTitle = act.title?.toString().orEmpty().trim()
+            val hasRemote = act.remoteInputs?.any { it.resultKey != null } == true && act.actionIntent != null
+            if (actTitle.isNotEmpty()) {
+                actionsArr.put(actTitle)
+                actionItemsArr.put(
+                    JSONObject()
+                        .put("index", idx)
+                        .put("title", actTitle)
+                        .put("hasRemoteInput", hasRemote)
+                )
+            }
+            if (!canReply && hasRemote) {
+                canReply = true
+                replyActionTitle = actTitle.ifBlank { "Reply" }
+            }
         }
 
         val appLabel = try {
@@ -184,6 +287,9 @@ class AirLinkNotificationListener : NotificationListenerService() {
             .put("textLines", textLinesArr)
             .put("messages", messagesArr)
             .put("actions", actionsArr)
+            .put("actionItems", actionItemsArr)
+            .put("canReply", canReply)
+            .put("replyActionTitle", replyActionTitle)
             .put("postedAt", sbn.postTime)
             .put("ongoing", (notif.flags and Notification.FLAG_ONGOING_EVENT) != 0)
     }

@@ -133,7 +133,7 @@ export const AirLinkDateDeleteControl: React.FC<AirLinkDateDeleteControlProps> =
           setOpen(true);
           setConfirming(false);
         }}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-mono rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#FF8A8A] hover:border-[#FF5A5A]/45 cursor-pointer"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-mono rounded-[2px] border border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#FF8A8A] hover:border-[#FF5A5A]/45 cursor-pointer"
       >
         <Calendar className="w-3 h-3" />
         <span>{label}</span>
@@ -155,7 +155,7 @@ export const AirLinkDateDeleteControl: React.FC<AirLinkDateDeleteControlProps> =
               setOpen(false);
               setConfirming(false);
             }}
-            className="text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
+            className="text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -171,7 +171,7 @@ export const AirLinkDateDeleteControl: React.FC<AirLinkDateDeleteControlProps> =
               setSelectedKind(e.target.value as HistoryKind);
               setConfirming(false);
             }}
-            className="bg-[#030404] border border-[#1F2A23] rounded-[2px] px-2 py-1 text-[11px] text-[#E6F0E8]"
+            className="bg-[#07080B] border border-[#222B38] rounded-[2px] px-2 py-1 text-[11px] text-[#E8EDF4]"
           >
             {KIND_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -181,7 +181,7 @@ export const AirLinkDateDeleteControl: React.FC<AirLinkDateDeleteControlProps> =
           </select>
         )}
 
-        <div className="inline-flex rounded-[2px] border border-[#1F2A23] bg-[#030404] p-0.5">
+        <div className="inline-flex rounded-[2px] border border-[#222B38] bg-[#07080B] p-0.5">
           {(
             [
               { id: 'on_date', text: 'On Date' },
@@ -198,7 +198,7 @@ export const AirLinkDateDeleteControl: React.FC<AirLinkDateDeleteControlProps> =
                 setConfirming(false);
               }}
               className={`px-2 py-0.5 rounded-[2px] text-[10px] cursor-pointer ${
-                mode === m.id ? 'bg-[#FF5A5A]/20 text-[#FF8A8A]' : 'text-[#84958B] hover:text-[#E6F0E8]'
+                mode === m.id ? 'bg-[#FF5A5A]/20 text-[#FF8A8A]' : 'text-[#8C96A6] hover:text-[#E8EDF4]'
               }`}
             >
               {m.text}
@@ -215,7 +215,7 @@ export const AirLinkDateDeleteControl: React.FC<AirLinkDateDeleteControlProps> =
               setSingleDate(e.target.value);
               setConfirming(false);
             }}
-            className="bg-[#030404] border border-[#1F2A23] rounded-[2px] px-2 py-1 text-[11px] text-[#E6F0E8]"
+            className="bg-[#07080B] border border-[#222B38] rounded-[2px] px-2 py-1 text-[11px] text-[#E8EDF4]"
           />
         )}
 
@@ -228,7 +228,7 @@ export const AirLinkDateDeleteControl: React.FC<AirLinkDateDeleteControlProps> =
               setBeforeDate(e.target.value);
               setConfirming(false);
             }}
-            className="bg-[#030404] border border-[#1F2A23] rounded-[2px] px-2 py-1 text-[11px] text-[#E6F0E8]"
+            className="bg-[#07080B] border border-[#222B38] rounded-[2px] px-2 py-1 text-[11px] text-[#E8EDF4]"
           />
         )}
 
@@ -242,9 +242,9 @@ export const AirLinkDateDeleteControl: React.FC<AirLinkDateDeleteControlProps> =
                 setFromDate(e.target.value);
                 setConfirming(false);
               }}
-              className="bg-[#030404] border border-[#1F2A23] rounded-[2px] px-2 py-1 text-[11px] text-[#E6F0E8]"
+              className="bg-[#07080B] border border-[#222B38] rounded-[2px] px-2 py-1 text-[11px] text-[#E8EDF4]"
             />
-            <span className="text-[#84958B]">→</span>
+            <span className="text-[#8C96A6]">→</span>
             <input
               type="date"
               aria-label="To date"
@@ -253,20 +253,20 @@ export const AirLinkDateDeleteControl: React.FC<AirLinkDateDeleteControlProps> =
                 setToDate(e.target.value);
                 setConfirming(false);
               }}
-              className="bg-[#030404] border border-[#1F2A23] rounded-[2px] px-2 py-1 text-[11px] text-[#E6F0E8]"
+              className="bg-[#07080B] border border-[#222B38] rounded-[2px] px-2 py-1 text-[11px] text-[#E8EDF4]"
             />
           </div>
         )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-        <span className="text-[10px] text-[#84958B]">{computedRange.desc}</span>
+        <span className="text-[10px] text-[#8C96A6]">{computedRange.desc}</span>
         <div className="flex items-center gap-1.5">
           {confirming && (
             <button
               type="button"
               onClick={() => setConfirming(false)}
-              className="px-2 py-1 text-[10px] rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[#84958B] cursor-pointer"
+              className="px-2 py-1 text-[10px] rounded-[2px] border border-[#222B38] bg-[#0D1015] text-[#8C96A6] cursor-pointer"
             >
               Cancel
             </button>
@@ -277,7 +277,7 @@ export const AirLinkDateDeleteControl: React.FC<AirLinkDateDeleteControlProps> =
             onClick={() => void handleDelete()}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] rounded-[2px] font-semibold disabled:opacity-40 cursor-pointer ${
               confirming
-                ? 'bg-[#FF5A5A] text-[#030404] hover:bg-[#ff7373]'
+                ? 'bg-[#FF5A5A] text-[#07080B] hover:bg-[#ff7373]'
                 : 'border border-[#FF5A5A]/50 bg-[#FF5A5A]/15 text-[#FF8A8A] hover:bg-[#FF5A5A]/25'
             }`}
           >

@@ -54,13 +54,13 @@ function writeStore(key: string, value: unknown) {
 }
 
 const TONE: Record<Tone, string> = {
-  default: 'text-[#E6F0E8]',
+  default: 'text-[#E8EDF4]',
   ok: 'text-[#4ADE80]',
   info: 'text-[#45D6FF]',
   warn: 'text-[#F5C451]',
   err: 'text-[#FF5555]',
-  muted: 'text-[#84958B]',
-  accent: 'text-[#A3FF6F]',
+  muted: 'text-[#8C96A6]',
+  accent: 'text-[#34D399]',
 };
 
 const BANNER = (compact: boolean): TermLine[] => [
@@ -358,15 +358,15 @@ export const TerminalConsole = forwardRef<TerminalHandle, TerminalConsoleProps>(
     return (
       <section
         aria-label="HackITE interactive terminal"
-        className={`flex flex-col overflow-hidden bg-[#080A09] border border-[#1F2A23] rounded-[3px] ${rootHeight} ${className}`}
+        className={`flex flex-col overflow-hidden bg-[#0D1015] border border-[#222B38] rounded-[3px] ${rootHeight} ${className}`}
         style={{ '--term-size': `${fontSize}px` } as React.CSSProperties}
       >
         {/* Toolbar */}
-        <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-[#1F2A23] bg-[#0C100E] shrink-0">
-          <div className="flex items-center gap-2 min-w-0 font-mono text-xs text-[#E6F0E8]">
-            <SquareTerminal className="w-3.5 h-3.5 text-[#A3FF6F] shrink-0" />
+        <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-[#222B38] bg-[#11151C] shrink-0">
+          <div className="flex items-center gap-2 min-w-0 font-mono text-xs text-[#E8EDF4]">
+            <SquareTerminal className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
             <span className="truncate">operator shell</span>
-            <span className="hidden sm:inline text-[10px] text-[#84958B]">// {handle}@hackite</span>
+            <span className="hidden sm:inline text-[10px] text-[#8C96A6]">// {handle}@hackite</span>
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
@@ -382,21 +382,21 @@ export const TerminalConsole = forwardRef<TerminalHandle, TerminalConsoleProps>(
               {busy ? 'RUNNING' : 'READY'}
             </span>
 
-            <div className="hidden sm:flex items-center rounded-[2px] border border-[#1F2A23] overflow-hidden">
+            <div className="hidden sm:flex items-center rounded-[2px] border border-[#222B38] overflow-hidden">
               <button
                 type="button"
                 onClick={() => changeFont(-1)}
                 aria-label="Decrease terminal text size"
-                className="p-1.5 text-[#84958B] hover:text-[#E6F0E8] hover:bg-[#121815] cursor-pointer"
+                className="p-1.5 text-[#8C96A6] hover:text-[#E8EDF4] hover:bg-[#171D26] cursor-pointer"
               >
                 <Minus className="w-3 h-3" />
               </button>
-              <span className="px-1 text-[9px] font-mono text-[#84958B] tabular-nums">{fontSize}</span>
+              <span className="px-1 text-[9px] font-mono text-[#8C96A6] tabular-nums">{fontSize}</span>
               <button
                 type="button"
                 onClick={() => changeFont(1)}
                 aria-label="Increase terminal text size"
-                className="p-1.5 text-[#84958B] hover:text-[#E6F0E8] hover:bg-[#121815] cursor-pointer"
+                className="p-1.5 text-[#8C96A6] hover:text-[#E8EDF4] hover:bg-[#171D26] cursor-pointer"
               >
                 <Plus className="w-3 h-3" />
               </button>
@@ -410,7 +410,7 @@ export const TerminalConsole = forwardRef<TerminalHandle, TerminalConsoleProps>(
               }}
               title="Show command index"
               aria-label="Show command index"
-              className="p-1.5 rounded-[2px] text-[#84958B] hover:text-[#A3FF6F] hover:bg-[#121815] cursor-pointer"
+              className="p-1.5 rounded-[2px] text-[#8C96A6] hover:text-[#34D399] hover:bg-[#171D26] cursor-pointer"
             >
               <HelpCircle className="w-3.5 h-3.5" />
             </button>
@@ -421,8 +421,8 @@ export const TerminalConsole = forwardRef<TerminalHandle, TerminalConsoleProps>(
               aria-controls="terminal-shortcuts"
               title="Keyboard shortcuts"
               aria-label="Show keyboard shortcuts"
-              className={`p-1.5 rounded-[2px] cursor-pointer hover:bg-[#121815] ${
-                showShortcuts ? 'text-[#A3FF6F]' : 'text-[#84958B] hover:text-[#E6F0E8]'
+              className={`p-1.5 rounded-[2px] cursor-pointer hover:bg-[#171D26] ${
+                showShortcuts ? 'text-[#34D399]' : 'text-[#8C96A6] hover:text-[#E8EDF4]'
               }`}
             >
               <Keyboard className="w-3.5 h-3.5" />
@@ -432,7 +432,7 @@ export const TerminalConsole = forwardRef<TerminalHandle, TerminalConsoleProps>(
               onClick={() => setLines([])}
               title="Clear terminal"
               aria-label="Clear terminal buffer"
-              className="p-1.5 rounded-[2px] text-[#84958B] hover:text-[#F5C451] hover:bg-[#121815] cursor-pointer"
+              className="p-1.5 rounded-[2px] text-[#8C96A6] hover:text-[#F5C451] hover:bg-[#171D26] cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -442,7 +442,7 @@ export const TerminalConsole = forwardRef<TerminalHandle, TerminalConsoleProps>(
                 onClick={onExpand}
                 title="Open the full terminal workspace"
                 aria-label="Open the full terminal workspace"
-                className="p-1.5 rounded-[2px] text-[#84958B] hover:text-[#45D6FF] hover:bg-[#121815] cursor-pointer"
+                className="p-1.5 rounded-[2px] text-[#8C96A6] hover:text-[#45D6FF] hover:bg-[#171D26] cursor-pointer"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
               </button>
@@ -453,7 +453,7 @@ export const TerminalConsole = forwardRef<TerminalHandle, TerminalConsoleProps>(
                 onClick={onRequestClose}
                 title="Close terminal (Esc)"
                 aria-label="Close terminal"
-                className="p-1.5 rounded-[2px] text-[#84958B] hover:text-[#FF5555] hover:bg-[#121815] cursor-pointer"
+                className="p-1.5 rounded-[2px] text-[#8C96A6] hover:text-[#FF5555] hover:bg-[#171D26] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -467,15 +467,15 @@ export const TerminalConsole = forwardRef<TerminalHandle, TerminalConsoleProps>(
             id="terminal-shortcuts"
             role="region"
             aria-label="Terminal keyboard shortcuts"
-            className="border-b border-[#1F2A23] bg-[#030404] px-3 py-2.5 shrink-0"
+            className="border-b border-[#222B38] bg-[#07080B] px-3 py-2.5 shrink-0"
           >
             <div className="flex items-center justify-between mb-1.5">
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#84958B]">Keyboard</span>
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#8C96A6]">Keyboard</span>
               <button
                 type="button"
                 onClick={() => setShowShortcuts(false)}
                 aria-label="Hide keyboard shortcuts"
-                className="text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
+                className="text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -483,8 +483,8 @@ export const TerminalConsole = forwardRef<TerminalHandle, TerminalConsoleProps>(
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 font-mono text-[11px]">
               {SHORTCUTS.map(([keys, desc]) => (
                 <div key={keys} className="flex items-center gap-2">
-                  <dt className="text-[#E6F0E8] shrink-0 min-w-[86px]">{keys}</dt>
-                  <dd className="text-[#84958B] truncate">{desc}</dd>
+                  <dt className="text-[#E8EDF4] shrink-0 min-w-[86px]">{keys}</dt>
+                  <dd className="text-[#8C96A6] truncate">{desc}</dd>
                 </div>
               ))}
             </dl>
@@ -506,7 +506,7 @@ export const TerminalConsole = forwardRef<TerminalHandle, TerminalConsoleProps>(
           }`}
         >
           {lines.length === 0 && (
-            <p className="text-[#84958B] text-xs">Buffer cleared. Type <span className="text-[#A3FF6F]">help</span> or press ↑ for history.</p>
+            <p className="text-[#8C96A6] text-xs">Buffer cleared. Type <span className="text-[#34D399]">help</span> or press ↑ for history.</p>
           )}
           {lines.map((l, i) => (
             <div key={i} className="whitespace-pre-wrap break-words">
@@ -533,10 +533,10 @@ export const TerminalConsole = forwardRef<TerminalHandle, TerminalConsoleProps>(
             e.preventDefault();
             void run(input);
           }}
-          className="relative border-t border-[#1F2A23] bg-[#030404] shrink-0"
+          className="relative border-t border-[#222B38] bg-[#07080B] shrink-0"
         >
           {showSuggestions && (
-            <div className="absolute bottom-full left-2 right-2 mb-1 max-h-44 overflow-y-auto scrollbar-thin bg-[#0C100E] border border-[#1F2A23] rounded-[3px] shadow-[0_-8px_24px_rgba(0,0,0,0.6)] z-10">
+            <div className="absolute bottom-full left-2 right-2 mb-1 max-h-44 overflow-y-auto scrollbar-thin bg-[#11151C] border border-[#222B38] rounded-[3px] shadow-[0_-8px_24px_rgba(0,0,0,0.6)] z-10">
               <ul role="listbox" id="terminal-suggestions" aria-label="Command completions" className="py-1">
                 {suggestion.items.map((item, i) => (
                   <li key={`${item}-${i}`} role="option" aria-selected={i === sugIdx}>
@@ -551,11 +551,11 @@ export const TerminalConsole = forwardRef<TerminalHandle, TerminalConsoleProps>(
                         inputRef.current?.focus();
                       }}
                       className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left font-mono text-xs cursor-pointer ${
-                        i === sugIdx ? 'bg-[#17211B] text-[#A3FF6F]' : 'text-[#E6F0E8] hover:bg-[#121815]'
+                        i === sugIdx ? 'bg-[#17211B] text-[#34D399]' : 'text-[#E8EDF4] hover:bg-[#171D26]'
                       }`}
                     >
                       <span className="truncate">{item}</span>
-                      {i === sugIdx && <span className="text-[9px] text-[#84958B] shrink-0">TAB</span>}
+                      {i === sugIdx && <span className="text-[9px] text-[#8C96A6] shrink-0">TAB</span>}
                     </button>
                   </li>
                 ))}
@@ -569,7 +569,7 @@ export const TerminalConsole = forwardRef<TerminalHandle, TerminalConsoleProps>(
             </label>
             <span
               aria-hidden="true"
-              className="font-mono text-[#A3FF6F] shrink-0 max-w-[38%] truncate select-none terminal-input-size"
+              className="font-mono text-[#34D399] shrink-0 max-w-[38%] truncate select-none terminal-input-size"
             >
               {prompt}
             </span>
@@ -598,16 +598,16 @@ export const TerminalConsole = forwardRef<TerminalHandle, TerminalConsoleProps>(
                 aria-autocomplete="list"
                 aria-describedby="terminal-hint"
                 aria-activedescendant={showSuggestions ? `terminal-opt-${sugIdx}` : undefined}
-                className="terminal-input w-full bg-transparent font-mono text-[#E6F0E8] placeholder:text-[#84958B]/60 focus:outline-none disabled:opacity-60"
+                className="terminal-input w-full bg-transparent font-mono text-[#E8EDF4] placeholder:text-[#8C96A6]/60 focus:outline-none disabled:opacity-60"
               />
-              <kbd className="hidden sm:inline-flex items-center gap-1 ml-2 px-1.5 py-0.5 text-[9px] font-mono text-[#84958B] border border-[#1F2A23] rounded-[2px] shrink-0">
+              <kbd className="hidden sm:inline-flex items-center gap-1 ml-2 px-1.5 py-0.5 text-[9px] font-mono text-[#8C96A6] border border-[#222B38] rounded-[2px] shrink-0">
                 <CornerDownLeft className="w-2.5 h-2.5" /> run
               </kbd>
               <button
                 type="submit"
                 disabled={busy || !input.trim()}
                 aria-label="Run command"
-                className="ml-1 p-1.5 rounded-[2px] text-[#A3FF6F] hover:bg-[#121815] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shrink-0 sm:hidden"
+                className="ml-1 p-1.5 rounded-[2px] text-[#34D399] hover:bg-[#171D26] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shrink-0 sm:hidden"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

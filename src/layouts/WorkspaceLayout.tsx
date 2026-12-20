@@ -66,14 +66,14 @@ export const WorkspaceLayout: React.FC<{ children: React.ReactNode }> = ({ child
 
   return (
     <div
-      className={`bg-[#030404] text-[#E6F0E8] flex overflow-x-hidden ${
+      className={`bg-[#07080B] text-[#E8EDF4] flex overflow-x-hidden ${
         isFullBleed ? 'min-h-screen lg:h-screen lg:overflow-hidden' : 'min-h-screen'
       }`}
     >
       <button
         type="button"
         onClick={() => mainRef.current?.focus()}
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[90] focus:px-3 focus:py-2 focus:bg-[#A3FF6F] focus:text-[#030404] focus:font-mono focus:text-xs focus:rounded-[3px]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[90] focus:px-3 focus:py-2 focus:bg-[#34D399] focus:text-[#07080B] focus:font-mono focus:text-xs focus:rounded-[3px]"
       >
         Skip to main content
       </button>
@@ -111,20 +111,20 @@ export const WorkspaceLayout: React.FC<{ children: React.ReactNode }> = ({ child
         </main>
 
         {!isFullBleed && (
-          <footer className="mt-auto border-t border-[#1F2A23]/70 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#84958B]">
+          <footer className="mt-auto border-t border-[#222B38]/70 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#8C96A6]">
             <span className="inline-flex items-center gap-2.5 min-w-0">
               <span className="shrink-0">HackITE // Intelligence Tools Explorer v2.4</span>
               <button
                 type="button"
                 onClick={() => setTerminalOpen(true)}
                 aria-pressed={terminalOpen}
-                className="text-[#A3FF6F] hover:underline cursor-pointer shrink-0"
+                className="text-[#34D399] hover:underline cursor-pointer shrink-0"
               >
-                terminal <span className="text-[#84958B]">(`)</span>
+                terminal <span className="text-[#8C96A6]">(`)</span>
               </button>
             </span>
             <span className="truncate" title="Current route">
-              ROUTE <span className="text-[#E6F0E8]">{pathname}</span>
+              ROUTE <span className="text-[#E8EDF4]">{pathname}</span>
             </span>
           </footer>
         )}

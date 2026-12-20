@@ -23,9 +23,9 @@ export const EmailHeaderAnalyzerPage: React.FC = () => {
 
   const badge = (v: string) =>
     v === 'PASS'
-      ? 'text-[#A3FF6F] border-[#A3FF6F]/40 bg-[#A3FF6F]/10'
+      ? 'text-[#34D399] border-[#34D399]/40 bg-[#34D399]/10'
       : v === 'UNKNOWN'
-      ? 'text-[#84958B] border-[#1F2A23] bg-[#080A09]'
+      ? 'text-[#8C96A6] border-[#222B38] bg-[#0D1015]'
       : 'text-[#FF5555] border-[#FF5555]/40 bg-[#FF5555]/10';
 
   const loadEml = async (file: File) => {
@@ -55,7 +55,7 @@ export const EmailHeaderAnalyzerPage: React.FC = () => {
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#0C100E] text-[#A3FF6F] hover:border-[#A3FF6F]/50 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#222B38] bg-[#11151C] text-[#34D399] hover:border-[#34D399]/50 cursor-pointer"
           >
             <FileUp className="w-3.5 h-3.5" />
             <span>Load .eml</span>
@@ -63,7 +63,7 @@ export const EmailHeaderAnalyzerPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setRaw(SAMPLE_EMAIL_HEADERS)}
-            className="px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#0C100E] text-[#45D6FF] cursor-pointer"
+            className="px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#222B38] bg-[#11151C] text-[#45D6FF] cursor-pointer"
           >
             Sample
           </button>
@@ -71,8 +71,8 @@ export const EmailHeaderAnalyzerPage: React.FC = () => {
       }
     >
       <div className="space-y-5">
-        <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-2">
-          <label className="text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
+        <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-2">
+          <label className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6]">
             Raw SMTP Headers (parsed offline — click any extracted relay IP to inspect live)
           </label>
           <textarea
@@ -80,7 +80,7 @@ export const EmailHeaderAnalyzerPage: React.FC = () => {
             value={raw}
             onChange={(e) => setRaw(e.target.value)}
             placeholder="Paste raw email source headers or click Load .eml above..."
-            className="w-full bg-[#030404] border border-[#1F2A23] rounded-[3px] p-3 text-[11px] font-mono text-[#E6F0E8]"
+            className="w-full bg-[#07080B] border border-[#222B38] rounded-[3px] p-3 text-[11px] font-mono text-[#E8EDF4]"
           />
         </div>
 
@@ -108,8 +108,8 @@ export const EmailHeaderAnalyzerPage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <div className="lg:col-span-6 bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-2 text-xs">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] pb-2 border-b border-[#1F2A23]">
+              <div className="lg:col-span-6 bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-2 text-xs">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6] pb-2 border-b border-[#222B38]">
                   Envelope Summary
                 </div>
                 {[
@@ -121,32 +121,32 @@ export const EmailHeaderAnalyzerPage: React.FC = () => {
                   ['Date', parsed.date],
                   ['Message-ID', parsed.messageId],
                 ].map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-3 py-1.5 border-b border-[#1F2A23]/45 last:border-b-0">
-                    <span className="text-[#84958B] shrink-0">{k}</span>
-                    <span className="font-mono text-[11px] text-[#E6F0E8] text-right break-all">{v}</span>
+                  <div key={k} className="flex justify-between gap-3 py-1.5 border-b border-[#222B38]/45 last:border-b-0">
+                    <span className="text-[#8C96A6] shrink-0">{k}</span>
+                    <span className="font-mono text-[11px] text-[#E8EDF4] text-right break-all">{v}</span>
                   </div>
                 ))}
               </div>
 
-              <div className="lg:col-span-6 bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-2.5">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] pb-2 border-b border-[#1F2A23]">
+              <div className="lg:col-span-6 bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-2.5">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6] pb-2 border-b border-[#222B38]">
                   Authentication &amp; Spoofing Signals
                 </div>
                 {parsed.flags.length === 0 ? (
-                  <p className="text-xs text-[#84958B]">No authentication headers detected.</p>
+                  <p className="text-xs text-[#8C96A6]">No authentication headers detected.</p>
                 ) : (
                   parsed.flags.map((f, i) => (
-                    <div key={i} className="p-2.5 bg-[#080A09] border border-[#1F2A23] rounded-[3px] flex items-start gap-2.5">
+                    <div key={i} className="p-2.5 bg-[#0D1015] border border-[#222B38] rounded-[3px] flex items-start gap-2.5">
                       {f.severity === 'alert' ? (
                         <ShieldAlert className="w-4 h-4 text-[#FF5555] shrink-0 mt-0.5" />
                       ) : f.severity === 'warn' ? (
                         <AlertTriangle className="w-4 h-4 text-[#F5C451] shrink-0 mt-0.5" />
                       ) : (
-                        <CheckCircle2 className="w-4 h-4 text-[#A3FF6F] shrink-0 mt-0.5" />
+                        <CheckCircle2 className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" />
                       )}
                       <div>
-                        <div className="text-xs font-medium text-[#E6F0E8]">{f.label}</div>
-                        <div className="text-[11px] text-[#84958B] mt-0.5">{f.detail}</div>
+                        <div className="text-xs font-medium text-[#E8EDF4]">{f.label}</div>
+                        <div className="text-[11px] text-[#8C96A6] mt-0.5">{f.detail}</div>
                       </div>
                     </div>
                   ))
@@ -155,19 +155,19 @@ export const EmailHeaderAnalyzerPage: React.FC = () => {
             </div>
 
             {parsed.hops.length > 0 && (
-              <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-2">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] pb-2 border-b border-[#1F2A23]">
+              <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-2">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6] pb-2 border-b border-[#222B38]">
                   Received Relay Trace ({parsed.hops.length} hops · oldest → newest)
                 </div>
                 <div className="space-y-2 font-mono text-[11px]">
                   {parsed.hops.map((hop) => {
                     const ips = Array.from(new Set((hop.raw.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g) ?? []).filter(isIpv4)));
                     return (
-                      <div key={hop.index} className="p-2.5 bg-[#080A09] border border-[#1F2A23] rounded-[3px] flex flex-wrap items-center justify-between gap-2">
+                      <div key={hop.index} className="p-2.5 bg-[#0D1015] border border-[#222B38] rounded-[3px] flex flex-wrap items-center justify-between gap-2">
                         <div className="break-all">
-                          <span className="text-[#A3FF6F] mr-2">HOP #{hop.index}</span>
-                          <span className="text-[#E6F0E8]">{hop.from}</span>
-                          <span className="text-[#84958B] mx-2">→</span>
+                          <span className="text-[#34D399] mr-2">HOP #{hop.index}</span>
+                          <span className="text-[#E8EDF4]">{hop.from}</span>
+                          <span className="text-[#8C96A6] mx-2">→</span>
                           <span className="text-[#45D6FF]">{hop.by}</span>
                         </div>
                         {ips.length > 0 && (
@@ -177,7 +177,7 @@ export const EmailHeaderAnalyzerPage: React.FC = () => {
                                 key={`${ip}-${idx}`}
                                 type="button"
                                 onClick={() => openTool('ip-lookup', ip)}
-                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] bg-[#030404] border border-[#1F2A23] hover:border-[#45D6FF]/50 text-[#45D6FF] rounded-[2px] cursor-pointer"
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] bg-[#07080B] border border-[#222B38] hover:border-[#45D6FF]/50 text-[#45D6FF] rounded-[2px] cursor-pointer"
                               >
                                 {ip} <ArrowUpRight className="w-2.5 h-2.5" />
                               </button>

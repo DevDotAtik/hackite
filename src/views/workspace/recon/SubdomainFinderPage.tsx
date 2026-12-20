@@ -127,7 +127,7 @@ export const SubdomainFinderPage: React.FC = () => {
             href={`https://crt.sh/?q=%25.${encodeURIComponent(normalizeDomain(domain))}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#0C100E] text-[#45D6FF] hover:border-[#45D6FF]/50"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#222B38] bg-[#11151C] text-[#45D6FF] hover:border-[#45D6FF]/50"
           >
             crt.sh history <ExternalLink className="w-3 h-3" />
           </a>
@@ -137,7 +137,7 @@ export const SubdomainFinderPage: React.FC = () => {
       <div className="space-y-5">
         <form
           onSubmit={(e) => { e.preventDefault(); void run(); }}
-          className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-2.5"
+          className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-2.5"
         >
           <div className="flex flex-col sm:flex-row gap-2.5">
             <input
@@ -145,18 +145,18 @@ export const SubdomainFinderPage: React.FC = () => {
               value={domain}
               onChange={(e) => setDomain(e.target.value)}
               placeholder="Root domain (e.g. example.com, mozilla.org, hackerone.com)"
-              className="flex-1 bg-[#030404] border border-[#1F2A23] rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E6F0E8]"
+              className="flex-1 bg-[#07080B] border border-[#222B38] rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E8EDF4]"
             />
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#A3FF6F] hover:bg-[#b8ff8f] disabled:opacity-50 text-[#030404] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#34D399] hover:bg-[#6EE7B7] disabled:opacity-50 text-[#07080B] font-mono text-xs font-semibold rounded-[3px] cursor-pointer shrink-0"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>{loading ? 'Searching...' : 'Enumerate Live'}</span>
             </button>
           </div>
-          <p className="text-[10px] font-mono text-[#84958B]">
+          <p className="text-[10px] font-mono text-[#8C96A6]">
             Queries unexpired CT logs (Cert Spotter, 10/hr free) + HackerTarget hostsearch (cached 15m). Add a 25-prefix live DoH scan if passive feeds rate-limit.
           </p>
         </form>
@@ -189,18 +189,18 @@ export const SubdomainFinderPage: React.FC = () => {
         )}
 
         {!loading && rows !== null && (
-          <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-[#1F2A23] bg-[#080A09] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
-              <span className="text-[#E6F0E8]">
+          <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-[#222B38] bg-[#0D1015] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+              <span className="text-[#E8EDF4]">
                 {rows.length} unique host{rows.length === 1 ? '' : 's'}
-                {sources.length > 0 && <span className="text-[#84958B]"> · {sources.join(', ')}</span>}
+                {sources.length > 0 && <span className="text-[#8C96A6]"> · {sources.join(', ')}</span>}
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => void runCommonProbe()}
                   disabled={probing}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-[10px] border border-[#A3FF6F]/40 bg-[#A3FF6F]/10 text-[#A3FF6F] rounded-[2px] cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[10px] border border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399] rounded-[2px] cursor-pointer disabled:opacity-50"
                 >
                   <Radar className="w-3 h-3" />
                   <span>{probing ? 'Probing 25...' : '+ Probe 25 Common (DoH)'}</span>
@@ -221,27 +221,27 @@ export const SubdomainFinderPage: React.FC = () => {
               </div>
             </div>
             {rows.length === 0 ? (
-              <div className="p-8 text-center font-mono text-xs text-[#84958B]">
+              <div className="p-8 text-center font-mono text-xs text-[#8C96A6]">
                 No subdomains returned by passive APIs. Try clicking &quot;+ Probe 25 Common (DoH)&quot; above.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse font-mono text-[11px] min-w-[560px]">
                   <thead>
-                    <tr className="border-b border-[#1F2A23] text-[10px] text-[#84958B]">
+                    <tr className="border-b border-[#222B38] text-[10px] text-[#8C96A6]">
                       <th className="py-2 px-4 font-normal">SUBDOMAIN</th>
                       <th className="py-2 px-3 font-normal">A / CNAME</th>
                       <th className="py-2 px-4 font-normal text-right">SOURCE</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1F2A23]/60">
+                  <tbody className="divide-y divide-[#222B38]/60">
                     {rows.map((r) => (
-                      <tr key={r.subdomain} className="hover:bg-[#121815]">
-                        <td className="py-2.5 px-4 text-[#E6F0E8]">
+                      <tr key={r.subdomain} className="hover:bg-[#171D26]">
+                        <td className="py-2.5 px-4 text-[#E8EDF4]">
                           <button
                             type="button"
                             onClick={() => openTool('http-inspector', `https://${r.subdomain}`)}
-                            className="hover:text-[#A3FF6F] inline-flex items-center gap-1 cursor-pointer"
+                            className="hover:text-[#34D399] inline-flex items-center gap-1 cursor-pointer"
                           >
                             {r.subdomain} <ArrowUpRight className="w-3 h-3 opacity-60" />
                           </button>
@@ -252,10 +252,10 @@ export const SubdomainFinderPage: React.FC = () => {
                               {r.ip}
                             </button>
                           ) : (
-                            <span className="text-[#84958B]">{r.ip}</span>
+                            <span className="text-[#8C96A6]">{r.ip}</span>
                           )}
                         </td>
-                        <td className="py-2.5 px-4 text-right text-[#84958B]">{r.source}</td>
+                        <td className="py-2.5 px-4 text-right text-[#8C96A6]">{r.source}</td>
                       </tr>
                     ))}
                   </tbody>

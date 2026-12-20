@@ -4,9 +4,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   AppWindow,
-  BatteryCharging,
-  Bell,
-  Camera,
   Check,
   CheckCircle2,
   Clipboard,
@@ -21,24 +18,20 @@ import {
   Loader2,
   MapPin,
   MessageSquare,
-  Mic,
   Monitor,
   Pencil,
   Phone,
-  Play,
   Plus,
   QrCode,
   Radio,
   RefreshCw,
   Search,
   Send,
-  ShieldAlert,
   Sliders,
   Smartphone,
   Terminal,
   Trash2,
   Users,
-  Wifi,
 } from 'lucide-react';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { QrCodeSvg } from '@/components/ui/QrCodeSvg';
@@ -47,9 +40,9 @@ import { useWorkbench } from '@/context/WorkbenchContext';
 import type {
   DeviceFileEntry,
   FilesListResult,
-  InstalledAppInfo,
   StorageRootEntry,
 } from '@/lib/deviceLink/protocol';
+import { AirLinkAppsPanel } from './airlink/AirLinkAppsPanel';
 import { AirLinkCallLogsPanel } from './airlink/AirLinkCallLogsPanel';
 import { AirLinkContactsPanel } from './airlink/AirLinkContactsPanel';
 import { AirLinkDateDeleteControl } from './airlink/AirLinkDateDeleteControl';
@@ -57,10 +50,12 @@ import { AirLinkFileExplorer } from './airlink/AirLinkFileExplorer';
 import { AirLinkLocationPanel } from './airlink/AirLinkLocationPanel';
 import { AirLinkMediaPanel } from './airlink/AirLinkMediaPanel';
 import { AirLinkMessagesPanel } from './airlink/AirLinkMessagesPanel';
+import { AirLinkOverviewPanel } from './airlink/AirLinkOverviewPanel';
 import { AirLinkPhoneSettingsPanel } from './airlink/AirLinkPhoneSettingsPanel';
+import { AirLinkSensorsPanel } from './airlink/AirLinkSensorsPanel';
 import { AirLinkTerminalPanel } from './airlink/AirLinkTerminalPanel';
 import { AirLinkWellbeingPanel } from './airlink/AirLinkWellbeingPanel';
-import { formatBytes, formatDateTime, formatDuration, formatLastSeen, formatTime } from './airlink/airlinkHelpers';
+import { formatBytes, formatDateTime, formatLastSeen, formatTime } from './airlink/airlinkHelpers';
 
 type SectionId =
   | 'dashboard'
@@ -74,6 +69,7 @@ type SectionId =
   | 'clipboard'
   | 'files'
   | 'apps'
+  | 'sensors'
   | 'phone-settings'
   | 'activity';
 
@@ -117,11 +113,9 @@ export const DeviceLinkPage: React.FC = () => {
     callLogs,
     contacts,
     voiceRecordings,
-    audioRecording,
     locationHistory,
     currentLocation,
     locationBusy,
-    locationTracking,
     lostMode,
     captureLocation,
     loadRelayInfo,
@@ -133,13 +127,11 @@ export const DeviceLinkPage: React.FC = () => {
     detachDevice,
     renameSavedDevice,
     deleteSavedDevice,
-    pingDevice,
     refreshTelemetry,
     loadNotifications,
     loadCallLogs,
     loadContacts,
     captureScreenshot,
-    captureCameraSnapshot,
     apkStatus,
     apkBuilding,
     loadApkStatus,
@@ -148,7 +140,6 @@ export const DeviceLinkPage: React.FC = () => {
 
   const [section, setSection] = useState<SectionId>('dashboard');
   const [mediaStartMode, setMediaStartMode] = useState<'screen' | 'camera' | 'audio'>('screen');
-  const [mediaCameraFacing, setMediaCameraFacing] = useState<'back' | 'front'>('back');
   const [quickBusy, setQuickBusy] = useState(false);
   const [editingAliasId, setEditingAliasId] = useState<string | null>(null);
   const [aliasDraft, setAliasDraft] = useState('');
@@ -161,13 +152,9 @@ export const DeviceLinkPage: React.FC = () => {
   const [fileEntries, setFileEntries] = useState<DeviceFileEntry[]>([]);
   const [filesBusy, setFilesBusy] = useState(false);
 
-  // Clipboard & Apps state
+  // Clipboard state
   const [clipboardBusy, setClipboardBusy] = useState(false);
   const [clipboardFilter, setClipboardFilter] = useState('');
-  const [apps, setApps] = useState<InstalledAppInfo[]>([]);
-  const [appFilter, setAppFilter] = useState('');
-  const [includeSystemApps, setIncludeSystemApps] = useState(false);
-  const [appsBusy, setAppsBusy] = useState(false);
 
   const isAttached = connState === 'paired' && Boolean(device);
   const activeSavedRecord = useMemo(
@@ -246,31 +233,10 @@ export const DeviceLinkPage: React.FC = () => {
     [client, setErrorBanner]
   );
 
-  const loadApps = useCallback(
-    async (withSystem = includeSystemApps) => {
-      if (!client || client.getState() !== 'paired') return;
-      setAppsBusy(true);
-      try {
-        const res = await client.call<{ apps: InstalledAppInfo[] }>(
-          'apps.list',
-          { includeSystem: withSystem },
-          25_000
-        );
-        setApps(res.apps ?? []);
-      } catch (err) {
-        setErrorBanner(err instanceof Error ? err.message : 'Failed to load installed apps');
-      } finally {
-        setAppsBusy(false);
-      }
-    },
-    [client, includeSystemApps, setErrorBanner]
-  );
-
   const currentTargetDeviceId = attachedDeviceId || selectedDeviceId || null;
 
   useEffect(() => {
     setFileEntries([]);
-    setApps([]);
     setCurrentPath('/sdcard');
     setParentPath(null);
   }, [currentTargetDeviceId]);
@@ -312,21 +278,6 @@ export const DeviceLinkPage: React.FC = () => {
       setSection('media');
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : 'Screenshot failed');
-    } finally {
-      setQuickBusy(false);
-    }
-  };
-
-  const handleQuickSnapshot = async (facing: 'back' | 'front' = 'back') => {
-    setQuickBusy(true);
-    setErrorBanner(null);
-    try {
-      await captureCameraSnapshot(facing, 85);
-      setMediaCameraFacing(facing);
-      setMediaStartMode('camera');
-      setSection('media');
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Camera snapshot failed');
     } finally {
       setQuickBusy(false);
     }
@@ -376,22 +327,6 @@ export const DeviceLinkPage: React.FC = () => {
     }
   };
 
-  const handleLaunchApp = async (packageName: string, label: string) => {
-    if (!client) return;
-    try {
-      await client.call('apps.launch', { packageName });
-      notify(`Launched ${label} on phone`, 'ok');
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : `Failed to launch ${label}`);
-    }
-  };
-
-  const filteredApps = useMemo(() => {
-    const q = appFilter.trim().toLowerCase();
-    if (!q) return apps;
-    return apps.filter((a) => a.label.toLowerCase().includes(q) || a.packageName.toLowerCase().includes(q));
-  }, [apps, appFilter]);
-
   const filteredClipboard = useMemo(() => {
     const q = clipboardFilter.trim().toLowerCase();
     if (!q) return clipboardLogs;
@@ -416,159 +351,134 @@ export const DeviceLinkPage: React.FC = () => {
   const messageCount = Math.max(messagesHistory.length, notifications.length);
   const targetHistoryDeviceId = attachedDeviceId || selectedDeviceId || activeSavedRecord?.deviceId || null;
 
-  const navItems: { id: SectionId; label: string; icon: React.FC<{ className?: string }>; badge?: string | number }[] = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'location', label: 'Location & GPS', icon: MapPin, badge: locationHistory.length || undefined },
-    { id: 'wellbeing', label: 'Digital Wellbeing', icon: Clock },
-    { id: 'media', label: 'Media & Audio', icon: Monitor, badge: screenshots.length + voiceRecordings.length || undefined },
-    { id: 'terminal', label: 'Android Shell', icon: Terminal, badge: commandLogs.length || undefined },
-    { id: 'messages', label: 'Messages & Alerts', icon: MessageSquare, badge: messageCount || undefined },
-    { id: 'calllogs', label: 'Call Logs', icon: Phone, badge: callLogs.length || undefined },
-    { id: 'contacts', label: 'Contacts', icon: Users, badge: contacts.length || undefined },
-    { id: 'clipboard', label: 'Clipboard Vault', icon: Clipboard, badge: clipboardLogs.length || undefined },
-    { id: 'files', label: 'File Explorer', icon: HardDrive },
-    { id: 'apps', label: 'Apps Launcher', icon: AppWindow, badge: apps.length || undefined },
-    { id: 'phone-settings', label: 'Phone Settings', icon: Sliders },
-    { id: 'activity', label: 'Activity & Relay', icon: Activity, badge: activityLogs.length || undefined },
+  const navGroups: {
+    group: string;
+    items: { id: SectionId; label: string; icon: React.FC<{ className?: string }>; badge?: string | number }[];
+  }[] = [
+    {
+      group: 'Studio',
+      items: [
+        { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
+        { id: 'media', label: 'Media & Audio', icon: Monitor, badge: screenshots.length + voiceRecordings.length || undefined },
+        { id: 'files', label: 'File Explorer', icon: HardDrive },
+        { id: 'terminal', label: 'Terminal & SSH', icon: Terminal, badge: commandLogs.length || undefined },
+      ],
+    },
+    {
+      group: 'Data & Comms',
+      items: [
+        { id: 'messages', label: 'Messages', icon: MessageSquare, badge: messageCount || undefined },
+        { id: 'calllogs', label: 'Call Logs', icon: Phone, badge: callLogs.length || undefined },
+        { id: 'contacts', label: 'Contacts', icon: Users, badge: contacts.length || undefined },
+        { id: 'clipboard', label: 'Clipboard', icon: Clipboard, badge: clipboardLogs.length || undefined },
+      ],
+    },
+    {
+      group: 'Device',
+      items: [
+        { id: 'location', label: 'Location & GPS', icon: MapPin, badge: locationHistory.length || undefined },
+        { id: 'wellbeing', label: 'Wellbeing', icon: Clock },
+        { id: 'apps', label: 'Apps', icon: AppWindow },
+        { id: 'sensors', label: 'Radio & Sensors', icon: Radio },
+        { id: 'phone-settings', label: 'Phone Settings', icon: Sliders },
+        { id: 'activity', label: 'Relay & Pairing', icon: Activity, badge: activityLogs.length || undefined },
+      ],
+    },
   ];
+  const navItems = navGroups.flatMap((g) => g.items);
 
   const handleSelectSection = useCallback(
     (next: SectionId) => {
       setSection(next);
       if (next === 'files' && isAttached && fileEntries.length === 0) void loadDirectory('');
-      if (next === 'apps' && isAttached && apps.length === 0) void loadApps();
       if (next === 'messages' && isAttached) void loadNotifications();
       if (next === 'calllogs' && isAttached) void loadCallLogs(200, false);
       if (next === 'contacts' && isAttached && contacts.length === 0) void loadContacts(1500, false);
     },
-    [apps.length, contacts.length, fileEntries.length, isAttached, loadApps, loadCallLogs, loadContacts, loadDirectory, loadNotifications]
+    [contacts.length, fileEntries.length, isAttached, loadCallLogs, loadContacts, loadDirectory, loadNotifications]
   );
 
   return (
-    <div className="flex-1 w-full min-h-[calc(100dvh-3.5rem)] lg:min-h-0 lg:h-full bg-[#060807] overflow-hidden flex flex-col">
-      {/* INTEGRATED AIRLINK DASHBOARD TOPBAR */}
-      <div className="border-b border-[#1F2A23] bg-[#0C100E] px-3 sm:px-4 py-2.5 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 shrink-0">
-        <div className="flex flex-wrap items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-[4px] border border-[#A3FF6F]/40 bg-[#A3FF6F]/10 flex items-center justify-center text-[#A3FF6F] shrink-0">
-            <Smartphone className="w-4 h-4" />
+    <div className="flex-1 w-full min-h-[calc(100dvh-3.5rem)] lg:min-h-0 lg:h-full bg-[#090B0F] overflow-hidden flex flex-col">
+      {/* STUDIO HEADER BAR */}
+      <header
+        className={`border-b border-[#1F2733] bg-[#10141B] px-4 py-3 flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 ${
+          section === 'dashboard' ? 'hidden md:flex' : 'flex'
+        }`}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-lg border border-[#34D399]/35 bg-[#34D399]/10 flex items-center justify-center text-[#34D399] shrink-0">
+            <Smartphone className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-sm sm:text-base font-semibold text-[#E6F0E8] truncate">
+              <h1 className="text-sm sm:text-base font-semibold text-[#E8EDF4] truncate">
                 {activeDisplayName}
               </h1>
               <span
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-mono rounded-[2px] border ${
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-mono rounded-full border ${
                   !isOnline
-                    ? 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+                    ? 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
                     : isScreenActive
-                      ? 'border-[#4ADE80]/50 bg-[#4ADE80]/15 text-[#4ADE80]'
+                      ? 'border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]'
                       : 'border-[#45D6FF]/40 bg-[#45D6FF]/10 text-[#45D6FF]'
                 }`}
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
                     !isOnline
-                      ? 'bg-[#84958B]/50'
+                      ? 'bg-[#8C96A6]/50'
                       : isScreenActive
                         ? 'bg-[#4ADE80] animate-pulse'
                         : 'bg-[#45D6FF]'
                   }`}
                 />
-                <span>
-                  {!isOnline
-                    ? 'OFFLINE'
-                    : isScreenActive
-                      ? 'ACTIVE · SCREEN ON'
-                      : 'IDLE · SCREEN OFF'}
-                </span>
+                <span>{!isOnline ? 'Offline' : isScreenActive ? 'Live · Screen On' : 'Online · Idle'}</span>
               </span>
               {device && (
-                <span className="px-1.5 py-0.5 text-[10px] font-mono rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[#84958B]">
+                <span className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono rounded-full border border-[#222B38] bg-[#0D1015] text-[#8C96A6]">
                   Android {device.androidVersion}
-                </span>
-              )}
-              {pingMs !== null && isAttached && (
-                <span className="px-1.5 py-0.5 text-[10px] font-mono rounded-[2px] border border-[#1F2A23] bg-[#080A09] text-[#A3FF6F]">
-                  {pingMs} ms
+                  {pingMs !== null && isAttached ? ` · ${pingMs}ms` : ''}
                 </span>
               )}
             </div>
-            <div className="text-[11px] font-mono text-[#84958B] truncate mt-0.5">
-              {statusNote || 'AirLink Forever-Open Device Command Center'}
+            <div className="text-[11px] font-mono text-[#8C96A6] truncate mt-0.5">
+              {statusNote || 'AirLink Device Studio'}
             </div>
           </div>
         </div>
 
-        {/* Topbar Quick Actions & Infrastructure Pills */}
+        {/* Focused Studio Primary Actions */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             disabled={quickBusy || locationBusy}
             onClick={() => void handleQuickLocate()}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-md border cursor-pointer transition-colors ${
               effectiveLostMode
-                ? 'border-[#FF5A5A]/60 bg-[#FF5A5A]/15 text-[#FF8A8A]'
-                : 'border-[#45D6FF]/40 bg-[#45D6FF]/10 text-[#45D6FF] hover:bg-[#45D6FF]/20'
+                ? 'border-[#FF5A5A]/50 bg-[#FF5A5A]/15 text-[#FF8A8A]'
+                : 'border-[#222B38] bg-[#0D1015] text-[#45D6FF] hover:border-[#45D6FF]/50'
             }`}
           >
             {locationBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MapPin className="w-3.5 h-3.5" />}
-            <span>{effectiveLostMode ? 'Lost Mode GPS' : 'Locate'}</span>
+            <span>{effectiveLostMode ? 'Lost Mode' : 'Locate'}</span>
           </button>
           <button
             type="button"
             disabled={!isAttached || quickBusy}
             onClick={() => void handleQuickScreenshot()}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] bg-[#A3FF6F] text-[#030404] font-semibold hover:bg-[#b8ff91] disabled:opacity-35 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-md bg-[#34D399] text-[#07080B] font-semibold hover:bg-[#6EE7B7] disabled:opacity-35 cursor-pointer transition-colors"
           >
             {quickBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImageIcon className="w-3.5 h-3.5" />}
             <span>Screenshot</span>
           </button>
           <button
             type="button"
-            disabled={!isAttached || quickBusy}
-            onClick={() => void handleQuickSnapshot('front')}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#A3FF6F]/50 bg-[#A3FF6F]/15 text-[#A3FF6F] hover:bg-[#A3FF6F]/25 disabled:opacity-35 cursor-pointer"
-          >
-            <Camera className="w-3.5 h-3.5" />
-            <span>Front Photo</span>
-          </button>
-          <button
-            type="button"
-            disabled={!isAttached || quickBusy}
-            onClick={() => void handleQuickSnapshot('back')}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#A3FF6F]/50 disabled:opacity-35 cursor-pointer"
-          >
-            <Camera className="w-3.5 h-3.5 text-[#A3FF6F]" />
-            <span>Back Cam</span>
-          </button>
-          <button
-            type="button"
-            disabled={!isAttached}
-            onClick={() => void pingDevice()}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#45D6FF]/50 disabled:opacity-35 cursor-pointer"
-          >
-            <Activity className="w-3.5 h-3.5 text-[#45D6FF]" />
-            <span>Ping</span>
-          </button>
-          <button
-            type="button"
             onClick={() => void handleCreatePairRoom()}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#45D6FF]/40 bg-[#45D6FF]/10 text-[#45D6FF] hover:bg-[#45D6FF]/20 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-md border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] hover:border-[#34D399]/50 cursor-pointer transition-colors"
           >
-            <QrCode className="w-3.5 h-3.5" />
-            <span>Pair Device</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSection('activity');
-              void loadApkStatus();
-            }}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#A3FF6F]/40 bg-[#A3FF6F]/10 text-[#A3FF6F] hover:bg-[#A3FF6F]/20 cursor-pointer"
-          >
-            {apkBuilding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-            <span>{apkBuilding ? 'Building APK...' : 'Get APK'}</span>
+            <QrCode className="w-3.5 h-3.5 text-[#34D399]" />
+            <span>Pair</span>
           </button>
           <button
             type="button"
@@ -578,18 +488,22 @@ export const DeviceLinkPage: React.FC = () => {
               if (targetHistoryDeviceId) void loadDeviceHistory(targetHistoryDeviceId);
               if (isAttached) void refreshTelemetry();
             }}
-            title="Sync telemetry, saved devices, and MongoDB history"
-            className="p-1.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
+            title="Sync telemetry, devices, and history"
+            className="p-2 rounded-md border border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${telemetryBusy ? 'animate-spin' : ''}`} />
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* DASHBOARD BODY: INTEGRATED SIDEBAR + MAIN STAGE */}
+      {/* STUDIO BODY: SIDEBAR + STAGE */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
-        {/* MOBILE / TABLET COMPACT DEVICE & MODULE STRIP */}
-        <div className="lg:hidden border-b border-[#1F2A23] bg-[#080A09] px-3 py-2 space-y-2 shrink-0">
+        {/* MOBILE / TABLET COMPACT STRIP */}
+        <div
+          className={`lg:hidden border-b border-[#1F2733] bg-[#0D1015] px-3 py-2 space-y-2 shrink-0 ${
+            section === 'dashboard' ? 'hidden md:block' : ''
+          }`}
+        >
           {savedDevices.length > 0 && (
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
               {savedDevices.map((sd) => {
@@ -603,19 +517,17 @@ export const DeviceLinkPage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setSelectedDeviceId(sd.deviceId);
-                      if (sd.online && !attached) {
-                        void attachSavedDevice(sd.deviceId);
-                      }
+                      if (sd.online && !attached) void attachSavedDevice(sd.deviceId);
                     }}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] border text-[11px] font-mono whitespace-nowrap cursor-pointer shrink-0 ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-mono whitespace-nowrap cursor-pointer shrink-0 ${
                       selected
-                        ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/15 text-[#A3FF6F]'
-                        : 'border-[#1F2A23] bg-[#0C100E] text-[#E6F0E8]'
+                        ? 'border-[#34D399]/60 bg-[#34D399]/15 text-[#34D399]'
+                        : 'border-[#222B38] bg-[#11151C] text-[#E8EDF4]'
                     }`}
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                        !sd.online ? 'bg-[#84958B]/50' : activeScreen ? 'bg-[#4ADE80]' : 'bg-[#45D6FF]'
+                        !sd.online ? 'bg-[#8C96A6]/50' : activeScreen ? 'bg-[#4ADE80]' : 'bg-[#45D6FF]'
                       }`}
                     />
                     <span className="truncate max-w-[140px]">{name}</span>
@@ -633,54 +545,48 @@ export const DeviceLinkPage: React.FC = () => {
                   key={item.id}
                   type="button"
                   onClick={() => handleSelectSection(item.id)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] border text-[11px] font-mono whitespace-nowrap cursor-pointer shrink-0 ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-[11px] font-mono whitespace-nowrap cursor-pointer shrink-0 ${
                     active
-                      ? 'border-[#A3FF6F]/55 bg-[#A3FF6F]/15 text-[#A3FF6F]'
-                      : 'border-[#1F2A23] bg-[#0C100E] text-[#84958B] hover:text-[#E6F0E8]'
+                      ? 'border-[#34D399]/55 bg-[#34D399]/15 text-[#34D399]'
+                      : 'border-[#222B38] bg-[#11151C] text-[#8C96A6] hover:text-[#E8EDF4]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{item.label}</span>
-                  {item.badge !== undefined && (
-                    <span className="px-1 py-0.2 text-[9px] rounded-[2px] bg-[#030404] text-[#84958B]">
-                      {item.badge}
-                    </span>
-                  )}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* INTEGRATED DESKTOP AIRLINK SIDEBAR */}
-        <aside className="hidden lg:flex lg:w-60 xl:w-64 shrink-0 border-r border-[#1F2A23] bg-[#080A09] p-3 space-y-4 flex-col min-h-0 overflow-y-auto">
-          {/* Saved Devices Switcher */}
+        {/* STUDIO DESKTOP SIDEBAR */}
+        <aside className="hidden lg:flex lg:w-52 xl:w-56 shrink-0 border-r border-[#222B38] bg-[#0D1015] p-2.5 space-y-4 flex-col min-h-0 overflow-y-auto">
+          {/* Device Switcher */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#84958B]">
+            <div className="flex items-center justify-between px-1.5">
+              <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#8C96A6]">
                 Devices ({savedDevices.filter((d) => d.online).length}/{savedDevices.length})
               </span>
               <button
                 type="button"
                 onClick={() => void handleCreatePairRoom()}
-                title="Pair new Android device"
-                className="text-[10px] font-mono text-[#A3FF6F] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                className="text-[10px] font-mono text-[#34D399] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
               >
-                <Plus className="w-3 h-3" /> Add
+                <Plus className="w-3 h-3" /> Pair
               </button>
             </div>
 
             {savedDevicesLoading && savedDevices.length === 0 ? (
-              <div className="px-2 py-3 text-[11px] font-mono text-[#84958B] flex items-center gap-2">
+              <div className="px-2 py-2.5 text-[11px] font-mono text-[#8C96A6] flex items-center gap-2">
                 <Loader2 className="w-3 h-3 animate-spin" />
-                <span>Syncing Atlas...</span>
+                <span>Loading devices...</span>
               </div>
             ) : savedDevices.length === 0 ? (
-              <div className="p-2.5 rounded-[3px] border border-[#1F2A23] bg-[#030404] text-[11px] font-mono text-[#84958B]">
-                No saved devices yet.
+              <div className="p-3 rounded-lg border border-[#222B38] bg-[#11151C] text-[11px] font-mono text-[#8C96A6]">
+                No paired devices yet.
               </div>
             ) : (
-              <div className="space-y-1.5 max-h-52 overflow-y-auto">
+              <div className="space-y-1.5 max-h-44 overflow-y-auto">
                 {savedDevices.map((sd) => {
                   const selected = (attachedDeviceId || selectedDeviceId) === sd.deviceId;
                   const attached = connState === 'paired' && attachedDeviceId === sd.deviceId;
@@ -692,38 +598,32 @@ export const DeviceLinkPage: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setSelectedDeviceId(sd.deviceId);
-                        if (sd.online && !attached) {
-                          void attachSavedDevice(sd.deviceId);
-                        }
+                        if (sd.online && !attached) void attachSavedDevice(sd.deviceId);
                       }}
-                      className={`w-full text-left px-2.5 py-2 rounded-[3px] border transition-colors cursor-pointer space-y-1 ${
+                      className={`w-full text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer space-y-0.5 ${
                         selected
-                          ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/10'
-                          : 'border-[#1F2A23] bg-[#0C100E] hover:border-[#2A362E]'
+                          ? 'border-[#34D399]/50 bg-[#34D399]/10'
+                          : 'border-[#1F2733] bg-[#11151C] hover:border-[#2C3645]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#E6F0E8] truncate">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#E8EDF4] truncate">
                           <span
                             className={`w-2 h-2 rounded-full shrink-0 ${
-                              !sd.online
-                                ? 'bg-[#84958B]/40'
-                                : activeScreen
-                                  ? 'bg-[#4ADE80]'
-                                  : 'bg-[#45D6FF]'
+                              !sd.online ? 'bg-[#8C96A6]/40' : activeScreen ? 'bg-[#4ADE80]' : 'bg-[#45D6FF]'
                             }`}
                           />
                           <span className="truncate">{name}</span>
                         </span>
-                        <span className="text-[9px] font-mono text-[#84958B] shrink-0">
+                        <span className="text-[10px] font-mono text-[#8C96A6] shrink-0">
                           {sd.lastTelemetry ? `${sd.lastTelemetry.batteryLevel}%` : ''}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[10px] font-mono text-[#84958B]">
-                        <span>
-                          {!sd.online ? 'Offline' : activeScreen ? 'Active · Screen On' : 'Idle · Screen Off'}
+                      <div className="flex items-center justify-between text-[10px] font-mono text-[#8C96A6]">
+                        <span>{!sd.online ? 'Offline' : activeScreen ? 'Active' : 'Idle'}</span>
+                        <span className={attached ? 'text-[#34D399]' : ''}>
+                          {attached ? 'LIVE' : formatLastSeen(sd.lastSeenAt)}
                         </span>
-                        <span>{attached ? 'LIVE' : formatLastSeen(sd.lastSeenAt)}</span>
                       </div>
                     </button>
                   );
@@ -732,525 +632,94 @@ export const DeviceLinkPage: React.FC = () => {
             )}
           </div>
 
-          {/* Dashboard Section Navigation */}
-          <nav aria-label="AirLink dashboard sections" className="space-y-1 flex-1">
-            <div className="px-1 pb-1 text-[10px] font-mono uppercase tracking-[0.14em] text-[#84958B]">
-              Command Modules
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-1">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = section === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleSelectSection(item.id)}
-                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[3px] border text-xs font-mono transition-colors cursor-pointer ${
-                      active
-                        ? 'border-[#A3FF6F]/55 bg-[#A3FF6F]/12 text-[#A3FF6F]'
-                        : 'border-transparent text-[#84958B] hover:text-[#E6F0E8] hover:bg-[#0C100E]'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2 truncate">
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </span>
-                    {item.badge !== undefined && (
-                      <span className="px-1.5 py-0.2 text-[9px] rounded-[2px] border border-[#1F2A23] bg-[#030404] text-[#84958B] shrink-0">
-                        {item.badge}
+          {/* Grouped Navigation */}
+          <nav aria-label="AirLink studio modules" className="space-y-4 flex-1">
+            {navGroups.map((grp) => (
+              <div key={grp.group} className="space-y-1">
+                <div className="px-2 text-[10px] font-mono uppercase tracking-[0.14em] text-[#6B7D72]">
+                  {grp.group}
+                </div>
+                {grp.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = section === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleSelectSection(item.id)}
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md border text-xs font-mono transition-colors cursor-pointer ${
+                        active
+                          ? 'border-[#34D399]/35 bg-[#34D399]/12 text-[#34D399]'
+                          : 'border-transparent text-[#94A69B] hover:text-[#E8EDF4] hover:bg-[#161B24]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 truncate">
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{item.label}</span>
                       </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+                      {item.badge !== undefined && (
+                        <span className="px-1.5 py-0.2 text-[9px] rounded-full bg-[#07080B] border border-[#1F2733] text-[#8C96A6] shrink-0">
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
 
-          {/* Compact Infrastructure Box inside AirLink Sidebar */}
-          <div className="hidden lg:block p-2.5 rounded-[3px] border border-[#1F2A23] bg-[#030404] space-y-1.5 text-[10px] font-mono">
+          {/* Compact Infrastructure Strip */}
+          <div className="p-2.5 rounded-lg border border-[#1F2733] bg-[#10141B] space-y-1.5 text-[10px] font-mono">
             <div className="flex items-center justify-between">
-              <span className="text-[#84958B]">WSS Tunnel</span>
+              <span className="text-[#8C96A6]">Relay</span>
               <span className={relayInfo?.tunnelStatus === 'online' ? 'text-[#4ADE80]' : 'text-[#F5C451]'}>
                 {relayInfo?.tunnelStatus?.toUpperCase() || 'OFFLINE'}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#84958B]">MongoDB Atlas</span>
-              <span className={relayInfo?.mongoConnected ? 'text-[#A3FF6F]' : 'text-[#84958B]'}>
+              <span className="text-[#8C96A6]">Database</span>
+              <span className={relayInfo?.mongoConnected ? 'text-[#34D399]' : 'text-[#8C96A6]'}>
                 {relayInfo?.mongoConnected ? 'CONNECTED' : 'OFFLINE'}
               </span>
             </div>
           </div>
         </aside>
 
-        {/* MAIN DASHBOARD STAGE */}
-        <div className="flex-1 p-3 sm:p-4 lg:p-5 space-y-4 overflow-y-auto min-w-0 min-h-0 flex flex-col">
+        {/* MAIN STUDIO STAGE */}
+        <div
+          className={`flex-1 space-y-4 min-w-0 min-h-0 flex flex-col ${
+            section === 'dashboard'
+              ? 'p-0 md:p-4 xl:p-5 overflow-hidden md:overflow-y-auto'
+              : 'p-3 sm:p-4 xl:p-5 overflow-y-auto'
+          }`}
+        >
 
-          {/* SECTION 1: DASHBOARD OVERVIEW */}
+          {/* SECTION 1: STUDIO OVERVIEW & ANDROID HOME SCREEN */}
           {section === 'dashboard' && (
-            <div className="space-y-4">
-              {!isOnline && (
-                <div className="rounded-[4px] border border-[#A3FF6F]/35 bg-[#0C100E] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-mono uppercase tracking-wider text-[#A3FF6F] font-semibold">
-                        Zero-Touch Website Companion APK
-                      </span>
-                      <span className="px-1.5 py-0.5 text-[9px] font-mono rounded-[2px] border border-[#45D6FF]/40 bg-[#45D6FF]/10 text-[#45D6FF]">
-                        {apkStatus?.exists ? 'READY TO INSTALL' : 'NEEDS BUILD'}
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#84958B] max-w-2xl">
-                      Build the Android APK directly from this website with your relay URL, fallback LAN IPs, and auto-enroll key baked in. When installed and opened, your phone automatically appears and attaches here without scanning QR or typing PINs.
-                    </p>
-                    {apkStatus?.bakedConfig?.wsUrl && (
-                      <div className="text-[11px] font-mono text-[#E6F0E8] truncate">
-                        Baked primary: <span className="text-[#45D6FF]">{apkStatus.bakedConfig.wsUrl}</span>
-                        {apkStatus.sizeBytes > 0 ? ` · ${formatBytes(apkStatus.sizeBytes)}` : ''}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={apkBuilding || apkStatus?.toolchain?.canBuild === false}
-                      onClick={() => void buildCompanionApk(wsUrl)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono font-semibold rounded-[3px] bg-[#A3FF6F] hover:bg-[#b8ff91] text-[#030404] disabled:opacity-45 cursor-pointer"
-                    >
-                      {apkBuilding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-                      <span>{apkBuilding ? 'Building APK...' : apkStatus?.exists ? 'Rebuild APK' : 'Build APK'}</span>
-                    </button>
-                    {apkStatus?.exists && (
-                      <a
-                        href="/api/device-link/apk?download=1"
-                        download="android-companian.apk"
-                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono rounded-[3px] border border-[#45D6FF]/50 bg-[#45D6FF]/15 text-[#45D6FF] hover:bg-[#45D6FF]/25"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>Download APK</span>
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setSection('activity')}
-                      className="px-2.5 py-2 text-xs font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
-                    >
-                      Install QR &amp; Details
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Top KPI Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-                {/* Presence & Active Status */}
-                <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-2">
-                  <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
-                    <span>Device Activity</span>
-                    <Radio className={`w-3.5 h-3.5 ${isOnline ? 'text-[#4ADE80]' : 'text-[#84958B]'}`} />
-                  </div>
-                  <div className="text-base font-semibold text-[#E6F0E8]">
-                    {!isOnline ? 'Offline' : isScreenActive ? 'Active (Screen On)' : 'Idle (Screen Off)'}
-                  </div>
-                  <div className="text-[11px] font-mono text-[#84958B] truncate">
-                    {effectiveTelemetry?.currentApp
-                      ? `${effectiveTelemetry.currentApp.isInteractive ? 'Open' : 'Last'}: ${effectiveTelemetry.currentApp.appName}`
-                      : `Last active: ${formatLastSeen(activeSavedRecord?.lastActiveAt || activeSavedRecord?.lastSeenAt)}`}
-                  </div>
-                </div>
-
-                {/* Power & Battery */}
-                <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-2">
-                  <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
-                    <span>Battery &amp; Power</span>
-                    <BatteryCharging className="w-3.5 h-3.5 text-[#A3FF6F]" />
-                  </div>
-                  <div className="text-base font-semibold text-[#A3FF6F]">
-                    {effectiveTelemetry ? `${effectiveTelemetry.batteryLevel}%` : '—'}
-                    <span className="text-xs font-mono text-[#84958B] ml-2">
-                      {effectiveTelemetry?.isCharging ? 'Charging' : effectiveTelemetry ? 'Discharging' : ''}
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-[#030404] border border-[#1F2A23] overflow-hidden">
-                    <div
-                      className="h-full bg-[#A3FF6F]"
-                      style={{ width: `${Math.min(100, Math.max(0, effectiveTelemetry?.batteryLevel ?? 0))}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* Storage & RAM */}
-                <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-2">
-                  <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
-                    <span>Storage / RAM</span>
-                    <HardDrive className="w-3.5 h-3.5 text-[#45D6FF]" />
-                  </div>
-                  <div className="text-base font-semibold text-[#E6F0E8]">
-                    {effectiveTelemetry ? `${storageUsedPct}% disk · ${ramUsedPct}% RAM` : '—'}
-                  </div>
-                  <div className="text-[11px] font-mono text-[#84958B]">
-                    {effectiveTelemetry
-                      ? `${formatBytes(effectiveTelemetry.storageFreeBytes)} free`
-                      : 'Waiting for telemetry'}
-                  </div>
-                </div>
-
-                {/* Network & Uptime */}
-                <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-2">
-                  <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
-                    <span>Network &amp; Uptime</span>
-                    <Wifi className="w-3.5 h-3.5 text-[#45D6FF]" />
-                  </div>
-                  <div className="text-base font-semibold text-[#E6F0E8] truncate">
-                    {effectiveTelemetry ? `${effectiveTelemetry.networkType} · ${effectiveTelemetry.wifiSsid || '—'}` : '—'}
-                  </div>
-                  <div className="text-[11px] font-mono text-[#84958B] truncate">
-                    {effectiveTelemetry
-                      ? `IP ${effectiveTelemetry.ipAddress || '—'} · Up ${formatDuration(effectiveTelemetry.uptimeMs)}`
-                      : 'Not connected'}
-                  </div>
-                </div>
-              </div>
-
-              {/* Quick Actions Bar */}
-              <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-3.5 flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] mr-2">
-                  Quick Actions:
-                </span>
-                <button
-                  type="button"
-                  disabled={!isAttached || quickBusy}
-                  onClick={() => void handleQuickScreenshot()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] bg-[#A3FF6F] text-[#030404] font-semibold disabled:opacity-40 cursor-pointer"
-                >
-                  <ImageIcon className="w-3.5 h-3.5" />
-                  <span>Capture Screenshot</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={!isAttached || quickBusy}
-                  onClick={() => void handleQuickSnapshot('front')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border border-[#A3FF6F]/50 bg-[#A3FF6F]/15 text-[#A3FF6F] hover:bg-[#A3FF6F]/25 disabled:opacity-40 cursor-pointer"
-                >
-                  <Camera className="w-3.5 h-3.5" />
-                  <span>Instant Front Photo</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={!isAttached || quickBusy}
-                  onClick={() => void handleQuickSnapshot('back')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#A3FF6F]/50 disabled:opacity-40 cursor-pointer"
-                >
-                  <Camera className="w-3.5 h-3.5 text-[#45D6FF]" />
-                  <span>Rear Camera Snapshot</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSection('terminal')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#45D6FF] hover:border-[#45D6FF]/50 cursor-pointer"
-                >
-                  <Terminal className="w-3.5 h-3.5" />
-                  <span>Run Android Command</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectSection('messages')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#A3FF6F]/50 cursor-pointer"
-                >
-                  <MessageSquare className="w-3.5 h-3.5 text-[#A3FF6F]" />
-                  <span>Inspect Messages ({messageCount})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectSection('calllogs')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#45D6FF]/50 cursor-pointer"
-                >
-                  <Phone className="w-3.5 h-3.5 text-[#45D6FF]" />
-                  <span>Call Logs ({callLogs.length})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectSection('contacts')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#A3FF6F]/50 cursor-pointer"
-                >
-                  <Users className="w-3.5 h-3.5 text-[#A3FF6F]" />
-                  <span>Contacts ({contacts.length})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMediaStartMode('audio');
-                    setSection('media');
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border cursor-pointer ${
-                    audioRecording
-                      ? 'border-[#FF6B6B]/60 bg-[#FF6B6B]/15 text-[#FF8A8A]'
-                      : 'border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#A3FF6F]/50'
-                  }`}
-                >
-                  <Mic className={`w-3.5 h-3.5 ${audioRecording ? 'text-[#FF8A8A] animate-pulse' : 'text-[#A3FF6F]'}`} />
-                  <span>{audioRecording ? 'Recording Audio...' : `Voice Recorder (${voiceRecordings.length})`}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleQuickLocate()}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border cursor-pointer ${
-                    effectiveLostMode || locationTracking
-                      ? 'border-[#FF5A5A]/55 bg-[#FF5A5A]/15 text-[#FF8A8A]'
-                      : 'border-[#45D6FF]/40 bg-[#080A09] text-[#45D6FF] hover:border-[#45D6FF]/70'
-                  }`}
-                >
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>{effectiveLostMode ? 'Lost Mode GPS' : `Locate Phone (${locationHistory.length})`}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSection('clipboard')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#45D6FF]/50 cursor-pointer"
-                >
-                  <Clipboard className="w-3.5 h-3.5 text-[#45D6FF]" />
-                  <span>Clipboard Vault ({clipboardLogs.length})</span>
-                </button>
-              </div>
-
-              {/* Last Known Location & Anti-Theft Strip */}
-              <div
-                onClick={() => setSection('location')}
-                className={`rounded-[4px] border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer transition-colors ${
-                  effectiveLostMode
-                    ? 'border-[#FF5A5A]/55 bg-[#160A0A] hover:border-[#FF5A5A]'
-                    : 'border-[#1F2A23] bg-[#0C100E] hover:border-[#45D6FF]/50'
-                }`}
-              >
-                <div className="flex items-start sm:items-center gap-3 min-w-0">
-                  <div
-                    className={`w-9 h-9 rounded-[3px] border flex items-center justify-center shrink-0 ${
-                      effectiveLostMode
-                        ? 'border-[#FF5A5A]/50 bg-[#FF5A5A]/15 text-[#FF8A8A]'
-                        : 'border-[#45D6FF]/40 bg-[#45D6FF]/10 text-[#45D6FF]'
-                    }`}
-                  >
-                    {effectiveLostMode ? <ShieldAlert className="w-4 h-4" /> : <MapPin className="w-4 h-4" />}
-                  </div>
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                      <span className="font-semibold text-[#E6F0E8]">
-                        {effectiveLocation
-                          ? `${effectiveLocation.latitude.toFixed(5)}, ${effectiveLocation.longitude.toFixed(5)}`
-                          : 'No GPS Fix Captured Yet'}
-                      </span>
-                      {effectiveLocation && (
-                        <span className="text-[10px] text-[#A3FF6F]">
-                          ±{Math.round(effectiveLocation.accuracy)}m · {effectiveLocation.provider.toUpperCase()}
-                        </span>
-                      )}
-                      {effectiveLostMode && (
-                        <span className="px-1.5 py-0.2 text-[9px] rounded-[2px] border border-[#FF5A5A]/50 bg-[#FF5A5A]/15 text-[#FF8A8A]">
-                          LOST MODE ON
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[11px] font-mono text-[#84958B] truncate">
-                      {effectiveLocation?.address ||
-                        (effectiveLocation
-                          ? `Captured ${formatLastSeen(effectiveLocation.ts)} (${formatDateTime(effectiveLocation.ts)})`
-                          : 'Open Location & GPS to capture real-time coordinates or enable Anti-Theft Lost Mode.')}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {effectiveLocation && (
-                    <a
-                      href={`https://www.google.com/maps?q=${effectiveLocation.latitude},${effectiveLocation.longitude}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#45D6FF]/40 bg-[#45D6FF]/10 text-[#45D6FF] hover:bg-[#45D6FF]/20"
-                    >
-                      <ExternalLink className="w-3 h-3" />
-                      <span>Maps</span>
-                    </a>
-                  )}
-                  <span className="text-[11px] font-mono text-[#A3FF6F]">Open Tracker →</span>
-                </div>
-              </div>
-
-              {/* Dashboard Grid: Recent Messages + Clipboard Vault + Device Activity + Latest Captures */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                {/* Recent Messages */}
-                <div className="lg:col-span-6 rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
-                      <Bell className="w-3.5 h-3.5 text-[#A3FF6F]" />
-                      Recent Messages &amp; Alerts
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setSection('messages')}
-                      className="text-[11px] font-mono text-[#45D6FF] hover:underline cursor-pointer"
-                    >
-                      View all →
-                    </button>
-                  </div>
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
-                    {messagesHistory.length === 0 && notifications.length === 0 ? (
-                      <div className="p-4 text-xs font-mono text-[#84958B] text-center bg-[#080A09] border border-[#1F2A23] rounded-[3px]">
-                        No messages captured yet.
-                      </div>
-                    ) : (
-                      (messagesHistory.length > 0 ? messagesHistory : notifications).slice(0, 5).map((m, i) => (
-                        <div
-                          key={`${m.key}-${m.postedAt}-${i}`}
-                          onClick={() => setSection('messages')}
-                          className="p-2.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] hover:border-[#2A362E] cursor-pointer space-y-0.5"
-                        >
-                          <div className="flex items-center justify-between text-[10px] font-mono">
-                            <span className="text-[#45D6FF]">{m.appName || m.packageName}</span>
-                            <span className="text-[#84958B]">{formatTime(m.postedAt)}</span>
-                          </div>
-                          <div className="text-xs font-semibold text-[#E6F0E8] truncate">
-                            {m.conversationTitle || m.title}
-                          </div>
-                          <div className="text-[11px] text-[#84958B] truncate">
-                            {m.bigText || m.text}
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                {/* Device Active / Screen Timeline */}
-                <div className="lg:col-span-6 rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
-                      <Activity className="w-3.5 h-3.5 text-[#45D6FF]" />
-                      Device Presence &amp; Activity Log
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setSection('activity')}
-                      className="text-[11px] font-mono text-[#45D6FF] hover:underline cursor-pointer"
-                    >
-                      Timeline →
-                    </button>
-                  </div>
-                  <div className="space-y-1.5 max-h-64 overflow-y-auto">
-                    {activityLogs.length === 0 ? (
-                      <div className="p-4 text-xs font-mono text-[#84958B] text-center bg-[#080A09] border border-[#1F2A23] rounded-[3px]">
-                        Online, offline, and screen active/idle transitions will appear here.
-                      </div>
-                    ) : (
-                      activityLogs.slice(0, 7).map((act, i) => (
-                        <div
-                          key={act.id || `${act.ts}-${i}`}
-                          className="px-3 py-2 rounded-[3px] border border-[#1F2A23] bg-[#080A09] flex items-center justify-between gap-2 text-[11px] font-mono"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span
-                              className={`w-2 h-2 rounded-full shrink-0 ${
-                                act.kind === 'online' || act.kind === 'screen_on'
-                                  ? 'bg-[#4ADE80]'
-                                  : act.kind === 'screen_off' || act.kind === 'charging'
-                                    ? 'bg-[#45D6FF]'
-                                    : 'bg-[#84958B]'
-                              }`}
-                            />
-                            <span className="text-[#E6F0E8] truncate">{act.label}</span>
-                            {act.detail && (
-                              <span className="text-[#84958B] hidden sm:inline truncate">· {act.detail}</span>
-                            )}
-                          </div>
-                          <span className="text-[10px] text-[#84958B] shrink-0">{formatTime(act.ts)}</span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                {/* Recent Clipboard Vault */}
-                <div className="lg:col-span-6 rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
-                      <Clipboard className="w-3.5 h-3.5 text-[#A3FF6F]" />
-                      MongoDB Clipboard Vault ({clipboardLogs.length})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setSection('clipboard')}
-                      className="text-[11px] font-mono text-[#45D6FF] hover:underline cursor-pointer"
-                    >
-                      Open Vault →
-                    </button>
-                  </div>
-                  <div className="space-y-1.5 max-h-52 overflow-y-auto">
-                    {clipboardLogs.length === 0 ? (
-                      <div className="p-4 text-xs font-mono text-[#84958B] text-center bg-[#080A09] border border-[#1F2A23] rounded-[3px]">
-                        Every copied text from phone or pushed from Web is saved here.
-                      </div>
-                    ) : (
-                      clipboardLogs.slice(0, 5).map((c, idx) => (
-                        <div
-                          key={`${c.id || c.ts}-${idx}`}
-                          className="px-3 py-2 rounded-[3px] border border-[#1F2A23] bg-[#080A09] flex items-center justify-between gap-2"
-                        >
-                          <div className="min-w-0">
-                            <div className="text-[9px] font-mono text-[#84958B]">
-                              <span className={c.direction === 'in' ? 'text-[#45D6FF]' : 'text-[#A3FF6F]'}>
-                                {c.direction === 'in' ? 'PHONE → DB' : 'WEB → PHONE'}
-                              </span>{' '}
-                              · {formatDateTime(c.ts)}
-                            </div>
-                            <div className="text-xs font-mono text-[#E6F0E8] truncate">{c.text}</div>
-                          </div>
-                          <CopyButton value={c.text} />
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                {/* Latest Captures Preview */}
-                <div className="lg:col-span-6 rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
-                      <ImageIcon className="w-3.5 h-3.5 text-[#45D6FF]" />
-                      Latest Captures ({screenshots.length})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setSection('media')}
-                      className="text-[11px] font-mono text-[#45D6FF] hover:underline cursor-pointer"
-                    >
-                      Gallery →
-                    </button>
-                  </div>
-                  {screenshots.length === 0 ? (
-                    <div className="p-4 text-xs font-mono text-[#84958B] text-center bg-[#080A09] border border-[#1F2A23] rounded-[3px]">
-                      Click Screenshot or Cam Snap in the topbar to capture.
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-3 gap-2">
-                      {screenshots.slice(0, 3).map((shot, idx) => (
-                        <button
-                          key={shot.id || `${shot.ts}-${idx}`}
-                          type="button"
-                          onClick={() => setSection('media')}
-                          className="rounded-[3px] border border-[#1F2A23] bg-[#030404] overflow-hidden aspect-video cursor-pointer hover:border-[#A3FF6F]/50"
-                        >
-                          <img
-                            src={`data:image/jpeg;base64,${shot.dataBase64}`}
-                            alt={shot.kind}
-                            className="w-full h-full object-cover"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
+            <AirLinkOverviewPanel
+              activeDisplayName={activeDisplayName}
+              activeSavedRecord={activeSavedRecord}
+              effectiveTelemetry={effectiveTelemetry}
+              effectiveLocation={effectiveLocation}
+              effectiveLostMode={effectiveLostMode}
+              isOnline={isOnline}
+              isScreenActive={isScreenActive}
+              storageUsedPct={storageUsedPct}
+              ramUsedPct={ramUsedPct}
+              quickBusy={quickBusy}
+              clipboardBusy={clipboardBusy}
+              onNavigate={handleSelectSection}
+              onOpenMedia={(mode) => {
+                setMediaStartMode(mode);
+                setSection('media');
+              }}
+              onQuickLocate={() => void handleQuickLocate()}
+              onQuickScreenshot={() => void handleQuickScreenshot()}
+              onCreatePairRoom={() => void handleCreatePairRoom()}
+              onPullClipboard={(forceFocus) => void handlePullClipboard(forceFocus)}
+              onPushClipboard={(openUrl) => void handlePushClipboard(openUrl)}
+            />
           )}
 
           {/* SECTION 2: LOCATION & ANTI-THEFT RECOVERY */}
@@ -1261,7 +730,7 @@ export const DeviceLinkPage: React.FC = () => {
 
           {/* SECTION 3: SCREEN, CAMERA & VOICE RECORDER */}
           {section === 'media' && (
-            <AirLinkMediaPanel defaultMode={mediaStartMode} defaultCameraFacing={mediaCameraFacing} />
+            <AirLinkMediaPanel defaultMode={mediaStartMode} />
           )}
 
           {/* SECTION 3: ANDROID TERMINAL / COMMAND RUNNER */}
@@ -1279,9 +748,9 @@ export const DeviceLinkPage: React.FC = () => {
           {/* SECTION 5: MONGODB CLIPBOARD VAULT */}
           {section === 'clipboard' && (
             <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <div className="lg:col-span-5 rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3 flex flex-col">
+              <div className="lg:col-span-5 rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3 flex flex-col">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+                  <span className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
                     Shared Clipboard &amp; URL Push
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -1290,7 +759,7 @@ export const DeviceLinkPage: React.FC = () => {
                       onClick={() => void handlePullClipboard(true)}
                       disabled={!isAttached || clipboardBusy}
                       title="Briefly focus app on phone to capture latest clipboard and close instantly"
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#A3FF6F]/40 bg-[#A3FF6F]/10 text-[#A3FF6F] hover:bg-[#A3FF6F]/20 disabled:opacity-40 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399] hover:bg-[#34D399]/20 disabled:opacity-40 cursor-pointer"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${clipboardBusy ? 'animate-spin' : ''}`} />
                       <span>Refresh</span>
@@ -1299,7 +768,7 @@ export const DeviceLinkPage: React.FC = () => {
                       type="button"
                       onClick={() => void handlePullClipboard(false)}
                       disabled={!isAttached || clipboardBusy}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#45D6FF] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#45D6FF] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>Pull Phone</span>
@@ -1310,14 +779,13 @@ export const DeviceLinkPage: React.FC = () => {
                 <div
                   className={`px-2.5 py-2 rounded-[3px] border text-[11px] font-mono ${
                     effectiveTelemetry?.permissions?.clipboardIme
-                      ? 'border-[#A3FF6F]/40 bg-[#A3FF6F]/10 text-[#A3FF6F]'
-                      : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+                      ? 'border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399]'
+                      : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
                   }`}
                 >
                   {effectiveTelemetry?.permissions?.clipboardIme
                     ? 'AUTO SYNC IME ACTIVE · Phone copies sync automatically with date & time.'
-                    : clipboardBlockedReason ||
-                      'Auto-pulls on connect & tab open. For instant background capture on Android 10+, enable "AirLink Clipboard Keyboard" in the phone app or open AirLink on screen.'}
+                    : clipboardBlockedReason || 'Android 10+ background sync requires AirLink Clipboard Keyboard.'}
                 </div>
 
                 <textarea
@@ -1325,7 +793,7 @@ export const DeviceLinkPage: React.FC = () => {
                   value={clipboardDraft}
                   onChange={(e) => setClipboardDraft(e.target.value)}
                   placeholder="Paste text, commands, OTPs, or https:// URLs to send to your Android device..."
-                  className="w-full bg-[#030404] border border-[#1F2A23] focus:border-[#A3FF6F]/60 rounded-[3px] p-3 text-xs font-mono text-[#E6F0E8]"
+                  className="w-full bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] p-3 text-xs font-mono text-[#E8EDF4]"
                 />
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -1333,7 +801,7 @@ export const DeviceLinkPage: React.FC = () => {
                     type="button"
                     onClick={() => void handlePushClipboard(false)}
                     disabled={!isAttached || clipboardBusy || !clipboardDraft.trim()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] bg-[#A3FF6F] text-[#030404] font-semibold hover:bg-[#b8ff91] disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] bg-[#34D399] text-[#07080B] font-semibold hover:bg-[#6EE7B7] disabled:opacity-40 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Push to Phone</span>
@@ -1351,11 +819,11 @@ export const DeviceLinkPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="lg:col-span-7 rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3 flex flex-col min-h-0">
+              <div className="lg:col-span-7 rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3 flex flex-col min-h-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Database className="w-4 h-4 text-[#A3FF6F]" />
-                    <span className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+                    <Database className="w-4 h-4 text-[#34D399]" />
+                    <span className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
                       MongoDB Clipboard History ({filteredClipboard.length})
                     </span>
                   </div>
@@ -1369,33 +837,33 @@ export const DeviceLinkPage: React.FC = () => {
                 </div>
 
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-[#84958B] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-[#8C96A6] absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={clipboardFilter}
                     onChange={(e) => setClipboardFilter(e.target.value)}
                     placeholder="Search saved clipboard entries..."
-                    className="w-full bg-[#030404] border border-[#1F2A23] rounded-[3px] pl-8 pr-2.5 py-1.5 text-xs font-mono text-[#E6F0E8]"
+                    className="w-full bg-[#07080B] border border-[#222B38] rounded-[3px] pl-8 pr-2.5 py-1.5 text-xs font-mono text-[#E8EDF4]"
                   />
                 </div>
 
                 <div className="flex-1 min-h-[240px] space-y-2 overflow-y-auto pr-0.5">
                   {filteredClipboard.length === 0 ? (
-                    <div className="text-xs font-mono text-[#84958B] py-8 text-center border border-[#1F2A23] rounded-[3px] bg-[#080A09]">
+                    <div className="text-xs font-mono text-[#8C96A6] py-8 text-center border border-[#222B38] rounded-[3px] bg-[#0D1015]">
                       No clipboard entries stored in MongoDB yet.
                     </div>
                   ) : (
                     filteredClipboard.map((item) => (
                       <div
                         key={item.id}
-                        className="p-3 rounded-[3px] border border-[#1F2A23] bg-[#080A09] space-y-1.5"
+                        className="p-3 rounded-[3px] border border-[#222B38] bg-[#0D1015] space-y-1.5"
                       >
                         <div className="flex items-center justify-between text-[10px] font-mono">
-                          <span className={item.direction === 'in' ? 'text-[#45D6FF]' : 'text-[#A3FF6F]'}>
+                          <span className={item.direction === 'in' ? 'text-[#45D6FF]' : 'text-[#34D399]'}>
                             {item.direction === 'in' ? 'ANDROID → MONGODB' : 'WEB → ANDROID'}
                           </span>
                           <div className="flex items-center gap-2">
-                            <span className="text-[#84958B]">{formatDateTime(item.ts)}</span>
+                            <span className="text-[#8C96A6]">{formatDateTime(item.ts)}</span>
                             <button
                               type="button"
                               onClick={() => setClipboardDraft(item.text)}
@@ -1406,7 +874,7 @@ export const DeviceLinkPage: React.FC = () => {
                             <CopyButton value={item.text} />
                           </div>
                         </div>
-                        <div className="text-xs font-mono text-[#E6F0E8] whitespace-pre-wrap break-all">
+                        <div className="text-xs font-mono text-[#E8EDF4] whitespace-pre-wrap break-all">
                           {item.text}
                         </div>
                       </div>
@@ -1434,80 +902,11 @@ export const DeviceLinkPage: React.FC = () => {
             />
           )}
 
-          {/* SECTION 7: APPS LAUNCHER */}
-          {section === 'apps' && (
-            <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
-                  <AppWindow className="w-4 h-4 text-[#45D6FF]" />
-                  Installed Android Packages ({filteredApps.length})
-                </span>
-                <div className="flex items-center gap-2">
-                  <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#84958B] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={includeSystemApps}
-                      onChange={(e) => {
-                        const next = e.target.checked;
-                        setIncludeSystemApps(next);
-                        void loadApps(next);
-                      }}
-                    />
-                    <span>System</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => void loadApps()}
-                    disabled={!isAttached || appsBusy}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] disabled:opacity-40 cursor-pointer"
-                  >
-                    <RefreshCw className={`w-3 h-3 ${appsBusy ? 'animate-spin' : ''}`} />
-                    <span>Load</span>
-                  </button>
-                </div>
-              </div>
+          {/* SECTION 7: APPS LAUNCHER, INSPECTOR & APK INSTALLER */}
+          {section === 'apps' && <AirLinkAppsPanel />}
 
-              <input
-                type="text"
-                value={appFilter}
-                onChange={(e) => setAppFilter(e.target.value)}
-                placeholder="Search app name or package..."
-                className="w-full bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2.5 py-1.5 text-xs font-mono text-[#E6F0E8]"
-              />
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[480px] overflow-y-auto">
-                {filteredApps.length === 0 ? (
-                  <div className="md:col-span-2 p-6 text-center text-xs font-mono text-[#84958B] border border-[#1F2A23] rounded-[3px] bg-[#080A09]">
-                    {appsBusy ? 'Enumerating installed packages...' : 'Click Load to fetch installed apps.'}
-                  </div>
-                ) : (
-                  filteredApps.map((app, idx) => (
-                    <div
-                      key={`${app.packageName}-${idx}`}
-                      className="px-3 py-2 rounded-[3px] border border-[#1F2A23] bg-[#080A09] flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-medium text-[#E6F0E8] truncate">
-                          {app.label}{' '}
-                          <span className="text-[10px] font-mono text-[#84958B]">v{app.versionName || '?'}</span>
-                        </div>
-                        <div className="text-[10px] font-mono text-[#84958B] truncate">{app.packageName}</div>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={!isAttached}
-                        onClick={() => void handleLaunchApp(app.packageName, app.label)}
-                        className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono rounded-[2px] border border-[#1F2A23] bg-[#0C100E] text-[#A3FF6F] hover:border-[#A3FF6F]/50 disabled:opacity-40 cursor-pointer shrink-0"
-                      >
-                        <Play className="w-3 h-3" />
-                        <span>Launch</span>
-                      </button>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
+          {/* SECTION 7A: RADIO & SENSORS */}
+          {section === 'sensors' && <AirLinkSensorsPanel />}
 
           {/* SECTION 7B: PHONE SETTINGS */}
           {section === 'phone-settings' && <AirLinkPhoneSettingsPanel />}
@@ -1516,11 +915,11 @@ export const DeviceLinkPage: React.FC = () => {
           {section === 'activity' && (
             <div className="space-y-4">
               {/* Relay & Tunnel Controls */}
-              <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
+              <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+                      <span className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
                         Relay Server &amp; Any-Network WSS Tunnel
                       </span>
                       <span
@@ -1565,12 +964,12 @@ export const DeviceLinkPage: React.FC = () => {
                       type="text"
                       value={wsUrl}
                       onChange={(e) => setWsUrl(e.target.value, true)}
-                      className="w-64 bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2.5 py-1.5 text-xs font-mono text-[#E6F0E8]"
+                      className="w-64 bg-[#07080B] border border-[#222B38] rounded-[3px] px-2.5 py-1.5 text-xs font-mono text-[#E8EDF4]"
                     />
                     <button
                       type="button"
                       onClick={() => void createPairingRoom()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] bg-[#A3FF6F] text-[#030404] font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] bg-[#34D399] text-[#07080B] font-semibold cursor-pointer"
                     >
                       <QrCode className="w-3.5 h-3.5" />
                       <span>{roomInfo ? 'New PIN' : 'Generate QR'}</span>
@@ -1579,15 +978,15 @@ export const DeviceLinkPage: React.FC = () => {
                 </div>
 
                 {relayInfo && (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#1F2A23]/60">
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#222B38]/60">
                     {relayInfo.publicWsUrl && (
                       <button
                         type="button"
                         onClick={() => setWsUrl(relayInfo.publicWsUrl!, false)}
                         className={`px-2 py-0.5 text-[10px] font-mono rounded-[2px] border cursor-pointer ${
                           wsUrl === relayInfo.publicWsUrl
-                            ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/15 text-[#A3FF6F]'
-                            : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+                            ? 'border-[#34D399]/60 bg-[#34D399]/15 text-[#34D399]'
+                            : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
                         }`}
                       >
                         {relayInfo.publicWsUrl} (Any Network)
@@ -1602,8 +1001,8 @@ export const DeviceLinkPage: React.FC = () => {
                           onClick={() => setWsUrl(c, true)}
                           className={`px-2 py-0.5 text-[10px] font-mono rounded-[2px] border cursor-pointer ${
                             wsUrl === c
-                              ? 'border-[#A3FF6F]/50 bg-[#A3FF6F]/10 text-[#A3FF6F]'
-                              : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+                              ? 'border-[#34D399]/50 bg-[#34D399]/10 text-[#34D399]'
+                              : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
                           }`}
                         >
                           {c} (LAN)
@@ -1615,10 +1014,10 @@ export const DeviceLinkPage: React.FC = () => {
               </div>
 
               {/* Website-Built Auto-Connect APK Builder */}
-              <div className="rounded-[4px] border border-[#A3FF6F]/30 bg-[#0C100E] p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+              <div className="rounded-[4px] border border-[#34D399]/30 bg-[#11151C] p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
                 <div className="lg:col-span-8 space-y-2.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-mono uppercase tracking-wider text-[#A3FF6F] font-semibold">
+                    <span className="text-xs font-mono uppercase tracking-wider text-[#34D399] font-semibold">
                       Build &amp; Download Auto-Connect APK
                     </span>
                     <span
@@ -1627,32 +1026,32 @@ export const DeviceLinkPage: React.FC = () => {
                           ? 'border-[#F5C451]/40 bg-[#F5C451]/10 text-[#F5C451]'
                           : apkStatus?.exists
                             ? 'border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]'
-                            : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+                            : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
                       }`}
                     >
                       {apkBuilding ? 'BUILDING...' : apkStatus?.exists ? 'SIGNED DEBUG APK READY' : 'NOT BUILT YET'}
                     </span>
                     {apkStatus?.sizeBytes ? (
-                      <span className="text-[10px] font-mono text-[#84958B]">
+                      <span className="text-[10px] font-mono text-[#8C96A6]">
                         {formatBytes(apkStatus.sizeBytes)}
                         {apkStatus.updatedAt ? ` · ${formatDateTime(apkStatus.updatedAt)}` : ''}
                       </span>
                     ) : null}
                   </div>
-                  <p className="text-xs text-[#84958B] leading-relaxed">
-                    Compiles <code className="text-[#E6F0E8]">android-companion</code> right from this server and embeds the active relay URL, all LAN fallback URLs, website bootstrap URL, and your relay enrollment key so opening the installed app auto-connects immediately.
+                  <p className="text-xs text-[#8C96A6] leading-relaxed">
+                    Compiles <code className="text-[#E8EDF4]">android-companion</code> right from this server and embeds the active relay URL, all LAN fallback URLs, website bootstrap URL, and your relay enrollment key so opening the installed app auto-connects immediately.
                   </p>
 
                   {apkStatus?.bakedConfig && (
-                    <div className="p-2.5 rounded-[3px] border border-[#1F2A23] bg-[#030404] space-y-1 text-[11px] font-mono">
+                    <div className="p-2.5 rounded-[3px] border border-[#222B38] bg-[#07080B] space-y-1 text-[11px] font-mono">
                       <div className="truncate">
-                        <span className="text-[#84958B]">Primary Endpoint: </span>
+                        <span className="text-[#8C96A6]">Primary Endpoint: </span>
                         <span className="text-[#45D6FF]">{apkStatus.bakedConfig.wsUrl}</span>
                       </div>
-                      <div className="text-[#84958B] truncate">
+                      <div className="text-[#8C96A6] truncate">
                         Fallbacks: {apkStatus.bakedConfig.fallbackUrls.length} · Bootstrap:{' '}
                         {apkStatus.bakedConfig.bootstrapUrls.length} · Auto-Connect:{' '}
-                        <span className="text-[#A3FF6F]">ON</span>
+                        <span className="text-[#34D399]">ON</span>
                       </div>
                     </div>
                   )}
@@ -1668,7 +1067,7 @@ export const DeviceLinkPage: React.FC = () => {
                       type="button"
                       disabled={apkBuilding || apkStatus?.toolchain?.canBuild === false}
                       onClick={() => void buildCompanionApk(wsUrl)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono font-semibold rounded-[3px] bg-[#A3FF6F] hover:bg-[#b8ff91] text-[#030404] disabled:opacity-45 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono font-semibold rounded-[3px] bg-[#34D399] hover:bg-[#6EE7B7] text-[#07080B] disabled:opacity-45 cursor-pointer"
                     >
                       {apkBuilding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                       <span>{apkBuilding ? 'Compiling APK...' : apkStatus?.exists ? 'Rebuild APK with Current Endpoint' : 'Build Auto-Connect APK'}</span>
@@ -1686,7 +1085,7 @@ export const DeviceLinkPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void loadApkStatus()}
-                      className="px-2.5 py-2 text-xs font-mono rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
+                      className="px-2.5 py-2 text-xs font-mono rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer"
                     >
                       Refresh Status
                     </button>
@@ -1694,7 +1093,7 @@ export const DeviceLinkPage: React.FC = () => {
 
                   {apkStatus?.exists && (
                     <div className="flex items-center gap-2 pt-1">
-                      <code className="flex-1 px-2.5 py-1.5 rounded-[3px] border border-[#1F2A23] bg-[#030404] text-[10px] font-mono text-[#E6F0E8] truncate">
+                      <code className="flex-1 px-2.5 py-1.5 rounded-[3px] border border-[#222B38] bg-[#07080B] text-[10px] font-mono text-[#E8EDF4] truncate">
                         {apkDownloadAbsoluteUrl}
                       </code>
                       <CopyButton value={apkDownloadAbsoluteUrl} />
@@ -1702,17 +1101,17 @@ export const DeviceLinkPage: React.FC = () => {
                   )}
                 </div>
 
-                <div className="lg:col-span-4 flex flex-col items-center justify-center p-3 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-center gap-2">
+                <div className="lg:col-span-4 flex flex-col items-center justify-center p-3 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-center gap-2">
                   {apkStatus?.exists ? (
                     <>
                       <QrCodeSvg value={apkDownloadAbsoluteUrl} size={140} />
-                      <div className="text-[10px] font-mono text-[#84958B]">
+                      <div className="text-[10px] font-mono text-[#8C96A6]">
                         Scan with phone camera to download &amp; install APK directly
                       </div>
                     </>
                   ) : (
-                    <div className="py-6 px-3 text-[11px] font-mono text-[#84958B] space-y-1.5">
-                      <Smartphone className="w-7 h-7 mx-auto text-[#A3FF6F]" />
+                    <div className="py-6 px-3 text-[11px] font-mono text-[#8C96A6] space-y-1.5">
+                      <Smartphone className="w-7 h-7 mx-auto text-[#34D399]" />
                       <div>Build APK first to unlock phone download link &amp; camera QR.</div>
                     </div>
                   )}
@@ -1721,31 +1120,31 @@ export const DeviceLinkPage: React.FC = () => {
 
               {/* QR Pairing & Saved Devices Manager */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                <div className="lg:col-span-5 rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-5 flex flex-col items-center justify-center text-center gap-3">
+                <div className="lg:col-span-5 rounded-[4px] border border-[#222B38] bg-[#11151C] p-5 flex flex-col items-center justify-center text-center gap-3">
                   {roomInfo ? (
                     <>
                       <QrCodeSvg value={qrPayloadString} size={184} />
                       <div className="flex items-center gap-2">
-                        <span className="text-xl font-mono font-bold tracking-[0.25em] text-[#A3FF6F]">
+                        <span className="text-xl font-mono font-bold tracking-[0.25em] text-[#34D399]">
                           {roomInfo.pin}
                         </span>
                         <CopyButton value={roomInfo.pin} />
                       </div>
-                      <div className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[3px] border border-[#1F2A23] bg-[#030404]">
+                      <div className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[3px] border border-[#222B38] bg-[#07080B]">
                         <code className="text-[10px] font-mono text-[#45D6FF] truncate">{wsUrl.trim()}</code>
                         <CopyButton value={wsUrl.trim()} />
                       </div>
                     </>
                   ) : (
-                    <div className="py-6 space-y-2 text-xs text-[#84958B]">
-                      <QrCode className="w-8 h-8 mx-auto text-[#A3FF6F]" />
-                      <div>Click Generate QR above to pair another Android phone.</div>
+                    <div className="py-6 space-y-2 text-xs text-[#8C96A6]">
+                      <QrCode className="w-8 h-8 mx-auto text-[#34D399]" />
+                      <div>No active pairing room</div>
                     </div>
                   )}
                 </div>
 
-                <div className="lg:col-span-7 rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3 flex flex-col min-h-0">
-                  <div className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+                <div className="lg:col-span-7 rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3 flex flex-col min-h-0">
+                  <div className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
                     Manage Saved Devices ({savedDevices.length})
                   </div>
                   <div className="space-y-2 max-h-64 overflow-y-auto">
@@ -1755,7 +1154,7 @@ export const DeviceLinkPage: React.FC = () => {
                       return (
                         <div
                           key={sd.deviceId}
-                          className="p-3 rounded-[3px] border border-[#1F2A23] bg-[#080A09] flex items-center justify-between gap-2"
+                          className="p-3 rounded-[3px] border border-[#222B38] bg-[#0D1015] flex items-center justify-between gap-2"
                         >
                           <div className="min-w-0">
                             {editing ? (
@@ -1764,7 +1163,7 @@ export const DeviceLinkPage: React.FC = () => {
                                   type="text"
                                   value={aliasDraft}
                                   onChange={(e) => setAliasDraft(e.target.value)}
-                                  className="bg-[#030404] border border-[#A3FF6F]/60 rounded-[2px] px-2 py-0.5 text-xs font-mono text-[#E6F0E8]"
+                                  className="bg-[#07080B] border border-[#34D399]/60 rounded-[2px] px-2 py-0.5 text-xs font-mono text-[#E8EDF4]"
                                   autoFocus
                                 />
                                 <button
@@ -1772,13 +1171,13 @@ export const DeviceLinkPage: React.FC = () => {
                                   onClick={() =>
                                     void renameSavedDevice(sd.deviceId, aliasDraft).then(() => setEditingAliasId(null))
                                   }
-                                  className="p-1 text-[#A3FF6F] cursor-pointer"
+                                  className="p-1 text-[#34D399] cursor-pointer"
                                 >
                                   <Check className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             ) : (
-                              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#E6F0E8]">
+                              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#E8EDF4]">
                                 <span>{sd.alias || sd.name}</span>
                                 <button
                                   type="button"
@@ -1786,13 +1185,13 @@ export const DeviceLinkPage: React.FC = () => {
                                     setEditingAliasId(sd.deviceId);
                                     setAliasDraft(sd.alias || '');
                                   }}
-                                  className="text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
+                                  className="text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer"
                                 >
                                   <Pencil className="w-3 h-3" />
                                 </button>
                               </div>
                             )}
-                            <div className="text-[10px] font-mono text-[#84958B]">
+                            <div className="text-[10px] font-mono text-[#8C96A6]">
                               {sd.manufacturer} {sd.model} · Seen {formatLastSeen(sd.lastSeenAt)}
                             </div>
                           </div>
@@ -1801,7 +1200,7 @@ export const DeviceLinkPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={detachDevice}
-                                className="px-2 py-1 text-[10px] font-mono rounded-[2px] border border-[#1F2A23] text-[#84958B] cursor-pointer"
+                                className="px-2 py-1 text-[10px] font-mono rounded-[2px] border border-[#222B38] text-[#8C96A6] cursor-pointer"
                               >
                                 Detach
                               </button>
@@ -1810,7 +1209,7 @@ export const DeviceLinkPage: React.FC = () => {
                                 type="button"
                                 disabled={!sd.online}
                                 onClick={() => void attachSavedDevice(sd.deviceId)}
-                                className="px-2 py-1 text-[10px] font-mono rounded-[2px] bg-[#A3FF6F] text-[#030404] font-semibold disabled:opacity-40 cursor-pointer"
+                                className="px-2 py-1 text-[10px] font-mono rounded-[2px] bg-[#34D399] text-[#07080B] font-semibold disabled:opacity-40 cursor-pointer"
                               >
                                 {sd.online ? 'Attach' : 'Offline'}
                               </button>
@@ -1818,7 +1217,7 @@ export const DeviceLinkPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => void deleteSavedDevice(sd.deviceId)}
-                              className="p-1 rounded-[2px] border border-[#1F2A23] text-[#84958B] hover:text-[#FF5A5A] cursor-pointer"
+                              className="p-1 rounded-[2px] border border-[#222B38] text-[#8C96A6] hover:text-[#FF5A5A] cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1832,16 +1231,11 @@ export const DeviceLinkPage: React.FC = () => {
 
               {/* Stored Data Retention & Date-Based Cleanup */}
               {targetHistoryDeviceId && (
-                <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
+                <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
-                        <Database className="w-4 h-4 text-[#A3FF6F]" />
-                        <span>Stored Data Retention &amp; Date Cleanup</span>
-                      </div>
-                      <p className="text-[11px] font-mono text-[#84958B]">
-                        Data captured online or buffered offline on the APK stays saved in MongoDB until you delete it by date, range, or category.
-                      </p>
+                    <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
+                      <Database className="w-4 h-4 text-[#34D399]" />
+                      <span>Stored Data Retention</span>
                     </div>
                   </div>
                   <AirLinkDateDeleteControl
@@ -1855,9 +1249,9 @@ export const DeviceLinkPage: React.FC = () => {
               )}
 
               {/* Full Presence / Activity Timeline */}
-              <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
+              <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+                  <span className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
                     Device Active / Screen / Connection Timeline ({activityLogs.length})
                   </span>
                   {targetHistoryDeviceId && activityLogs.length > 0 && (
@@ -1870,14 +1264,14 @@ export const DeviceLinkPage: React.FC = () => {
                 </div>
                 <div className="space-y-1.5 max-h-80 overflow-y-auto">
                   {activityLogs.length === 0 ? (
-                    <div className="text-xs font-mono text-[#84958B] py-6 text-center">
-                      No activity transitions logged yet.
+                    <div className="text-xs font-mono text-[#8C96A6] py-6 text-center">
+                      No activity logged
                     </div>
                   ) : (
                     activityLogs.map((act, i) => (
                       <div
                         key={`${act.id || act.ts}-${i}`}
-                        className="px-3 py-2 rounded-[3px] border border-[#1F2A23] bg-[#080A09] flex items-center justify-between gap-2 text-xs font-mono"
+                        className="px-3 py-2 rounded-[3px] border border-[#222B38] bg-[#0D1015] flex items-center justify-between gap-2 text-xs font-mono"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <CheckCircle2
@@ -1889,10 +1283,10 @@ export const DeviceLinkPage: React.FC = () => {
                                   : 'text-[#45D6FF]'
                             }`}
                           />
-                          <span className="text-[#E6F0E8]">{act.label}</span>
-                          {act.detail && <span className="text-[#84958B]">· {act.detail}</span>}
+                          <span className="text-[#E8EDF4]">{act.label}</span>
+                          {act.detail && <span className="text-[#8C96A6]">· {act.detail}</span>}
                         </div>
-                        <span className="text-[10px] text-[#84958B] shrink-0">{formatDateTime(act.ts)}</span>
+                        <span className="text-[10px] text-[#8C96A6] shrink-0">{formatDateTime(act.ts)}</span>
                       </div>
                     ))
                   )}
@@ -1904,12 +1298,12 @@ export const DeviceLinkPage: React.FC = () => {
       </div>
 
       {/* INTEGRATED AIRLINK STATUS BAR */}
-      <footer className="border-t border-[#1F2A23] bg-[#0C100E] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#84958B] shrink-0">
+      <footer className="border-t border-[#222B38] bg-[#11151C] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#8C96A6] shrink-0">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 text-[#E6F0E8]">
+          <span className="inline-flex items-center gap-1.5 text-[#E8EDF4]">
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                isOnline ? (isScreenActive ? 'bg-[#4ADE80]' : 'bg-[#45D6FF]') : 'bg-[#84958B]'
+                isOnline ? (isScreenActive ? 'bg-[#4ADE80]' : 'bg-[#45D6FF]') : 'bg-[#8C96A6]'
               }`}
             />
             {isOnline ? (isScreenActive ? 'DEVICE ACTIVE (SCREEN ON)' : 'DEVICE IDLE (SCREEN OFF)') : 'DEVICE OFFLINE'}
@@ -1922,18 +1316,18 @@ export const DeviceLinkPage: React.FC = () => {
           </span>
           <span>
             DB:{' '}
-            <span className={relayInfo?.mongoConnected ? 'text-[#A3FF6F]' : 'text-[#84958B]'}>
+            <span className={relayInfo?.mongoConnected ? 'text-[#34D399]' : 'text-[#8C96A6]'}>
               {relayInfo?.mongoConnected ? 'ATLAS SYNCED' : 'OFFLINE'}
             </span>
           </span>
           {effectiveTelemetry && (
             <>
               <span>
-                BAT: <span className="text-[#E6F0E8]">{effectiveTelemetry.batteryLevel}%</span>
+                BAT: <span className="text-[#E8EDF4]">{effectiveTelemetry.batteryLevel}%</span>
               </span>
               <span>
                 NET:{' '}
-                <span className="text-[#E6F0E8]">
+                <span className="text-[#E8EDF4]">
                   {effectiveTelemetry.networkType} ({effectiveTelemetry.ipAddress || '—'})
                 </span>
               </span>
@@ -1951,7 +1345,7 @@ export const DeviceLinkPage: React.FC = () => {
               ALERT · {errorBanner}
             </button>
           )}
-          {pingMs !== null && isAttached && <span className="text-[#A3FF6F]">RTT {pingMs}ms</span>}
+          {pingMs !== null && isAttached && <span className="text-[#34D399]">RTT {pingMs}ms</span>}
           <span>SYNC: {effectiveTelemetry?.ts ? formatTime(effectiveTelemetry.ts) : '—'}</span>
         </div>
       </footer>

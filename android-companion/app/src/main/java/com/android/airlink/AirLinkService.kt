@@ -32,18 +32,22 @@ class AirLinkService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null) {
-            if (AirLinkBridgeEngine.isSilentModeReady(this)) {
+            if (AirLinkBridgeEngine.canAutoConnect(this)) {
+                promoteForeground(includeCamera = false, includeProjection = false, text = "AirLink Bridge active")
                 AirLinkBridgeEngine.connectFromSavedPrefsIfEnabled(this)
-                stopForegroundAndSelf()
-                return START_NOT_STICKY
+                return START_STICKY
             }
-            promoteForeground(includeCamera = false, includeProjection = false, text = "AirLink Bridge active")
-            AirLinkBridgeEngine.connectFromSavedPrefsIfEnabled(this)
-            return START_STICKY
+            stopForegroundAndSelf()
+            return START_NOT_STICKY
         }
 
         when (intent.action) {
             ACTION_DEMOTE_SILENT -> {
+                if (AirLinkBridgeEngine.canAutoConnect(this)) {
+                    // Downgrade back to lightweight dataSync foreground service so Android/OEM does not freeze the socket
+                    promoteForeground(includeCamera = false, includeProjection = false, text = "AirLink Bridge active")
+                    return START_STICKY
+                }
                 stopForegroundAndSelf()
                 return START_NOT_STICKY
             }
@@ -67,21 +71,11 @@ class AirLinkService : Service() {
                 val url = intent.getStringExtra(EXTRA_RELAY_URL).orEmpty()
                 val pin = intent.getStringExtra(EXTRA_PIN).orEmpty()
                 val token = intent.getStringExtra(EXTRA_TOKEN).orEmpty()
-                if (AirLinkBridgeEngine.isSilentModeReady(this)) {
-                    AirLinkBridgeEngine.startPairing(this, url, pin, token)
-                    stopForegroundAndSelf()
-                    return START_NOT_STICKY
-                }
                 promoteForeground(includeCamera = false, includeProjection = false, text = "AirLink Bridge active")
                 AirLinkBridgeEngine.startPairing(this, url, pin, token)
             }
             ACTION_CONNECT_SAVED -> {
                 val url = intent.getStringExtra(EXTRA_RELAY_URL).orEmpty()
-                if (AirLinkBridgeEngine.isSilentModeReady(this)) {
-                    AirLinkBridgeEngine.startSaved(this, url)
-                    stopForegroundAndSelf()
-                    return START_NOT_STICKY
-                }
                 promoteForeground(includeCamera = false, includeProjection = false, text = "AirLink Bridge active")
                 AirLinkBridgeEngine.startSaved(this, url)
             }
@@ -118,8 +112,7 @@ class AirLinkService : Service() {
             AirLinkKeepaliveReceiver.scheduleNext(this, delayMs = 5_000L)
         }
         if (AirLinkBridgeEngine.shouldKeepAutoReconnecting() &&
-            AirLinkBridgeEngine.hasSavedCredentials(this) &&
-            !AirLinkBridgeEngine.isSilentModeReady(this)
+            AirLinkBridgeEngine.hasSavedCredentials(this)
         ) {
             try {
                 val restartIntent = Intent(applicationContext, AirLinkService::class.java).apply {

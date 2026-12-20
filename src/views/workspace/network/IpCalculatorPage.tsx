@@ -39,36 +39,36 @@ export const IpCalculatorPage: React.FC = () => {
   return (
     <ToolShell toolId="ip-calculator" onReset={() => { setCidr('10.14.22.5/24'); setTestIp(''); setIpv6Input('2606:4700:4700::1111'); }}>
       <div className="space-y-5">
-        <div className="inline-flex bg-[#080A09] border border-[#1F2A23] rounded-[3px] p-0.5 font-mono text-xs">
-          <button type="button" onClick={() => setTab('ipv4')} className={`px-3.5 py-1.5 rounded-[2px] cursor-pointer ${tab === 'ipv4' ? 'bg-[#121815] text-[#A3FF6F] border border-[#1F2A23]' : 'text-[#84958B] border border-transparent'}`}>
+        <div className="inline-flex bg-[#0D1015] border border-[#222B38] rounded-[3px] p-0.5 font-mono text-xs">
+          <button type="button" onClick={() => setTab('ipv4')} className={`px-3.5 py-1.5 rounded-[2px] cursor-pointer ${tab === 'ipv4' ? 'bg-[#171D26] text-[#34D399] border border-[#222B38]' : 'text-[#8C96A6] border border-transparent'}`}>
             IPv4 CIDR &amp; Splitter
           </button>
-          <button type="button" onClick={() => setTab('ipv6')} className={`px-3.5 py-1.5 rounded-[2px] cursor-pointer ${tab === 'ipv6' ? 'bg-[#121815] text-[#45D6FF] border border-[#1F2A23]' : 'text-[#84958B] border border-transparent'}`}>
+          <button type="button" onClick={() => setTab('ipv6')} className={`px-3.5 py-1.5 rounded-[2px] cursor-pointer ${tab === 'ipv6' ? 'bg-[#171D26] text-[#45D6FF] border border-[#222B38]' : 'text-[#8C96A6] border border-transparent'}`}>
             IPv6 Expand / Compress
           </button>
         </div>
 
         {tab === 'ipv4' ? (
           <>
-            <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-3">
+            <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-3">
               <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
                 <input
                   type="text"
                   value={cidr}
                   onChange={(e) => setCidr(e.target.value)}
                   placeholder="e.g. 192.168.10.0/26"
-                  className="flex-1 bg-[#030404] border border-[#1F2A23] focus:border-[#A3FF6F]/60 rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E6F0E8]"
+                  className="flex-1 bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E8EDF4]"
                 />
                 <div className="flex items-center gap-1.5 font-mono text-[11px]">
                   {['10.0.0.0/8', '172.16.4.0/22', '192.168.1.0/26', '1.1.1.0/24'].map((s) => (
-                    <button key={s} type="button" onClick={() => setCidr(s)} className="hidden md:inline-block px-2 py-1.5 bg-[#030404] border border-[#1F2A23] text-[#84958B] hover:text-[#A3FF6F] rounded-[2px] cursor-pointer">
+                    <button key={s} type="button" onClick={() => setCidr(s)} className="hidden md:inline-block px-2 py-1.5 bg-[#07080B] border border-[#222B38] text-[#8C96A6] hover:text-[#34D399] rounded-[2px] cursor-pointer">
                       /{s.split('/')[1]}
                     </button>
                   ))}
                 </div>
               </div>
               {info.valid && (
-                <div className="flex items-center gap-3 pt-1 font-mono text-[11px] text-[#84958B]">
+                <div className="flex items-center gap-3 pt-1 font-mono text-[11px] text-[#8C96A6]">
                   <span className="shrink-0">Prefix /{info.prefix}</span>
                   <input
                     type="range"
@@ -76,9 +76,9 @@ export const IpCalculatorPage: React.FC = () => {
                     max={32}
                     value={info.prefix}
                     onChange={(e) => setCidr(`${cidr.split('/')[0] || '10.14.22.5'}/${e.target.value}`)}
-                    className="flex-1 accent-[#A3FF6F] cursor-pointer"
+                    className="flex-1 accent-[#34D399] cursor-pointer"
                   />
-                  <span className="tabular-nums text-[#A3FF6F] shrink-0">{info.usableHosts.toLocaleString()} usable</span>
+                  <span className="tabular-nums text-[#34D399] shrink-0">{info.usableHosts.toLocaleString()} usable</span>
                 </div>
               )}
             </div>
@@ -89,16 +89,16 @@ export const IpCalculatorPage: React.FC = () => {
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {[
-                    ['Network Address', `${info.network}/${info.prefix}`, 'text-[#A3FF6F]'],
+                    ['Network Address', `${info.network}/${info.prefix}`, 'text-[#34D399]'],
                     ['Broadcast Address', info.broadcast, 'text-[#45D6FF]'],
-                    ['Subnet Mask', info.subnetMask, 'text-[#E6F0E8]'],
-                    ['Wildcard Mask', info.wildcardMask, 'text-[#E6F0E8]'],
-                    ['Usable Host Range', `${info.firstHost} – ${info.lastHost}`, 'text-[#E6F0E8]'],
+                    ['Subnet Mask', info.subnetMask, 'text-[#E8EDF4]'],
+                    ['Wildcard Mask', info.wildcardMask, 'text-[#E8EDF4]'],
+                    ['Usable Host Range', `${info.firstHost} – ${info.lastHost}`, 'text-[#E8EDF4]'],
                     ['Scope & Class', `${info.scope} · ${info.ipClass}`, 'text-[#4ADE80]'],
                   ].map(([k, v, tone]) => (
-                    <div key={k} className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-3.5">
+                    <div key={k} className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-3.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-mono uppercase tracking-wider text-[#84958B]">{k}</span>
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6]">{k}</span>
                         <CopyButton value={v} />
                       </div>
                       <div className={`text-xs sm:text-sm font-mono font-semibold mt-1.5 tabular-nums break-all ${tone}`}>{v}</div>
@@ -107,8 +107,8 @@ export const IpCalculatorPage: React.FC = () => {
                 </div>
 
                 {/* IP-in-CIDR containment check */}
-                <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#84958B] shrink-0">
+                <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6] shrink-0">
                     Contains IP?
                   </span>
                   <input
@@ -116,19 +116,19 @@ export const IpCalculatorPage: React.FC = () => {
                     value={testIp}
                     onChange={(e) => setTestIp(e.target.value)}
                     placeholder={`Test if an IP belongs to ${info.network}/${info.prefix} (e.g. ${info.firstHost})`}
-                    className="flex-1 bg-[#030404] border border-[#1F2A23] rounded-[3px] px-3 py-1.5 text-xs font-mono text-[#E6F0E8]"
+                    className="flex-1 bg-[#07080B] border border-[#222B38] rounded-[3px] px-3 py-1.5 text-xs font-mono text-[#E8EDF4]"
                   />
                   {contains !== null && (
-                    <span className={`px-2.5 py-1 text-[10px] font-mono rounded-[2px] border shrink-0 ${contains ? 'text-[#A3FF6F] border-[#A3FF6F]/40 bg-[#A3FF6F]/10' : 'text-[#FF5555] border-[#FF5555]/40 bg-[#FF5555]/10'}`}>
+                    <span className={`px-2.5 py-1 text-[10px] font-mono rounded-[2px] border shrink-0 ${contains ? 'text-[#34D399] border-[#34D399]/40 bg-[#34D399]/10' : 'text-[#FF5555] border-[#FF5555]/40 bg-[#FF5555]/10'}`}>
                       {contains ? 'IN SUBNET' : 'OUTSIDE SUBNET'}
                     </span>
                   )}
                 </div>
 
                 {/* Binary bits */}
-                <div className="bg-[#030404] border border-[#1F2A23] rounded-[4px] p-4 font-mono text-[11px] space-y-2 overflow-x-auto">
-                  <div className="text-[10px] uppercase tracking-wider text-[#84958B] mb-2">
-                    Binary Bits (<span className="text-[#A3FF6F]">network</span> vs <span className="text-[#45D6FF]">host</span>)
+                <div className="bg-[#07080B] border border-[#222B38] rounded-[4px] p-4 font-mono text-[11px] space-y-2 overflow-x-auto">
+                  <div className="text-[10px] uppercase tracking-wider text-[#8C96A6] mb-2">
+                    Binary Bits (<span className="text-[#34D399]">network</span> vs <span className="text-[#45D6FF]">host</span>)
                   </div>
                   {[
                     ['INPUT IP ', info.binaryIp],
@@ -138,13 +138,13 @@ export const IpCalculatorPage: React.FC = () => {
                     let bitIndex = 0;
                     return (
                       <div key={lbl} className="flex items-center gap-4 whitespace-nowrap">
-                        <span className="text-[#84958B] w-20 shrink-0">{lbl}</span>
+                        <span className="text-[#8C96A6] w-20 shrink-0">{lbl}</span>
                         <span>
                           {bits.split('').map((ch, i) => {
-                            if (ch === '.') return <span key={i} className="text-[#84958B] mx-0.5">.</span>;
+                            if (ch === '.') return <span key={i} className="text-[#8C96A6] mx-0.5">.</span>;
                             const isNet = bitIndex < info.prefix;
                             bitIndex++;
-                            return <span key={i} className={isNet ? 'text-[#A3FF6F]' : 'text-[#45D6FF]'}>{ch}</span>;
+                            return <span key={i} className={isNet ? 'text-[#34D399]' : 'text-[#45D6FF]'}>{ch}</span>;
                           })}
                         </span>
                       </div>
@@ -154,9 +154,9 @@ export const IpCalculatorPage: React.FC = () => {
 
                 {/* Subnet Splitter */}
                 {splits.length > 0 && (
-                  <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] overflow-hidden">
-                    <div className="px-4 py-2.5 border-b border-[#1F2A23] bg-[#080A09] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
-                      <span className="text-[#E6F0E8] uppercase tracking-wider">
+                  <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] overflow-hidden">
+                    <div className="px-4 py-2.5 border-b border-[#222B38] bg-[#0D1015] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+                      <span className="text-[#E8EDF4] uppercase tracking-wider">
                         Subnet Splitter → /{splitTarget} ({splits.length} block{splits.length === 1 ? '' : 's'} shown)
                       </span>
                       <div className="flex items-center gap-1">
@@ -167,7 +167,7 @@ export const IpCalculatorPage: React.FC = () => {
                               type="button"
                               onClick={() => setSplitStep(st)}
                               className={`px-2 py-0.5 rounded-[2px] border cursor-pointer ${
-                                splitStep === st ? 'bg-[#121815] border-[#A3FF6F]/50 text-[#A3FF6F]' : 'bg-[#030404] border-[#1F2A23] text-[#84958B]'
+                                splitStep === st ? 'bg-[#171D26] border-[#34D399]/50 text-[#34D399]' : 'bg-[#07080B] border-[#222B38] text-[#8C96A6]'
                               }`}
                             >
                               /{info.prefix + st} (÷{Math.pow(2, st)})
@@ -179,20 +179,20 @@ export const IpCalculatorPage: React.FC = () => {
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse font-mono text-[11px] min-w-[500px]">
                         <thead>
-                          <tr className="border-b border-[#1F2A23] text-[10px] text-[#84958B]">
+                          <tr className="border-b border-[#222B38] text-[10px] text-[#8C96A6]">
                             <th className="py-2 px-4 font-normal">SUBNET</th>
                             <th className="py-2 px-3 font-normal">HOST RANGE</th>
                             <th className="py-2 px-3 font-normal">BROADCAST</th>
                             <th className="py-2 px-4 font-normal text-right">USABLE</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#1F2A23]/50 tabular-nums">
+                        <tbody className="divide-y divide-[#222B38]/50 tabular-nums">
                           {splits.map((s) => (
-                            <tr key={s.cidr} className="hover:bg-[#121815]">
-                              <td className="py-2 px-4 text-[#A3FF6F]">{s.cidr}</td>
-                              <td className="py-2 px-3 text-[#E6F0E8]">{s.range}</td>
+                            <tr key={s.cidr} className="hover:bg-[#171D26]">
+                              <td className="py-2 px-4 text-[#34D399]">{s.cidr}</td>
+                              <td className="py-2 px-3 text-[#E8EDF4]">{s.range}</td>
                               <td className="py-2 px-3 text-[#45D6FF]">{s.broadcast}</td>
-                              <td className="py-2 px-4 text-right text-[#84958B]">{s.usable.toLocaleString()}</td>
+                              <td className="py-2 px-4 text-right text-[#8C96A6]">{s.usable.toLocaleString()}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -205,8 +205,8 @@ export const IpCalculatorPage: React.FC = () => {
           </>
         ) : (
           <div className="space-y-4 max-w-2xl">
-            <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 space-y-2">
-              <label className="text-[10px] font-mono uppercase tracking-wider text-[#84958B]">
+            <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 space-y-2">
+              <label className="text-[10px] font-mono uppercase tracking-wider text-[#8C96A6]">
                 IPv6 Address
               </label>
               <input
@@ -214,23 +214,23 @@ export const IpCalculatorPage: React.FC = () => {
                 value={ipv6Input}
                 onChange={(e) => setIpv6Input(e.target.value)}
                 placeholder="2001:db8::1"
-                className="w-full bg-[#030404] border border-[#1F2A23] rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E6F0E8]"
+                className="w-full bg-[#07080B] border border-[#222B38] rounded-[3px] px-3.5 py-2.5 text-sm font-mono text-[#E8EDF4]"
               />
             </div>
             {!v6.valid ? (
               <ApiErrorBanner message={v6.error ?? 'Invalid IPv6'} />
             ) : (
               <div className="space-y-3 font-mono">
-                <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 flex items-center justify-between gap-3">
+                <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-[10px] text-[#84958B] uppercase">Expanded Canonical (128-bit)</div>
-                    <div className="text-sm text-[#A3FF6F] mt-1 break-all">{v6.expanded}</div>
+                    <div className="text-[10px] text-[#8C96A6] uppercase">Expanded Canonical (128-bit)</div>
+                    <div className="text-sm text-[#34D399] mt-1 break-all">{v6.expanded}</div>
                   </div>
                   <CopyButton value={v6.expanded ?? ''} label="Copy" />
                 </div>
-                <div className="bg-[#0C100E] border border-[#1F2A23] rounded-[4px] p-4 flex items-center justify-between gap-3">
+                <div className="bg-[#11151C] border border-[#222B38] rounded-[4px] p-4 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-[10px] text-[#84958B] uppercase">RFC 5952 Compressed</div>
+                    <div className="text-[10px] text-[#8C96A6] uppercase">RFC 5952 Compressed</div>
                     <div className="text-sm text-[#45D6FF] mt-1 break-all">{v6.compressed}</div>
                   </div>
                   <CopyButton value={v6.compressed ?? ''} label="Copy" />

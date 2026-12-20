@@ -46,6 +46,8 @@ export const AirLinkMediaPanel: React.FC<{
     setCameraActive,
     screenActive,
     setScreenActive,
+    audioLiveActive,
+    setAudioLiveActive,
     cameraFrame,
     screenFrame,
     cameraRecordings,
@@ -70,9 +72,13 @@ export const AirLinkMediaPanel: React.FC<{
   const [withAudio, setWithAudio] = useState(true);
   const [recordMp4, setRecordMp4] = useState(true);
   const [audioMuted, setAudioMuted] = useState(false);
+  const [audioGain, setAudioGain] = useState(1.0);
+  const [audioLevel, setAudioLevel] = useState(0);
+  const [liveAudioBusy, setLiveAudioBusy] = useState(false);
   const [mp4BusyPath, setMp4BusyPath] = useState<string | null>(null);
   const [mp4Player, setMp4Player] = useState<{ rec: CameraRecordingInfo; url: string } | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const gainNodeRef = useRef<GainNode | null>(null);
   const nextPlayTimeRef = useRef(0);
   const [screenMaxWidth, setScreenMaxWidth] = useState(1080);
   const [maxRecSec, setMaxRecSec] = useState(180);
@@ -87,16 +93,30 @@ export const AirLinkMediaPanel: React.FC<{
     setCameraFacing(defaultCameraFacing);
   }, [defaultCameraFacing]);
 
-  // Real-time Web Audio API PCM16 playback for environment sound & voice during camera stream
   useEffect(() => {
-    if (!cameraActive || audioMuted) {
+    if (gainNodeRef.current) {
+      gainNodeRef.current.gain.value = audioMuted ? 0 : audioGain;
+    }
+  }, [audioGain, audioMuted]);
+
+  // Real-time Web Audio API PCM16 playback for one-way phone mic & camera audio
+  useEffect(() => {
+    const anyAudio = cameraActive || audioLiveActive;
+    if (!anyAudio) {
       nextPlayTimeRef.current = 0;
+      setAudioLevel(0);
       return;
     }
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = audioCtxRef.current ?? new AudioCtx({ sampleRate: 16000 });
     audioCtxRef.current = ctx;
+    if (!gainNodeRef.current || gainNodeRef.current.context !== ctx) {
+      const gain = ctx.createGain();
+      gain.gain.value = audioMuted ? 0 : audioGain;
+      gain.connect(ctx.destination);
+      gainNodeRef.current = gain;
+    }
     if (ctx.state === 'suspended') {
       void ctx.resume().catch(() => {});
     }
@@ -111,16 +131,24 @@ export const AirLinkMediaPanel: React.FC<{
         const sr = chunk.sampleRate || 16000;
         const audioBuf = ctx.createBuffer(1, sampleCount, sr);
         const channel = audioBuf.getChannelData(0);
+        let sumSq = 0;
         for (let i = 0; i < sampleCount; i++) {
-          channel[i] = view.getInt16(i * 2, true) / 32768;
+          const s = view.getInt16(i * 2, true) / 32768;
+          channel[i] = s;
+          sumSq += s * s;
         }
-        const src = ctx.createBufferSource();
-        src.buffer = audioBuf;
-        src.connect(ctx.destination);
-        const now = ctx.currentTime;
-        const startAt = Math.max(now + 0.02, nextPlayTimeRef.current);
-        src.start(startAt);
-        nextPlayTimeRef.current = startAt + audioBuf.duration;
+        const rms = Math.sqrt(sumSq / sampleCount);
+        setAudioLevel(Math.min(100, Math.round(rms * 380)));
+
+        if (!audioMuted) {
+          const src = ctx.createBufferSource();
+          src.buffer = audioBuf;
+          src.connect(gainNodeRef.current || ctx.destination);
+          const now = ctx.currentTime;
+          const startAt = Math.max(now + 0.02, nextPlayTimeRef.current);
+          src.start(startAt);
+          nextPlayTimeRef.current = startAt + audioBuf.duration;
+        }
       } catch {
         // ignore malformed chunk
       }
@@ -129,7 +157,7 @@ export const AirLinkMediaPanel: React.FC<{
     return () => {
       unsub();
     };
-  }, [cameraActive, audioMuted, subscribeAudioChunks]);
+  }, [cameraActive, audioLiveActive, audioMuted, audioGain, subscribeAudioChunks]);
 
   useEffect(() => {
     if (!audioRecording || !audioRecordingStartedAt) {
@@ -224,6 +252,43 @@ export const AirLinkMediaPanel: React.FC<{
       // ignore
     } finally {
       setCameraActive(false);
+    }
+  };
+
+  const handleStartLiveAudio = async () => {
+    if (!client || liveAudioBusy) return;
+    setLiveAudioBusy(true);
+    setErrorBanner(null);
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = audioCtxRef.current ?? new AudioCtx({ sampleRate: 16000 });
+        audioCtxRef.current = ctx;
+        if (ctx.state === 'suspended') {
+          await ctx.resume().catch(() => {});
+        }
+      }
+      await client.call('audio.live.start', {});
+      setAudioLiveActive(true);
+      setAudioMuted(false);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to start live audio stream');
+    } finally {
+      setLiveAudioBusy(false);
+    }
+  };
+
+  const handleStopLiveAudio = async () => {
+    if (!client) return;
+    setLiveAudioBusy(true);
+    try {
+      await client.call('audio.live.stop', {});
+    } catch {
+      // ignore
+    } finally {
+      setAudioLiveActive(false);
+      setAudioLevel(0);
+      setLiveAudioBusy(false);
     }
   };
 
@@ -361,7 +426,7 @@ export const AirLinkMediaPanel: React.FC<{
   return (
     <div className="space-y-4">
       {/* Controls & Live Viewport */}
-      <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-4">
+      <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -370,7 +435,7 @@ export const AirLinkMediaPanel: React.FC<{
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border cursor-pointer ${
                 mediaMode === 'screen'
                   ? 'border-[#45D6FF]/60 bg-[#45D6FF]/15 text-[#45D6FF]'
-                  : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+                  : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
               }`}
             >
               <Monitor className="w-3.5 h-3.5" />
@@ -381,8 +446,8 @@ export const AirLinkMediaPanel: React.FC<{
               onClick={() => setMediaMode('camera')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border cursor-pointer ${
                 mediaMode === 'camera'
-                  ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/15 text-[#A3FF6F]'
-                  : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+                  ? 'border-[#34D399]/60 bg-[#34D399]/15 text-[#34D399]'
+                  : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
               }`}
             >
               <Camera className="w-3.5 h-3.5" />
@@ -393,8 +458,8 @@ export const AirLinkMediaPanel: React.FC<{
               onClick={() => setMediaMode('audio')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-[3px] border cursor-pointer ${
                 mediaMode === 'audio'
-                  ? 'border-[#A3FF6F]/60 bg-[#A3FF6F]/15 text-[#A3FF6F]'
-                  : 'border-[#1F2A23] bg-[#080A09] text-[#84958B]'
+                  ? 'border-[#34D399]/60 bg-[#34D399]/15 text-[#34D399]'
+                  : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
               }`}
             >
               <Mic className="w-3.5 h-3.5" />
@@ -404,7 +469,7 @@ export const AirLinkMediaPanel: React.FC<{
               type="button"
               disabled={!isAttached || busy}
               onClick={() => void handleSnapshot('front')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] border border-[#A3FF6F]/50 bg-[#A3FF6F]/15 text-[#A3FF6F] hover:bg-[#A3FF6F]/25 disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] border border-[#34D399]/50 bg-[#34D399]/15 text-[#34D399] hover:bg-[#34D399]/25 disabled:opacity-40 cursor-pointer"
             >
               {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
               <span>Instant Front Photo</span>
@@ -414,12 +479,12 @@ export const AirLinkMediaPanel: React.FC<{
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
             {mediaMode !== 'audio' && (
               <>
-                <label className="inline-flex items-center gap-1.5 text-[#84958B]">
+                <label className="inline-flex items-center gap-1.5 text-[#8C96A6]">
                   <span>FPS</span>
                   <select
                     value={streamFps}
                     onChange={(e) => setStreamFps(Number(e.target.value))}
-                    className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2 py-1 text-[#E6F0E8]"
+                    className="bg-[#07080B] border border-[#222B38] rounded-[3px] px-2 py-1 text-[#E8EDF4]"
                   >
                     {[1, 2, 4, 6, 8, 10].map((v) => (
                       <option key={v} value={v}>
@@ -428,12 +493,12 @@ export const AirLinkMediaPanel: React.FC<{
                     ))}
                   </select>
                 </label>
-                <label className="inline-flex items-center gap-1.5 text-[#84958B]">
+                <label className="inline-flex items-center gap-1.5 text-[#8C96A6]">
                   <span>Quality</span>
                   <select
                     value={streamQuality}
                     onChange={(e) => setStreamQuality(Number(e.target.value))}
-                    className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2 py-1 text-[#E6F0E8]"
+                    className="bg-[#07080B] border border-[#222B38] rounded-[3px] px-2 py-1 text-[#E8EDF4]"
                   >
                     {[40, 55, 65, 80, 90].map((v) => (
                       <option key={v} value={v}>
@@ -450,7 +515,7 @@ export const AirLinkMediaPanel: React.FC<{
                 <select
                   value={screenMaxWidth}
                   onChange={(e) => setScreenMaxWidth(Number(e.target.value))}
-                  className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2 py-1 text-[#E6F0E8]"
+                  className="bg-[#07080B] border border-[#222B38] rounded-[3px] px-2 py-1 text-[#E8EDF4]"
                 >
                   <option value={480}>480px</option>
                   <option value={720}>720px</option>
@@ -460,7 +525,7 @@ export const AirLinkMediaPanel: React.FC<{
                   type="button"
                   disabled={!isAttached || busy}
                   onClick={() => void handleScreenshot()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#A3FF6F] text-[#030404] font-semibold disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#34D399] text-[#07080B] font-semibold disabled:opacity-40 cursor-pointer"
                 >
                   {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImageIcon className="w-3.5 h-3.5" />}
                   <span>Capture Screenshot</span>
@@ -479,7 +544,7 @@ export const AirLinkMediaPanel: React.FC<{
                   <button
                     type="button"
                     onClick={() => void handleStopScreen()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#FF6B6B] text-[#030404] font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#FF6B6B] text-[#07080B] font-semibold cursor-pointer"
                   >
                     <Square className="w-3.5 h-3.5" />
                     <span>Stop Mirror</span>
@@ -492,28 +557,28 @@ export const AirLinkMediaPanel: React.FC<{
                   value={cameraFacing}
                   onChange={(e) => setCameraFacing(e.target.value as 'back' | 'front')}
                   disabled={cameraActive}
-                  className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2 py-1 text-[#E6F0E8] disabled:opacity-50"
+                  className="bg-[#07080B] border border-[#222B38] rounded-[3px] px-2 py-1 text-[#E8EDF4] disabled:opacity-50"
                 >
                   <option value="back">Rear Camera</option>
                   <option value="front">Front Camera</option>
                 </select>
-                <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={withAudio}
                     disabled={cameraActive}
                     onChange={(e) => setWithAudio(e.target.checked)}
-                    className="accent-[#A3FF6F]"
+                    className="accent-[#34D399]"
                   />
                   <span>With Audio</span>
                 </label>
-                <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={recordMp4}
                     disabled={cameraActive}
                     onChange={(e) => setRecordMp4(e.target.checked)}
-                    className="accent-[#A3FF6F]"
+                    className="accent-[#34D399]"
                   />
                   <span>Save MP4</span>
                 </label>
@@ -537,7 +602,7 @@ export const AirLinkMediaPanel: React.FC<{
                     type="button"
                     disabled={!isAttached || busy}
                     onClick={() => void handleStartCamera()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#A3FF6F] text-[#030404] font-semibold disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#34D399] text-[#07080B] font-semibold disabled:opacity-40 cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
                     <span>Start Stream</span>
@@ -546,7 +611,7 @@ export const AirLinkMediaPanel: React.FC<{
                   <button
                     type="button"
                     onClick={() => void handleStopCamera()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#FF6B6B] text-[#030404] font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#FF6B6B] text-[#07080B] font-semibold cursor-pointer"
                   >
                     <Square className="w-3.5 h-3.5" />
                     <span>Stop</span>
@@ -556,7 +621,7 @@ export const AirLinkMediaPanel: React.FC<{
                   type="button"
                   disabled={!isAttached || busy}
                   onClick={() => void handleSnapshot()}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#E6F0E8] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
                 >
                   <Camera className="w-3.5 h-3.5" />
                   <span>Snapshot</span>
@@ -564,13 +629,48 @@ export const AirLinkMediaPanel: React.FC<{
               </>
             ) : (
               <>
-                <label className="inline-flex items-center gap-1.5 text-[#84958B]">
+                {!audioLiveActive ? (
+                  <button
+                    type="button"
+                    disabled={!isAttached || liveAudioBusy}
+                    onClick={() => void handleStartLiveAudio()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#34D399] text-[#07080B] font-semibold disabled:opacity-40 cursor-pointer"
+                  >
+                    <Radio className="w-3.5 h-3.5" />
+                    <span>{liveAudioBusy ? 'Starting...' : 'Listen Live (1-Way)'}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={liveAudioBusy}
+                    onClick={() => void handleStopLiveAudio()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#FF6B6B] text-[#07080B] font-semibold cursor-pointer"
+                  >
+                    <Square className="w-3.5 h-3.5" />
+                    <span>Stop Live Audio</span>
+                  </button>
+                )}
+                {audioLiveActive && (
+                  <button
+                    type="button"
+                    onClick={() => setAudioMuted((m) => !m)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[3px] border cursor-pointer ${
+                      audioMuted
+                        ? 'border-[#F5C451]/40 bg-[#F5C451]/10 text-[#F5C451]'
+                        : 'border-[#45D6FF]/40 bg-[#45D6FF]/10 text-[#45D6FF]'
+                    }`}
+                  >
+                    {audioMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                    <span>{audioMuted ? 'Muted' : 'Speaker ON'}</span>
+                  </button>
+                )}
+                <label className="inline-flex items-center gap-1.5 text-[#8C96A6]">
                   <span>Max</span>
                   <select
                     value={maxRecSec}
                     onChange={(e) => setMaxRecSec(Number(e.target.value))}
                     disabled={audioRecording}
-                    className="bg-[#030404] border border-[#1F2A23] rounded-[3px] px-2 py-1 text-[#E6F0E8]"
+                    className="bg-[#07080B] border border-[#222B38] rounded-[3px] px-2 py-1 text-[#E8EDF4]"
                   >
                     {[30, 60, 120, 180, 300].map((v) => (
                       <option key={v} value={v}>
@@ -584,17 +684,17 @@ export const AirLinkMediaPanel: React.FC<{
                     type="button"
                     disabled={!isAttached || busy}
                     onClick={() => void handleStartAudio()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#A3FF6F] text-[#030404] font-semibold disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] border border-[#34D399]/50 bg-[#34D399]/15 text-[#34D399] font-semibold disabled:opacity-40 cursor-pointer"
                   >
                     <Mic className="w-3.5 h-3.5" />
-                    <span>Start Recording</span>
+                    <span>Record Clip</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => void handleStopAudio()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#FF6B6B] text-[#030404] font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-[#FF6B6B] text-[#07080B] font-semibold cursor-pointer"
                   >
                     <Square className="w-3.5 h-3.5" />
                     <span>Stop &amp; Save ({formatRecDuration(recElapsedMs)})</span>
@@ -606,7 +706,7 @@ export const AirLinkMediaPanel: React.FC<{
                     type="button"
                     disabled={!isAttached || busy || audioRecording}
                     onClick={() => void handleTimedClip(sec)}
-                    className="px-2.5 py-1.5 rounded-[3px] border border-[#1F2A23] bg-[#080A09] text-[#45D6FF] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#45D6FF] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
                   >
                     {sec}s Clip
                   </button>
@@ -617,48 +717,88 @@ export const AirLinkMediaPanel: React.FC<{
         </div>
 
         {mediaMode === 'audio' ? (
-          <div className="rounded-[4px] border border-[#1F2A23] bg-[#030404] p-5 min-h-[220px] flex flex-col items-center justify-center gap-3 text-center">
+          <div className="rounded-[4px] border border-[#222B38] bg-[#07080B] p-5 min-h-[220px] flex flex-col items-center justify-center gap-3.5 text-center">
             <div
               className={`w-12 h-12 rounded-full border flex items-center justify-center ${
-                audioRecording
-                  ? 'border-[#FF6B6B]/60 bg-[#FF6B6B]/15 text-[#FF8A8A] animate-pulse'
-                  : 'border-[#A3FF6F]/40 bg-[#A3FF6F]/10 text-[#A3FF6F]'
+                audioLiveActive
+                  ? 'border-[#45D6FF]/60 bg-[#45D6FF]/15 text-[#45D6FF] animate-pulse'
+                  : audioRecording
+                    ? 'border-[#FF6B6B]/60 bg-[#FF6B6B]/15 text-[#FF8A8A] animate-pulse'
+                    : 'border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399]'
               }`}
             >
-              {audioRecording ? <Radio className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+              {audioLiveActive || audioRecording ? <Radio className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
             </div>
             <div className="space-y-1">
-              <div className="text-sm font-mono font-semibold text-[#E6F0E8]">
-                {audioRecording
-                  ? `Recording Microphone · ${formatRecDuration(recElapsedMs)}`
-                  : busy
-                    ? 'Capturing & encoding audio...'
-                    : 'Remote Android Microphone Ready'}
+              <div className="text-sm font-mono font-semibold text-[#E8EDF4]">
+                {audioLiveActive
+                  ? 'Live Phone Mic → AirLink Audio Stream (16 kHz PCM)'
+                  : audioRecording
+                    ? `Recording Microphone · ${formatRecDuration(recElapsedMs)}`
+                    : busy
+                      ? 'Capturing & encoding audio...'
+                      : 'Phone Microphone & One-Way Audio'}
               </div>
-              <p className="text-xs font-mono text-[#84958B] max-w-md">
-                {audioRecording
-                  ? 'Capturing AAC audio (.m4a) on your Android device. Click Stop & Save when ready.'
-                  : 'Record live voice memos or fixed 5s/15s/30s clips directly from your phone microphone. Enable "Microphone (Voice Recording)" permission in the AirLink app.'}
+              <p className="text-xs font-mono text-[#8C96A6] max-w-md">
+                {audioLiveActive
+                  ? audioMuted
+                    ? 'Audio stream running from phone mic (speaker muted in browser).'
+                    : 'Listening live to Android phone microphone.'
+                  : audioRecording
+                    ? 'Recording AAC (.m4a) clip on phone.'
+                    : 'Listen live in real time or record timed AAC clips.'}
               </p>
             </div>
+
+            {audioLiveActive && (
+              <div className="w-full max-w-sm space-y-2.5 pt-1">
+                <div className="space-y-1 text-[10px] font-mono">
+                  <div className="flex items-center justify-between text-[#8C96A6]">
+                    <span>Mic Input Level</span>
+                    <span className="text-[#45D6FF] tabular-nums">{audioLevel}%</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-[#11151C] border border-[#222B38] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#34D399] to-[#45D6FF] transition-all duration-75"
+                      style={{ width: `${audioLevel}%` }}
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 text-[10px] font-mono text-[#8C96A6]">
+                  <Volume2 className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+                  <input
+                    type="range"
+                    min={0}
+                    max={200}
+                    value={Math.round(audioGain * 100)}
+                    onChange={(e) => setAudioGain(Number(e.target.value) / 100)}
+                    className="flex-1 accent-[#34D399] cursor-pointer"
+                    aria-label="Speaker volume gain"
+                  />
+                  <span className="w-9 text-right text-[#E8EDF4] tabular-nums">
+                    {Math.round(audioGain * 100)}%
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
-        <div className="rounded-[4px] border border-[#1F2A23] bg-[#030404] p-3 min-h-[300px] flex flex-col items-center justify-center gap-3">
+        <div className="rounded-[4px] border border-[#222B38] bg-[#07080B] p-3 min-h-[300px] flex flex-col items-center justify-center gap-3">
           {activeFrame ? (
             <>
               <img
                 src={`data:image/jpeg;base64,${activeFrame.dataBase64}`}
                 alt={mediaMode === 'camera' ? 'Android camera feed' : 'Android screen capture'}
-                className="max-h-[480px] rounded-[3px] border border-[#1F2A23] object-contain"
+                className="max-h-[480px] rounded-[3px] border border-[#222B38] object-contain"
               />
-              <div className="flex items-center gap-3 text-[11px] font-mono text-[#84958B]">
+              <div className="flex items-center gap-3 text-[11px] font-mono text-[#8C96A6]">
                 <span>
                   {activeFrame.width}×{activeFrame.height} · {formatTime(activeFrame.ts)}
                 </span>
                 <button
                   type="button"
                   onClick={() => downloadImage(activeFrame.dataBase64, mediaMode, activeFrame.ts)}
-                  className="inline-flex items-center gap-1 text-[#A3FF6F] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[#34D399] hover:underline cursor-pointer"
                 >
                   <Download className="w-3 h-3" />
                   <span>Download JPG</span>
@@ -666,12 +806,10 @@ export const AirLinkMediaPanel: React.FC<{
               </div>
             </>
           ) : (
-            <div className="text-center space-y-2 text-xs font-mono text-[#84958B] max-w-md">
-              <Laptop className="w-7 h-7 mx-auto text-[#84958B]/60" />
+            <div className="text-center space-y-2 text-xs font-mono text-[#8C96A6] max-w-md">
+              <Laptop className="w-7 h-7 mx-auto text-[#8C96A6]/60" />
               <p>
-                {mediaMode === 'screen'
-                  ? 'Click Capture Screenshot for an instant screen capture saved to MongoDB, or Live Mirror for continuous streaming.'
-                  : 'Click Start Stream or Snapshot to capture from the Android front/rear camera.'}
+                {mediaMode === 'screen' ? 'Screen capture & live mirror idle' : 'Remote camera idle'}
               </p>
             </div>
           )}
@@ -680,18 +818,18 @@ export const AirLinkMediaPanel: React.FC<{
       </div>
 
       {/* Saved Camera + Audio MP4 Recordings */}
-      <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
+      <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Film className="w-4 h-4 text-[#45D6FF]" />
-            <span className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+            <span className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
               Saved Video+Audio MP4 Recordings ({cameraRecordings.length})
             </span>
           </div>
         </div>
 
         {mp4Player && (
-          <div className="rounded-[4px] border border-[#45D6FF]/40 bg-[#030404] p-3 space-y-2">
+          <div className="rounded-[4px] border border-[#45D6FF]/40 bg-[#07080B] p-3 space-y-2">
             <div className="flex items-center justify-between text-xs font-mono">
               <span className="text-[#45D6FF] truncate">{mp4Player.rec.fileName}</span>
               <button
@@ -710,19 +848,19 @@ export const AirLinkMediaPanel: React.FC<{
         )}
 
         {cameraRecordings.length === 0 ? (
-          <div className="text-xs font-mono text-[#84958B] py-4 text-center border border-[#1F2A23] rounded-[3px] bg-[#080A09]">
-            Start a Remote Camera stream with &quot;Save MP4&quot; enabled, then click Stop to save the full H.264 + AAC MP4 file on your phone and download or play it here.
+          <div className="text-xs font-mono text-[#8C96A6] py-4 text-center border border-[#222B38] rounded-[3px] bg-[#0D1015]">
+            No MP4 recordings saved
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {cameraRecordings.map((rec, idx) => (
               <div
                 key={`${rec.id}-${idx}`}
-                className="p-3 rounded-[3px] border border-[#1F2A23] bg-[#080A09] flex items-center justify-between gap-3 font-mono text-xs"
+                className="p-3 rounded-[3px] border border-[#222B38] bg-[#0D1015] flex items-center justify-between gap-3 font-mono text-xs"
               >
                 <div className="min-w-0">
-                  <div className="text-[#E6F0E8] font-semibold truncate">{rec.fileName}</div>
-                  <div className="text-[10px] text-[#84958B] truncate">
+                  <div className="text-[#E8EDF4] font-semibold truncate">{rec.fileName}</div>
+                  <div className="text-[10px] text-[#8C96A6] truncate">
                     {formatRecDuration(rec.durationMs)} · {formatBytes(rec.sizeBytes)} ·{' '}
                     {rec.hasAudio ? 'Video + Audio' : 'Video Only'} · {formatTime(rec.ts)}
                   </div>
@@ -745,7 +883,7 @@ export const AirLinkMediaPanel: React.FC<{
                     type="button"
                     disabled={!isAttached || mp4BusyPath === rec.path}
                     onClick={() => void handleDownloadMp4(rec)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] border border-[#A3FF6F]/40 bg-[#A3FF6F]/10 text-[#A3FF6F] disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] border border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399] disabled:opacity-40 cursor-pointer"
                   >
                     <Download className="w-3 h-3" />
                     <span>MP4</span>
@@ -758,11 +896,11 @@ export const AirLinkMediaPanel: React.FC<{
       </div>
 
       {/* MongoDB Voice Recordings Vault */}
-      <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
+      <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Mic className="w-4 h-4 text-[#A3FF6F]" />
-            <span className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+            <Mic className="w-4 h-4 text-[#34D399]" />
+            <span className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
               Voice Recordings Vault ({voiceRecordings.length})
             </span>
           </div>
@@ -776,27 +914,27 @@ export const AirLinkMediaPanel: React.FC<{
         </div>
 
         {voiceRecordings.length === 0 ? (
-          <div className="text-xs font-mono text-[#84958B] py-5 text-center border border-[#1F2A23] rounded-[3px] bg-[#080A09]">
-            No voice recordings saved yet. Switch to Voice Recorder above to record directly from the Android microphone.
+          <div className="text-xs font-mono text-[#8C96A6] py-5 text-center border border-[#222B38] rounded-[3px] bg-[#0D1015]">
+            No voice recordings
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {voiceRecordings.map((rec, idx) => (
               <div
                 key={rec.id || `${rec.ts}-${idx}`}
-                className="p-3 rounded-[3px] border border-[#1F2A23] bg-[#080A09] space-y-2"
+                className="p-3 rounded-[3px] border border-[#222B38] bg-[#0D1015] space-y-2"
               >
                 <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
-                  <span className="text-[#A3FF6F] font-semibold">
+                  <span className="text-[#34D399] font-semibold">
                     MIC · {formatRecDuration(rec.durationMs)} · {formatBytes(rec.sizeBytes)}
                   </span>
-                  <div className="flex items-center gap-2 text-[#84958B]">
+                  <div className="flex items-center gap-2 text-[#8C96A6]">
                     <span>{formatTime(rec.ts)}</span>
                     <button
                       type="button"
                       onClick={() => downloadAudio(rec.dataBase64, rec.mimeType || 'audio/mp4', rec.ts)}
                       title="Download audio"
-                      className="hover:text-[#E6F0E8] cursor-pointer"
+                      className="hover:text-[#E8EDF4] cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" />
                     </button>
@@ -815,11 +953,11 @@ export const AirLinkMediaPanel: React.FC<{
       </div>
 
       {/* MongoDB Capture & Screenshot Gallery */}
-      <div className="rounded-[4px] border border-[#1F2A23] bg-[#0C100E] p-4 space-y-3">
+      <div className="rounded-[4px] border border-[#222B38] bg-[#11151C] p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ImageIcon className="w-4 h-4 text-[#45D6FF]" />
-            <span className="text-xs font-mono uppercase tracking-wider text-[#E6F0E8]">
+            <span className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
               Captured Screenshots &amp; Snapshots ({screenshots.length})
             </span>
           </div>
@@ -833,32 +971,32 @@ export const AirLinkMediaPanel: React.FC<{
         </div>
 
         {screenshots.length === 0 ? (
-          <div className="text-xs font-mono text-[#84958B] py-6 text-center border border-[#1F2A23] rounded-[3px] bg-[#080A09]">
-            No screenshots or camera snapshots captured yet. Every capture is stored in MongoDB until you delete it by date.
+          <div className="text-xs font-mono text-[#8C96A6] py-6 text-center border border-[#222B38] rounded-[3px] bg-[#0D1015]">
+            No captures saved
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {screenshots.map((shot, idx) => (
               <div
                 key={shot.id || `${shot.ts}-${idx}`}
-                className="rounded-[3px] border border-[#1F2A23] bg-[#080A09] overflow-hidden flex flex-col"
+                className="rounded-[3px] border border-[#222B38] bg-[#0D1015] overflow-hidden flex flex-col"
               >
-                <div className="aspect-video bg-[#030404] flex items-center justify-center overflow-hidden">
+                <div className="aspect-video bg-[#07080B] flex items-center justify-center overflow-hidden">
                   <img
                     src={`data:image/jpeg;base64,${shot.dataBase64}`}
                     alt={shot.kind}
                     className="w-full h-full object-contain"
                   />
                 </div>
-                <div className="px-2.5 py-1.5 flex items-center justify-between gap-1 text-[10px] font-mono border-t border-[#1F2A23]">
-                  <span className={shot.kind === 'screenshot' ? 'text-[#45D6FF]' : 'text-[#A3FF6F]'}>
+                <div className="px-2.5 py-1.5 flex items-center justify-between gap-1 text-[10px] font-mono border-t border-[#222B38]">
+                  <span className={shot.kind === 'screenshot' ? 'text-[#45D6FF]' : 'text-[#34D399]'}>
                     {shot.kind === 'screenshot' ? 'SCREEN' : 'CAM'} · {formatTime(shot.ts)}
                   </span>
                   <button
                     type="button"
                     onClick={() => downloadImage(shot.dataBase64, shot.kind, shot.ts)}
                     title="Download capture"
-                    className="text-[#84958B] hover:text-[#E6F0E8] cursor-pointer"
+                    className="text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer"
                   >
                     <Download className="w-3 h-3" />
                   </button>

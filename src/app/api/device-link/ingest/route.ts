@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import {
   ingestDeviceEvents,
+  verifyIngestDeviceSecret,
   type IngestEventInput,
 } from '@/lib/db/mongodb';
 import type { DeviceIdentity } from '@/lib/deviceLink/protocol';
@@ -30,8 +31,17 @@ export async function POST(req: Request) {
   }
 
   const deviceId = String(body.deviceId || body.device?.id || '').trim();
+  const deviceSecret = String(body.deviceSecret || '').trim();
   if (!deviceId) {
     return NextResponse.json({ ok: false, error: 'deviceId is required' }, { status: 400 });
+  }
+  if (!deviceSecret) {
+    return NextResponse.json({ ok: false, error: 'deviceSecret is required' }, { status: 401 });
+  }
+
+  const authorized = await verifyIngestDeviceSecret(deviceId, deviceSecret);
+  if (!authorized) {
+    return NextResponse.json({ ok: false, error: 'Unauthorized device credentials' }, { status: 401 });
   }
 
   const events = Array.isArray(body.events) ? body.events.slice(0, 100) : [];

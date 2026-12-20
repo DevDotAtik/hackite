@@ -126,6 +126,8 @@ interface AirLinkContextValue {
   voiceRecordings: VoiceRecordingItem[];
   audioRecording: boolean;
   audioRecordingStartedAt: number | null;
+  audioLiveActive: boolean;
+  setAudioLiveActive: (v: boolean) => void;
   cameraActive: boolean;
   setCameraActive: (v: boolean) => void;
   screenActive: boolean;
@@ -248,6 +250,7 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [voiceRecordings, setVoiceRecordings] = useState<VoiceRecordingItem[]>([]);
   const [audioRecording, setAudioRecording] = useState(false);
   const [audioRecordingStartedAt, setAudioRecordingStartedAt] = useState<number | null>(null);
+  const [audioLiveActive, setAudioLiveActive] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
   const [screenActive, setScreenActive] = useState(false);
   const [cameraFrame, setCameraFrame] = useState<MediaFramePayload | null>(null);
@@ -1094,10 +1097,11 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
             }
           }
         } else if (event === 'stream.stopped' && data) {
-          const stopped = data as { kind?: 'camera' | 'screen' | 'audio' | 'location'; reason?: string };
+          const stopped = data as { kind?: 'camera' | 'screen' | 'audio' | 'audio_live' | 'location'; reason?: string };
           if (stopped.kind === 'camera') setCameraActive(false);
           if (stopped.kind === 'screen') setScreenActive(false);
           if (stopped.kind === 'location') setLocationTracking(false);
+          if (stopped.kind === 'audio_live') setAudioLiveActive(false);
           if (stopped.kind === 'audio') {
             setAudioRecording(false);
             setAudioRecordingStartedAt(null);
@@ -1305,6 +1309,7 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setScreenActive(false);
     setAudioRecording(false);
     setAudioRecordingStartedAt(null);
+    setAudioLiveActive(false);
     setLocationTracking(false);
   }, []);
 
@@ -1729,6 +1734,8 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
     voiceRecordings,
     audioRecording,
     audioRecordingStartedAt,
+    audioLiveActive,
+    setAudioLiveActive,
     cameraActive,
     setCameraActive,
     screenActive,
