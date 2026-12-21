@@ -29,6 +29,13 @@ export interface DeviceLinkHandlers {
     lastSeenAt: number;
   }) => void;
   onEvent?: (event: DeviceEventName, data: unknown, ts: number) => void;
+  onRpcCompleted?: (entry: {
+    method: RpcMethod;
+    params: Record<string, unknown>;
+    ok: boolean;
+    error?: string;
+    ts: number;
+  }) => void;
 }
 
 export interface ConnectOptions {
@@ -340,12 +347,26 @@ export class DeviceLinkClient {
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`RPC ${method} timed out after ${timeoutMs}ms`));
+        const errMsg = `RPC ${method} timed out after ${timeoutMs}ms`;
+        this.handlers.onRpcCompleted?.({ method, params, ok: false, error: errMsg, ts: Date.now() });
+        reject(new Error(errMsg));
       }, timeoutMs);
 
       this.pending.set(id, {
-        resolve: resolve as (v: unknown) => void,
-        reject,
+        resolve: (val: unknown) => {
+          this.handlers.onRpcCompleted?.({ method, params, ok: true, ts: Date.now() });
+          resolve(val as T);
+        },
+        reject: (err: Error) => {
+          this.handlers.onRpcCompleted?.({
+            method,
+            params,
+            ok: false,
+            error: err.message,
+            ts: Date.now(),
+          });
+          reject(err);
+        },
         timer,
       });
 

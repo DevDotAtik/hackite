@@ -188,11 +188,35 @@ export const AirLinkMessagesPanel: React.FC = () => {
 
   const mergedList = useMemo<EnrichedNotification[]>(() => {
     const map = new Map<string, EnrichedNotification>();
+    const toSig = (item: DeviceNotification) => {
+      const pkg = (item.packageName || item.appName || '').toLowerCase().trim();
+      const chat = (item.conversationTitle || item.title || '').trim();
+      const last =
+        item.messages && item.messages.length > 0
+          ? item.messages[item.messages.length - 1]
+          : null;
+      const body = last
+        ? `${last.sender}:${last.text}`
+        : (item.bigText || item.text || (item.textLines ?? []).join('|') || '').trim();
+      return `${pkg}::${chat}::${body}`;
+    };
     for (const item of messagesHistory) {
-      map.set(`${item.key}::${item.postedAt}`, { ...item, isLive: false });
+      if (item.category === 'transport' || item.category === 'progress') continue;
+      const sig = toSig(item);
+      const prev = map.get(sig);
+      if (!prev || item.postedAt >= prev.postedAt) {
+        map.set(sig, { ...item, isLive: false });
+      }
     }
     for (const item of notifications) {
-      map.set(`${item.key}::${item.postedAt}`, { ...item, isLive: true });
+      if (item.category === 'transport' || item.category === 'progress') continue;
+      const sig = toSig(item);
+      const prev = map.get(sig);
+      if (!prev || item.postedAt >= prev.postedAt) {
+        map.set(sig, { ...item, isLive: true });
+      } else {
+        map.set(sig, { ...prev, isLive: true });
+      }
     }
     return Array.from(map.values()).sort((a, b) => b.postedAt - a.postedAt);
   }, [messagesHistory, notifications]);

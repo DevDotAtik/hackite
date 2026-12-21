@@ -534,15 +534,35 @@ async function recordClipboardEntry(deviceId, direction, text, openUrl = false, 
 async function recordMessageEntry(deviceId, notif) {
   if (!mongoDb || !deviceId || !notif) return;
   try {
+    const category = String(notif.category || '');
+    const ongoing = Boolean(notif.ongoing);
+    const canReply = Boolean(notif.canReply);
+    if (
+      category === 'transport' ||
+      category === 'progress' ||
+      (ongoing && category !== 'call' && !canReply)
+    ) {
+      return;
+    }
+
     const postedAt = Number(notif.postedAt || Date.now());
     const key = String(notif.key || `${postedAt}-${randomToken(4)}`);
+    const msgs = Array.isArray(notif.messages) ? notif.messages : [];
+    const lastMsg = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+    const chatTitle = String(notif.conversationTitle || notif.title || '').trim();
+    const body = lastMsg
+      ? `${String(lastMsg.sender || '')}:${String(lastMsg.text || '')}`
+      : String(notif.bigText || notif.text || '').trim();
+    const dedupKey = `${String(notif.packageName || '').toLowerCase()}::${chatTitle}::${body}`;
+
     await mongoDb.collection('messages').updateOne(
-      { deviceId, key, postedAt },
+      { deviceId, key, dedupKey },
       {
         $set: {
           ...notif,
           deviceId,
           key,
+          dedupKey,
           postedAt,
         },
       },
@@ -1236,8 +1256,22 @@ const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
   const reqPath = reqUrl.pathname;
 
+  if (req.method === 'OPTIONS' && (reqPath === '/health' || reqPath === '/' || reqPath === '/bootstrap')) {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+    });
+    res.end();
+    return;
+  }
+
   if (req.method === 'GET' && (reqPath === '/health' || reqPath === '/')) {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'no-store',
+    });
     res.end(JSON.stringify(getHealthPayload()));
     return;
   }
@@ -1246,7 +1280,11 @@ const server = http.createServer(async (req, res) => {
     const ips = getLanIpv4Addresses();
     const lanUrls = ips.map((ip) => `ws://${ip}:${PORT}`);
     const recommendedWsUrl = publicWsUrl || lanUrls[0] || `ws://127.0.0.1:${PORT}`;
-    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'no-store',
+    });
     res.end(
       JSON.stringify({
         ok: true,

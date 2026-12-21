@@ -274,7 +274,11 @@ object AirLinkBridgeEngine {
     }
 
     fun isSilentModeReady(context: Context): Boolean {
-        return AirLinkNotificationListener.isEnabled(context)
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val batteryExempt = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+        return AirLinkNotificationListener.isEnabled(context) ||
+            AirLinkAccessibilityService.isEnabled(context) ||
+            batteryExempt
     }
 
     fun startPairing(context: Context, rawUrl: String, pin: String, token: String) {
@@ -1175,23 +1179,31 @@ object AirLinkBridgeEngine {
         }
     }
 
-    private fun <T> runWithCameraForeground(
+    private fun <T> runWithForegroundMedia(
         ctx: Context,
+        includeCamera: Boolean,
+        includeMic: Boolean,
         includeProjection: Boolean,
         text: String,
         holdForAsyncStartMs: Long = 0L,
         block: () -> T
     ): T {
-        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) !=
+        if (includeCamera && ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) !=
             PackageManager.PERMISSION_GRANTED
         ) {
             throw SecurityException("Camera permission not granted in Find My Device app")
         }
+        if (includeMic && ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            throw SecurityException("Microphone permission not granted in Find My Device app")
+        }
 
-        if (AirLinkState.hasAppFocus || AirLinkAccessibilityService.instance != null) {
+        if (AirLinkState.hasAppFocus) {
             promoteMediaForeground(
-                includeCamera = true,
+                includeCamera = includeCamera,
                 includeProjection = includeProjection,
+                includeMic = includeMic,
                 text = text
             )
             return block()
@@ -1212,13 +1224,14 @@ object AirLinkBridgeEngine {
 
             val promotedDirectly = try {
                 promoteMediaForeground(
-                    includeCamera = true,
+                    includeCamera = includeCamera,
                     includeProjection = includeProjection,
+                    includeMic = includeMic,
                     text = text
                 )
                 true
             } catch (firstErr: Throwable) {
-                if (!Settings.canDrawOverlays(ctx)) {
+                if (!Settings.canDrawOverlays(ctx) && AirLinkAccessibilityService.instance == null) {
                     throw firstErr
                 }
                 false
@@ -1234,19 +1247,21 @@ object AirLinkBridgeEngine {
                 )
                 launchedBridgeActivity = CameraBridgeActivity.awaitReady(2500L)
                 if (!launchedBridgeActivity) {
+                    val targetName = if (includeCamera) "Camera" else "Microphone"
                     throw IllegalStateException(
-                        "Background Camera blocked by Android — enable 'Background Camera & Screen (Overlay)' in Find My Device app."
+                        "Background $targetName blocked by Android — enable 'Background Camera & Screen (Overlay)' in Find My Device app."
                     )
                 }
                 promoteMediaForeground(
-                    includeCamera = true,
+                    includeCamera = includeCamera,
                     includeProjection = includeProjection,
+                    includeMic = includeMic,
                     text = text
                 )
             }
 
             val result = block()
-            if (launchedBridgeActivity && holdForAsyncStartMs > 0L) {
+            if (holdForAsyncStartMs > 0L) {
                 try {
                     Thread.sleep(holdForAsyncStartMs)
                 } catch (_: InterruptedException) {
@@ -1265,30 +1280,14 @@ object AirLinkBridgeEngine {
     }
 
     private fun demoteForegroundIfSilent(context: Context) {
-        if (cameraStreaming.get() || screenStreaming.get() || audioRecording.get() || locationStreaming.get()) return
-        if (!isSilentModeReady(context)) return
+        if (cameraStreaming.get() || screenStreaming.get() || audioRecording.get() || audioLiveStreaming.get()) return
         try {
-            val intent = Intent(context.applicationContext, AirLinkService::class.java).apply {
-                action = AirLinkService.ACTION_DEMOTE_SILENT
-            }
-            context.applicationContext.startService(intent)
+            context.applicationContext.stopService(Intent(context.applicationContext, AirLinkService::class.java))
         } catch (_: Throwable) {
         }
     }
 
     private fun startLiveLocationStream(ctx: Context, intervalSec: Int, source: String) {
-        if (!LocationController.hasBackgroundLocation(ctx) && !AirLinkState.hasAppFocus && !isSilentModeReady(ctx)) {
-            try {
-                promoteMediaForeground(
-                    includeCamera = cameraStreaming.get(),
-                    includeProjection = screenStreaming.get(),
-                    includeMic = audioRecording.get(),
-                    includeLocation = true,
-                    text = if (source == "lost_mode") "Anti-theft location tracking active" else "Live location tracking active"
-                )
-            } catch (_: Throwable) {
-            }
-        }
         LocationController.startLiveTracking(
             context = ctx,
             intervalSec = intervalSec,
@@ -1393,6 +1392,33 @@ object AirLinkBridgeEngine {
                     )
                     res
                 }
+                "files.open_on_phone" -> {
+                    val res = FileController.openOnPhone(ctx, params.getString("path"))
+                    AirLinkState.addLog("Opened file on phone: ${res.optString("path")}")
+                    res
+                }
+                "whatsapp.open_chat" -> {
+                    val res = WhatsAppController.openChat(
+                        ctx,
+                        params.getString("phone"),
+                        params.optString("message", ""),
+                        params.optBoolean("business", false),
+                        params.optBoolean("autoSend", false)
+                    )
+                    AirLinkState.addLog("Opened WhatsApp chat for ${res.optString("phone")}")
+                    res
+                }
+                "whatsapp.share_file" -> {
+                    val res = WhatsAppController.shareFile(
+                        ctx,
+                        params.getString("path"),
+                        params.optString("caption", ""),
+                        params.optBoolean("business", false)
+                    )
+                    AirLinkState.addLog("Shared file to WhatsApp: ${res.optString("path")}")
+                    res
+                }
+                "whatsapp.media_roots" -> WhatsAppController.probeMediaRoots(ctx)
                 "clipboard.get" -> {
                     val status = ClipboardController.readStatus(ctx)
                     val txt = status.optString("text", "")
@@ -1512,19 +1538,22 @@ object AirLinkBridgeEngine {
                 "audio.live.start" -> {
                     acquireMediaWakeLock(ctx)
                     try {
-                        promoteMediaForeground(
+                        runWithForegroundMedia(
+                            ctx = ctx,
                             includeCamera = cameraStreaming.get(),
-                            includeProjection = screenStreaming.get(),
                             includeMic = true,
-                            text = "Live audio stream active"
-                        )
-                        val started = audioLiveStreamer?.start { chunk ->
-                            sendEvent("audio.chunk", chunk)
-                        } ?: false
-                        if (!started) {
-                            throw IllegalStateException("Microphone permission required for live audio stream")
+                            includeProjection = screenStreaming.get(),
+                            text = "Live audio stream active",
+                            holdForAsyncStartMs = 300L
+                        ) {
+                            val started = audioLiveStreamer?.start { chunk ->
+                                sendEvent("audio.chunk", chunk)
+                            } ?: false
+                            if (!started) {
+                                throw IllegalStateException("Microphone permission required for live audio stream")
+                            }
+                            audioLiveStreaming.set(true)
                         }
-                        audioLiveStreaming.set(true)
                         AirLinkState.addLog("Started one-way live audio stream")
                         JSONObject().put("streaming", true).put("sampleRate", 16000).put("channels", 1)
                     } catch (t: Throwable) {
@@ -1553,32 +1582,36 @@ object AirLinkBridgeEngine {
                     val maxDurationSec = params.optInt("maxDurationSec", 180)
                     acquireMediaWakeLock(ctx)
                     try {
-                        promoteMediaForeground(
+                        val startedAt = runWithForegroundMedia(
+                            ctx = ctx,
                             includeCamera = cameraStreaming.get(),
-                            includeProjection = screenStreaming.get(),
                             includeMic = true,
-                            text = "Voice recording active"
-                        )
-                        val rec = audioRecorder ?: throw IllegalStateException("Audio recorder unavailable")
-                        val startedAt = rec.startRecording(
-                            maxDurationSec = maxDurationSec,
-                            onAutoComplete = { recordedJson ->
-                                audioRecording.set(false)
-                                if (!cameraStreaming.get() && !screenStreaming.get()) releaseMediaWakeLock()
-                                demoteForegroundIfSilent(ctx)
-                                sendEvent("audio.recorded", recordedJson)
-                                sendEvent("stream.stopped", JSONObject().put("kind", "audio"))
-                                AirLinkState.addLog("Completed timed voice recording (${recordedJson.optLong("durationMs") / 1000}s)")
-                            },
-                            onError = { err ->
-                                audioRecording.set(false)
-                                if (!cameraStreaming.get() && !screenStreaming.get()) releaseMediaWakeLock()
-                                demoteForegroundIfSilent(ctx)
-                                sendEvent("stream.stopped", JSONObject().put("kind", "audio").put("reason", err))
-                                AirLinkState.addLog("Voice recorder error: $err")
-                            }
-                        )
-                        audioRecording.set(true)
+                            includeProjection = screenStreaming.get(),
+                            text = "Voice recording active",
+                            holdForAsyncStartMs = 250L
+                        ) {
+                            val rec = audioRecorder ?: throw IllegalStateException("Audio recorder unavailable")
+                            val ts = rec.startRecording(
+                                maxDurationSec = maxDurationSec,
+                                onAutoComplete = { recordedJson ->
+                                    audioRecording.set(false)
+                                    if (!cameraStreaming.get() && !screenStreaming.get()) releaseMediaWakeLock()
+                                    demoteForegroundIfSilent(ctx)
+                                    sendEvent("audio.recorded", recordedJson)
+                                    sendEvent("stream.stopped", JSONObject().put("kind", "audio"))
+                                    AirLinkState.addLog("Completed timed voice recording (${recordedJson.optLong("durationMs") / 1000}s)")
+                                },
+                                onError = { err ->
+                                    audioRecording.set(false)
+                                    if (!cameraStreaming.get() && !screenStreaming.get()) releaseMediaWakeLock()
+                                    demoteForegroundIfSilent(ctx)
+                                    sendEvent("stream.stopped", JSONObject().put("kind", "audio").put("reason", err))
+                                    AirLinkState.addLog("Voice recorder error: $err")
+                                }
+                            )
+                            audioRecording.set(true)
+                            ts
+                        }
                         AirLinkState.addLog("Started voice recording")
                         JSONObject()
                             .put("recording", true)
@@ -1608,17 +1641,20 @@ object AirLinkBridgeEngine {
                     val durationSec = params.optInt("durationSec", 10)
                     acquireMediaWakeLock(ctx)
                     try {
-                        promoteMediaForeground(
+                        runWithForegroundMedia(
+                            ctx = ctx,
                             includeCamera = cameraStreaming.get(),
-                            includeProjection = screenStreaming.get(),
                             includeMic = true,
-                            text = "Recording ${durationSec}s voice clip"
-                        )
-                        audioRecording.set(true)
-                        val rec = audioRecorder ?: throw IllegalStateException("Audio recorder unavailable")
-                        val res = rec.recordClip(durationSec)
-                        AirLinkState.addLog("Captured ${durationSec}s voice clip")
-                        res
+                            includeProjection = screenStreaming.get(),
+                            text = "Recording ${durationSec}s voice clip",
+                            holdForAsyncStartMs = 200L
+                        ) {
+                            audioRecording.set(true)
+                            val rec = audioRecorder ?: throw IllegalStateException("Audio recorder unavailable")
+                            val res = rec.recordClip(durationSec)
+                            AirLinkState.addLog("Captured ${durationSec}s voice clip")
+                            res
+                        }
                     } finally {
                         audioRecording.set(false)
                         if (!cameraStreaming.get() && !screenStreaming.get()) releaseMediaWakeLock()
@@ -1634,8 +1670,10 @@ object AirLinkBridgeEngine {
                     val recordMp4 = params.optBoolean("recordMp4", true)
                     acquireMediaWakeLock(ctx)
                     try {
-                        runWithCameraForeground(
+                        runWithForegroundMedia(
                             ctx = ctx,
+                            includeCamera = true,
+                            includeMic = withAudio || audioLiveStreaming.get(),
                             includeProjection = screenStreaming.get(),
                             text = if (withAudio) "Camera + audio stream active" else "Camera stream active",
                             holdForAsyncStartMs = 350L
@@ -1699,8 +1737,10 @@ object AirLinkBridgeEngine {
                     val quality = params.optInt("quality", 75)
                     acquireMediaWakeLock(ctx)
                     try {
-                        runWithCameraForeground(
+                        runWithForegroundMedia(
                             ctx = ctx,
+                            includeCamera = true,
+                            includeMic = audioLiveStreaming.get(),
                             includeProjection = screenStreaming.get(),
                             text = "Capturing camera snapshot"
                         ) {
@@ -1930,6 +1970,27 @@ object AirLinkBridgeEngine {
                 "bluetooth.scan" -> RadioSensorsController.scanBluetooth(ctx)
                 "bluetooth.open_panel" -> RadioSensorsController.openBluetoothSettings(ctx)
                 "sensors.read" -> RadioSensorsController.readSensors(ctx)
+                "media.now_playing" -> MediaSessionController.getState(ctx)
+                "media.control" -> MediaSessionController.control(
+                    ctx,
+                    params.optString("action", "toggle"),
+                    params.optString("packageName", "").ifBlank { null },
+                    if (params.has("positionMs") && !params.isNull("positionMs")) params.optLong("positionMs") else null,
+                    if (params.has("volume") && !params.isNull("volume")) params.optInt("volume") else null
+                )
+                "gallery.list" -> GalleryController.list(
+                    ctx,
+                    category = params.optString("category", "all"),
+                    album = params.optString("album", "").ifBlank { null },
+                    query = params.optString("query", "").ifBlank { null },
+                    offset = params.optInt("offset", 0),
+                    limit = params.optInt("limit", 60)
+                )
+                "gallery.delete" -> GalleryController.delete(
+                    ctx,
+                    paths = params.optJSONArray("paths"),
+                    ids = params.optJSONArray("ids")
+                )
                 else -> throw UnsupportedOperationException("Unknown RPC method: $method")
             }
 

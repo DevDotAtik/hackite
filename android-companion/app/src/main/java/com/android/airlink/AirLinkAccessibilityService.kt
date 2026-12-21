@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.util.Base64
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -319,6 +320,46 @@ class AirLinkAccessibilityService : AccessibilityService() {
                 scaled.recycle()
             }
         }
+    }
+
+    fun clickWhatsAppSendButton(): Boolean {
+        val root = try {
+            rootInActiveWindow
+        } catch (_: Throwable) {
+            null
+        } ?: return false
+
+        val pkg = root.packageName?.toString().orEmpty()
+        if (pkg != "com.whatsapp" && pkg != "com.whatsapp.w4b") {
+            return false
+        }
+
+        val viewIds = listOf("com.whatsapp:id/send", "com.whatsapp.w4b:id/send")
+        for (vid in viewIds) {
+            val found = root.findAccessibilityNodeInfosByViewId(vid)
+            if (!found.isNullOrEmpty()) {
+                for (node in found) {
+                    if (node.isClickable && node.isEnabled) {
+                        if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                            return true
+                        }
+                    }
+                }
+            }
+        }
+
+        val byDesc = root.findAccessibilityNodeInfosByText("Send")
+        if (!byDesc.isNullOrEmpty()) {
+            for (node in byDesc) {
+                val desc = node.contentDescription?.toString().orEmpty()
+                if (desc.equals("Send", ignoreCase = true) && node.isClickable && node.isEnabled) {
+                    if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        return true
+                    }
+                }
+            }
+        }
+        return false
     }
 
     companion object {

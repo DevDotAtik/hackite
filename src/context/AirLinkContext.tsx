@@ -17,6 +17,8 @@ import {
 } from '@/lib/deviceLink/client';
 import type {
   AudioChunkPayload,
+  AuditLogEntry,
+  AutomationRule,
   CallLogEntry,
   CameraRecordingInfo,
   ClipboardGetResult,
@@ -31,11 +33,15 @@ import type {
   LocationTrackingConfig,
   MediaFramePayload,
   QrPairingPayload,
+  RelayHealthSnapshot,
+  RpcMethod,
   SavedDeviceSummary,
+  ScheduledTaskConfig,
   ScreenshotItem,
   ShellExecResult,
   ShellOutputEvent,
   VoiceRecordingItem,
+  WhatsAppSentMessage,
 } from '@/lib/deviceLink/protocol';
 import type { HistoryKind } from '@/lib/db/mongodb';
 
@@ -189,9 +195,150 @@ interface AirLinkContextValue {
   apkBuilding: boolean;
   loadApkStatus: () => Promise<ApkBuildStatusResponse | null>;
   buildCompanionApk: (wsUrlOverride?: string) => Promise<ApkBuildStatusResponse | null>;
+  auditLogs: AuditLogEntry[];
+  clearAuditLogs: () => void;
+  automationRules: AutomationRule[];
+  addAutomationRule: (rule: Omit<AutomationRule, 'id'>) => void;
+  toggleAutomationRule: (id: string) => void;
+  deleteAutomationRule: (id: string) => void;
+  scheduledTasks: ScheduledTaskConfig[];
+  updateScheduledTask: (id: string, patch: Partial<Pick<ScheduledTaskConfig, 'enabled' | 'intervalSec'>>) => void;
+  webNotifyEnabled: boolean;
+  setWebNotifyEnabled: (v: boolean) => void;
+  soundChimeEnabled: boolean;
+  setSoundChimeEnabled: (v: boolean) => void;
+  requestWebNotifyPermission: () => Promise<NotificationPermission | 'unsupported'>;
+  testRuleAlert: () => void;
+  relayHealth: RelayHealthSnapshot | null;
+  relayHealthBusy: boolean;
+  keepAliveEnabled: boolean;
+  setKeepAliveEnabled: (v: boolean) => void;
+  checkRelayHealth: (wsOverride?: string) => Promise<RelayHealthSnapshot | null>;
+  wakeAndReconnectRelay: () => Promise<void>;
+  hasSessionPin: boolean;
+  isSessionLocked: boolean;
+  idleLockMinutes: number;
+  setSessionPinConfig: (pin: string | null, idleMinutes: number) => void;
+  lockSessionNow: () => void;
+  unlockSession: (pin: string) => boolean;
+  touchSessionActivity: () => void;
+  sentWhatsAppReplies: WhatsAppSentMessage[];
+  recordWhatsAppSentReply: (chatKey: string, chatTitle: string, text: string) => void;
+  clearWhatsAppSentReplies: () => void;
+  activeWhatsAppCall: DeviceNotification | null;
 }
 
 const ACTIVE_DEVICE_STORAGE_KEY = 'airlink_active_device_id';
+const AUDIT_STORAGE_KEY = 'airlink_audit_logs_v1';
+const RULES_STORAGE_KEY = 'airlink_automation_rules_v1';
+const SCHEDULES_STORAGE_KEY = 'airlink_scheduled_tasks_v1';
+const SESSION_PIN_KEY = 'airlink_session_pin_v1';
+const IDLE_LOCK_KEY = 'airlink_idle_lock_min_v1';
+const KEEPALIVE_KEY = 'airlink_keepalive_enabled_v1';
+const WA_SENT_STORAGE_KEY = 'airlink_wa_sent_v1';
+
+const DEFAULT_SCHEDULES: ScheduledTaskConfig[] = [
+  { id: 'sched-telemetry', label: 'Refresh Telemetry', kind: 'refresh_telemetry', enabled: false, intervalSec: 60 },
+  { id: 'sched-gps', label: 'Periodic GPS Fix', kind: 'gps_ping', enabled: false, intervalSec: 300 },
+  { id: 'sched-messages', label: 'Sync Notifications', kind: 'sync_messages', enabled: false, intervalSec: 120 },
+  { id: 'sched-calls', label: 'Sync Call Logs', kind: 'sync_calls', enabled: false, intervalSec: 600 },
+];
+
+const AUDITED_METHODS = new Set<RpcMethod>([
+  'shell.exec',
+  'shell.open',
+  'files.delete',
+  'files.rename',
+  'files.copy',
+  'files.move',
+  'files.write_chunk',
+  'files.open_on_phone',
+  'camera.start',
+  'camera.snapshot',
+  'screen.screenshot',
+  'screen.start',
+  'audio.live.start',
+  'audio.start',
+  'audio.record',
+  'sms.send',
+  'calls.dial',
+  'apps.install_apk',
+  'apps.uninstall',
+  'apps.launch',
+  'settings.set',
+  'settings.torch',
+  'settings.buzz',
+  'location.config',
+  'location.start',
+  'notifications.reply',
+  'notifications.action',
+  'notifications.dismiss_all',
+]);
+
+function summarizeRpcParams(method: RpcMethod, params: Record<string, unknown>): string {
+  if (typeof params.command === 'string') return params.command.slice(0, 80);
+  if (typeof params.path === 'string') return params.path;
+  if (typeof params.packageName === 'string') return params.packageName;
+  if (typeof params.number === 'string') return params.number;
+  if (typeof params.facing === 'string') return `facing=${params.facing}`;
+  if (typeof params.text === 'string') return params.text.slice(0, 60);
+  if (typeof params.key === 'string') return params.key.slice(0, 60);
+  const keys = Object.keys(params);
+  return keys.length ? `${method}(${keys.join(', ')})` : method;
+}
+
+function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6_371_000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function playAlertChime() {
+  if (typeof window === 'undefined') return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const freqs = [587.33, 880];
+    freqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + idx * 0.14);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.14 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.2);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.14);
+      osc.stop(now + idx * 0.14 + 0.22);
+    });
+    window.setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 800);
+  } catch {
+    // ignore WebAudio blocked before user gesture
+  }
+}
+
+function readJsonStorage<T>(key: string, fallback: T): T {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 const AirLinkContext = createContext<AirLinkContextValue | null>(null);
 
 export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -282,6 +429,234 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [locationTracking, setLocationTracking] = useState(false);
   const [lostMode, setLostMode] = useState(false);
   const [locationConfig, setLocationConfig] = useState<LocationTrackingConfig | null>(null);
+
+  // Security Audit, Automation Rules, Schedules, Relay Health, & Session PIN Lock
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(() => readJsonStorage(AUDIT_STORAGE_KEY, []));
+  const [automationRules, setAutomationRules] = useState<AutomationRule[]>(() =>
+    readJsonStorage(RULES_STORAGE_KEY, [])
+  );
+  const [scheduledTasks, setScheduledTasks] = useState<ScheduledTaskConfig[]>(() =>
+    readJsonStorage(SCHEDULES_STORAGE_KEY, DEFAULT_SCHEDULES)
+  );
+  const [webNotifyEnabled, setWebNotifyEnabled] = useState(true);
+  const [soundChimeEnabled, setSoundChimeEnabled] = useState(true);
+  const [relayHealth, setRelayHealth] = useState<RelayHealthSnapshot | null>(null);
+  const [relayHealthBusy, setRelayHealthBusy] = useState(false);
+  const [keepAliveEnabled, setKeepAliveEnabledState] = useState<boolean>(() =>
+    readJsonStorage(KEEPALIVE_KEY, false)
+  );
+  const [sessionPin, setSessionPinState] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    return window.localStorage.getItem(SESSION_PIN_KEY) || '';
+  });
+  const [idleLockMinutes, setIdleLockMinutesState] = useState<number>(() =>
+    readJsonStorage(IDLE_LOCK_KEY, 0)
+  );
+  const [isSessionLocked, setIsSessionLocked] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return Boolean(window.localStorage.getItem(SESSION_PIN_KEY));
+  });
+  const [sentWhatsAppReplies, setSentWhatsAppReplies] = useState<WhatsAppSentMessage[]>(() =>
+    readJsonStorage(WA_SENT_STORAGE_KEY, [])
+  );
+
+  const automationRulesRef = useRef<AutomationRule[]>(automationRules);
+  automationRulesRef.current = automationRules;
+  const webNotifyRef = useRef(webNotifyEnabled);
+  webNotifyRef.current = webNotifyEnabled;
+  const soundChimeRef = useRef(soundChimeEnabled);
+  soundChimeRef.current = soundChimeEnabled;
+  const lastActivityTsRef = useRef<number>(Date.now());
+  const ruleCooldownsRef = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(WA_SENT_STORAGE_KEY, JSON.stringify(sentWhatsAppReplies.slice(0, 300)));
+      } catch {
+        // ignore quota
+      }
+    }
+  }, [sentWhatsAppReplies]);
+
+  const recordWhatsAppSentReply = useCallback((chatKey: string, chatTitle: string, text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    const item: WhatsAppSentMessage = {
+      id: `wa-out-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
+      chatKey,
+      chatTitle,
+      text: clean,
+      ts: Date.now(),
+    };
+    setSentWhatsAppReplies((prev) => [item, ...prev].slice(0, 300));
+  }, []);
+
+  const clearWhatsAppSentReplies = useCallback(() => {
+    setSentWhatsAppReplies([]);
+  }, []);
+
+  const activeWhatsAppCall = useMemo(() => {
+    const waCalls = notifications.filter((n) => {
+      if (n.packageName !== 'com.whatsapp' && n.packageName !== 'com.whatsapp.w4b') return false;
+      if (n.category === 'call') return true;
+      const body = `${n.title || ''} ${n.text || ''}`;
+      if (/incoming\s+(voice|video)?\s*call|ongoing\s+(voice|video)?\s*call/i.test(body)) return true;
+      return Boolean(
+        n.actions?.some((a) => /^(answer|accept|decline|reject|hang up)$/i.test(a.trim())) ||
+          n.actionItems?.some((a) => /^(answer|accept|decline|reject|hang up)$/i.test(a.title.trim()))
+      );
+    });
+    return waCalls.sort((a, b) => b.postedAt - a.postedAt)[0] ?? null;
+  }, [notifications]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(auditLogs.slice(0, 200)));
+      } catch {
+        // ignore quota
+      }
+    }
+  }, [auditLogs]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(RULES_STORAGE_KEY, JSON.stringify(automationRules));
+      } catch {
+        // ignore
+      }
+    }
+  }, [automationRules]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(SCHEDULES_STORAGE_KEY, JSON.stringify(scheduledTasks));
+      } catch {
+        // ignore
+      }
+    }
+  }, [scheduledTasks]);
+
+  const setKeepAliveEnabled = useCallback((v: boolean) => {
+    setKeepAliveEnabledState(v);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(KEEPALIVE_KEY, JSON.stringify(v));
+    }
+  }, []);
+
+  const clearAuditLogs = useCallback(() => {
+    setAuditLogs([]);
+  }, []);
+
+  const addAutomationRule = useCallback((rule: Omit<AutomationRule, 'id'>) => {
+    const id = `rule-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`;
+    setAutomationRules((prev) => [{ ...rule, id }, ...prev]);
+  }, []);
+
+  const toggleAutomationRule = useCallback((id: string) => {
+    setAutomationRules((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r))
+    );
+  }, []);
+
+  const deleteAutomationRule = useCallback((id: string) => {
+    setAutomationRules((prev) => prev.filter((r) => r.id !== id));
+  }, []);
+
+  const updateScheduledTask = useCallback(
+    (id: string, patch: Partial<Pick<ScheduledTaskConfig, 'enabled' | 'intervalSec'>>) => {
+      setScheduledTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+    },
+    []
+  );
+
+  const requestWebNotifyPermission = useCallback(async (): Promise<
+    NotificationPermission | 'unsupported'
+  > => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+    const perm = await window.Notification.requestPermission();
+    return perm;
+  }, []);
+
+  const fireRuleAlert = useCallback(
+    (rule: AutomationRule | null, title: string, body: string, opts?: { playChime?: boolean; webNotify?: boolean }) => {
+      const shouldChime = (opts?.playChime ?? rule?.playChime ?? true) && soundChimeRef.current;
+      const shouldNotify = (opts?.webNotify ?? rule?.webNotify ?? true) && webNotifyRef.current;
+      if (shouldChime) playAlertChime();
+      pushToast(title, 'info', body);
+      pushNotification({ title, detail: body, tone: 'warn', toolId: 'device-link' });
+      if (shouldNotify && typeof window !== 'undefined' && 'Notification' in window && window.Notification.permission === 'granted') {
+        try {
+          new window.Notification(title, { body, tag: rule?.id || 'airlink-alert' });
+        } catch {
+          // ignore
+        }
+      }
+      if (rule) {
+        const now = Date.now();
+        setAutomationRules((prev) =>
+          prev.map((r) => (r.id === rule.id ? { ...r, lastTriggeredAt: now } : r))
+        );
+      }
+    },
+    [pushNotification, pushToast]
+  );
+
+  const testRuleAlert = useCallback(() => {
+    fireRuleAlert(null, 'AirLink Alert Test', 'Desktop notification and audio chime check.', {
+      playChime: true,
+      webNotify: true,
+    });
+  }, [fireRuleAlert]);
+
+  const setSessionPinConfig = useCallback((pin: string | null, idleMinutes: number) => {
+    const cleanPin = (pin ?? '').trim();
+    setSessionPinState(cleanPin);
+    setIdleLockMinutesState(idleMinutes);
+    if (typeof window !== 'undefined') {
+      if (cleanPin) {
+        window.localStorage.setItem(SESSION_PIN_KEY, cleanPin);
+      } else {
+        window.localStorage.removeItem(SESSION_PIN_KEY);
+        setIsSessionLocked(false);
+      }
+      window.localStorage.setItem(IDLE_LOCK_KEY, JSON.stringify(idleMinutes));
+    }
+  }, []);
+
+  const lockSessionNow = useCallback(() => {
+    if (sessionPin) setIsSessionLocked(true);
+  }, [sessionPin]);
+
+  const unlockSession = useCallback(
+    (pin: string): boolean => {
+      if (!sessionPin || pin.trim() === sessionPin) {
+        lastActivityTsRef.current = Date.now();
+        setIsSessionLocked(false);
+        return true;
+      }
+      return false;
+    },
+    [sessionPin]
+  );
+
+  const touchSessionActivity = useCallback(() => {
+    lastActivityTsRef.current = Date.now();
+  }, []);
+
+  // Auto-lock timer when sessionPin + idleLockMinutes > 0
+  useEffect(() => {
+    if (!sessionPin || idleLockMinutes <= 0 || isSessionLocked) return;
+    const id = window.setInterval(() => {
+      if (Date.now() - lastActivityTsRef.current >= idleLockMinutes * 60_000) {
+        setIsSessionLocked(true);
+      }
+    }, 10_000);
+    return () => window.clearInterval(id);
+  }, [sessionPin, idleLockMinutes, isSessionLocked]);
 
   const [clientInstance, setClientInstance] = useState<DeviceLinkClient | null>(null);
   const clientRef = useRef<DeviceLinkClient | null>(null);
@@ -753,6 +1128,90 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [applyRelayInfo]);
 
+  const checkRelayHealth = useCallback(
+    async (wsOverride?: string): Promise<RelayHealthSnapshot | null> => {
+      const rawWs = (wsOverride || wsUrlRef.current || '').trim();
+      if (!rawWs) return null;
+      const httpBase = rawWs
+        .replace(/^wss:\/\//i, 'https://')
+        .replace(/^ws:\/\//i, 'http://')
+        .replace(/\/+$/, '');
+      const healthUrl = `${httpBase}/health`;
+      setRelayHealthBusy(true);
+      const t0 = performance.now();
+      try {
+        const res = await fetch(healthUrl, { cache: 'no-store' });
+        const latencyMs = Math.round(performance.now() - t0);
+        if (!res.ok) {
+          const snap: RelayHealthSnapshot = {
+            url: healthUrl,
+            ok: false,
+            latencyMs,
+            statusText: `HTTP ${res.status}`,
+            checkedAt: Date.now(),
+          };
+          setRelayHealth(snap);
+          return snap;
+        }
+        const json = (await res.json()) as {
+          relayVersion?: string;
+          mongoConnected?: boolean;
+          persistentOnline?: number;
+        };
+        const snap: RelayHealthSnapshot = {
+          url: healthUrl,
+          ok: true,
+          latencyMs,
+          statusText: 'ONLINE',
+          relayVersion: json.relayVersion,
+          mongoConnected: json.mongoConnected,
+          persistentOnline: json.persistentOnline,
+          checkedAt: Date.now(),
+        };
+        setRelayHealth(snap);
+        return snap;
+      } catch (err) {
+        const latencyMs = Math.round(performance.now() - t0);
+        const snap: RelayHealthSnapshot = {
+          url: healthUrl,
+          ok: false,
+          latencyMs,
+          statusText: err instanceof Error ? err.message : 'Unreachable / Cold Sleep',
+          checkedAt: Date.now(),
+        };
+        setRelayHealth(snap);
+        return snap;
+      } finally {
+        setRelayHealthBusy(false);
+      }
+    },
+    []
+  );
+
+  // Periodic keep-alive HTTP /health ping (prevents Render free tier sleep while AirLink is open)
+  useEffect(() => {
+    if (!keepAliveEnabled) return;
+    void checkRelayHealth();
+    const id = window.setInterval(() => {
+      void checkRelayHealth();
+    }, 4 * 60_000);
+    return () => window.clearInterval(id);
+  }, [keepAliveEnabled, checkRelayHealth]);
+
+  const wakeAndReconnectRelay = useCallback(async () => {
+    setErrorBanner(null);
+    await checkRelayHealth();
+    const info = await loadRelayInfo();
+    if (info?.relayRunning) {
+      ensureSocketWatch(info, selectedDeviceId);
+    } else if (wsUrlRef.current) {
+      clientRef.current?.connect(wsUrlRef.current, {
+        watchDevices: true,
+        attachDeviceId: selectedDeviceId || undefined,
+      });
+    }
+  }, [checkRelayHealth, ensureSocketWatch, loadRelayInfo, selectedDeviceId, setErrorBanner]);
+
   const handleRelayAction = useCallback(
     async (action: 'start_relay' | 'start_tunnel' | 'stop_tunnel'): Promise<RelayInfoResponse | null> => {
       manualDisconnectRef.current = false;
@@ -947,6 +1406,28 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
           setAttachedDeviceId(null);
         }
         setStatusNote('Saved device is offline — waiting for it to reconnect');
+        for (const rule of automationRulesRef.current) {
+          if (!rule.enabled || rule.kind !== 'device_offline') continue;
+          const last = ruleCooldownsRef.current.get(rule.id) || 0;
+          if (Date.now() - last > 120_000) {
+            ruleCooldownsRef.current.set(rule.id, Date.now());
+            fireRuleAlert(rule, `Rule: ${rule.name}`, `Device ${offlineId} went offline.`);
+          }
+        }
+      },
+      onRpcCompleted: ({ method, params, ok, error, ts }) => {
+        if (!AUDITED_METHODS.has(method)) return;
+        if (method === 'files.write_chunk' && params.truncate !== true && params.finish !== true) return;
+        const entry: AuditLogEntry = {
+          id: `${ts}-${Math.random().toString(16).slice(2, 7)}`,
+          ts,
+          method,
+          deviceId: attachedDeviceIdRef.current,
+          summary: summarizeRpcParams(method, params),
+          ok,
+          ...(error ? { error } : {}),
+        };
+        setAuditLogs((prev) => [entry, ...prev].slice(0, 200));
       },
       onEvent: (event, data, ts) => {
         if (event === 'telemetry.update' && data) {
@@ -989,12 +1470,108 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
               )
             );
           }
+          // Evaluate battery threshold rules
+          for (const rule of automationRulesRef.current) {
+            if (!rule.enabled || rule.kind !== 'battery_below') continue;
+            const threshold = rule.batteryThreshold ?? 15;
+            if (t.batteryLevel <= threshold && !t.isCharging) {
+              const last = ruleCooldownsRef.current.get(rule.id) || 0;
+              if (Date.now() - last > 600_000) {
+                ruleCooldownsRef.current.set(rule.id, Date.now());
+                fireRuleAlert(
+                  rule,
+                  `Low Battery Alert (${t.batteryLevel}%)`,
+                  `Rule "${rule.name}" triggered at ${t.batteryLevel}% (threshold ${threshold}%).`
+                );
+              }
+            }
+          }
         } else if (event === 'notification.posted' && data) {
           const item = data as DeviceNotification;
-          setNotifications((prev) => [item, ...prev.filter((n) => n.key !== item.key)].slice(0, 80));
-          setMessagesHistory((prev) =>
-            [item, ...prev.filter((n) => !(n.key === item.key && n.postedAt === item.postedAt))].slice(0, 150)
-          );
+          const isNoisyTransport =
+            item.category === 'transport' ||
+            item.category === 'progress' ||
+            (Boolean(item.ongoing) && item.category !== 'call' && !item.canReply);
+          if (!isNoisyTransport) {
+            setNotifications((prev) => [item, ...prev.filter((n) => n.key !== item.key)].slice(0, 80));
+            const itemChat = (item.conversationTitle || item.title || '').trim();
+            const itemLastMsg =
+              item.messages && item.messages.length > 0
+                ? item.messages[item.messages.length - 1]
+                : null;
+            const itemBody = itemLastMsg
+              ? `${itemLastMsg.sender}:${itemLastMsg.text}`
+              : (item.bigText || item.text || '').trim();
+            const itemSig = `${(item.packageName || '').toLowerCase()}::${itemChat}::${itemBody}`;
+            setMessagesHistory((prev) => {
+              const filtered = prev.filter((n) => {
+                const nChat = (n.conversationTitle || n.title || '').trim();
+                const nLast =
+                  n.messages && n.messages.length > 0 ? n.messages[n.messages.length - 1] : null;
+                const nBody = nLast
+                  ? `${nLast.sender}:${nLast.text}`
+                  : (n.bigText || n.text || '').trim();
+                const nSig = `${(n.packageName || '').toLowerCase()}::${nChat}::${nBody}`;
+                if (nSig === itemSig) return false;
+                return !(n.key === item.key && n.postedAt === item.postedAt);
+              });
+              return [item, ...filtered].slice(0, 150);
+            });
+          }
+          const haystack = `${item.appName} ${item.title} ${item.conversationTitle || ''} ${item.text}`.toLowerCase();
+          for (const rule of automationRulesRef.current) {
+            if (!rule.enabled || rule.kind !== 'priority_message') continue;
+            const q = (rule.matchQuery || '').trim().toLowerCase();
+            if (!q || haystack.includes(q)) {
+              fireRuleAlert(
+                rule,
+                `${item.appName || 'Message'}: ${item.conversationTitle || item.title}`,
+                item.bigText || item.text || 'Priority notification received'
+              );
+            }
+          }
+          const isWhatsApp =
+            item.packageName === 'com.whatsapp' || item.packageName === 'com.whatsapp.w4b';
+          const waBody = (item.bigText || item.text || '').trim();
+          const isDeletedNotice =
+            /^(this message was deleted|you deleted this message|waiting for this message)/i.test(waBody);
+          const isSummaryNotice =
+            (!item.messages || item.messages.length === 0) &&
+            /^\d+\s+new\s+messages(\s+from\s+\d+\s+chats)?/i.test(waBody);
+          if (isWhatsApp && item.canReply && !isDeletedNotice && !isSummaryNotice && item.category !== 'call') {
+            const chatTitle = item.conversationTitle || item.title || 'WhatsApp';
+            const lastMsg = item.messages && item.messages.length > 0 ? item.messages[item.messages.length - 1] : null;
+            const waHaystack = `${chatTitle} ${lastMsg?.sender || ''} ${waBody}`.toLowerCase();
+            for (const rule of automationRulesRef.current) {
+              if (!rule.enabled || rule.kind !== 'whatsapp_auto_reply') continue;
+              const replyText = (rule.autoReplyText || '').trim();
+              if (!replyText) continue;
+              if (rule.onlyWhenScreenOff && telemetryRef.current?.screenOn === true) continue;
+              const q = (rule.matchQuery || '').trim().toLowerCase();
+              if (q && !waHaystack.includes(q)) continue;
+              const cooldownKey = `${rule.id}:${chatTitle.toLowerCase()}`;
+              const lastSent = ruleCooldownsRef.current.get(cooldownKey) ?? 0;
+              if (Date.now() - lastSent < 60_000) continue;
+              if (clientRef.current?.getState() === 'paired') {
+                ruleCooldownsRef.current.set(cooldownKey, Date.now());
+                void clientRef.current
+                  .call('notifications.reply', { key: item.key, text: replyText })
+                  .then(() => {
+                    recordWhatsAppSentReply(
+                      `${item.packageName}:${chatTitle.toLowerCase()}`,
+                      chatTitle,
+                      replyText
+                    );
+                    fireRuleAlert(
+                      rule,
+                      `WhatsApp Auto-Reply → ${chatTitle}`,
+                      replyText
+                    );
+                  })
+                  .catch(() => {});
+              }
+            }
+          }
         } else if (event === 'notification.removed' && data) {
           const removed = data as { key?: string };
           if (removed.key) {
@@ -1094,6 +1671,43 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
                     : d
                 )
               );
+            }
+            // Evaluate geofence exit rules
+            for (const rule of automationRulesRef.current) {
+              if (
+                !rule.enabled ||
+                rule.kind !== 'geofence_leave' ||
+                typeof rule.geofenceLat !== 'number' ||
+                typeof rule.geofenceLng !== 'number'
+              ) {
+                continue;
+              }
+              const radius = rule.geofenceRadiusMeters ?? 300;
+              const dist = Math.round(
+                haversineMeters(
+                  rule.geofenceLat,
+                  rule.geofenceLng,
+                  normalized.latitude,
+                  normalized.longitude
+                )
+              );
+              if (dist > radius) {
+                const last = ruleCooldownsRef.current.get(rule.id) || 0;
+                if (Date.now() - last > 300_000) {
+                  ruleCooldownsRef.current.set(rule.id, Date.now());
+                  fireRuleAlert(
+                    rule,
+                    `Geofence Exit: ${rule.name}`,
+                    `Device moved ${dist}m from anchor (limit ${radius}m).`
+                  );
+                  if (rule.autoLostMode && clientRef.current?.getState() === 'paired') {
+                    void clientRef.current.call('location.config', { lostMode: true }).catch(() => {});
+                  }
+                  if (rule.autoSnapshot && clientRef.current?.getState() === 'paired') {
+                    void clientRef.current.call('camera.snapshot', { facing: 'front', quality: 80 }).catch(() => {});
+                  }
+                }
+              }
             }
           }
         } else if (event === 'stream.stopped' && data) {
@@ -1787,7 +2401,61 @@ export const AirLinkProvider: React.FC<{ children: React.ReactNode }> = ({ child
     apkBuilding,
     loadApkStatus,
     buildCompanionApk,
+    auditLogs,
+    clearAuditLogs,
+    automationRules,
+    addAutomationRule,
+    toggleAutomationRule,
+    deleteAutomationRule,
+    scheduledTasks,
+    updateScheduledTask,
+    webNotifyEnabled,
+    setWebNotifyEnabled,
+    soundChimeEnabled,
+    setSoundChimeEnabled,
+    requestWebNotifyPermission,
+    testRuleAlert,
+    relayHealth,
+    relayHealthBusy,
+    keepAliveEnabled,
+    setKeepAliveEnabled,
+    checkRelayHealth,
+    wakeAndReconnectRelay,
+    hasSessionPin: Boolean(sessionPin),
+    isSessionLocked,
+    idleLockMinutes,
+    setSessionPinConfig,
+    lockSessionNow,
+    unlockSession,
+    touchSessionActivity,
+    sentWhatsAppReplies,
+    recordWhatsAppSentReply,
+    clearWhatsAppSentReplies,
+    activeWhatsAppCall,
   };
+
+  // Scheduled periodic task runner when device is attached
+  useEffect(() => {
+    if (connState !== 'paired') return;
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      setScheduledTasks((prev) => {
+        let changed = false;
+        const next = prev.map((task) => {
+          if (!task.enabled) return task;
+          if (now - (task.lastRunAt ?? 0) < task.intervalSec * 1000) return task;
+          changed = true;
+          if (task.kind === 'refresh_telemetry') void refreshTelemetry();
+          if (task.kind === 'gps_ping') void captureLocation(false);
+          if (task.kind === 'sync_messages') void loadNotifications();
+          if (task.kind === 'sync_calls') void loadCallLogs(200, true);
+          return { ...task, lastRunAt: now };
+        });
+        return changed ? next : prev;
+      });
+    }, 10_000);
+    return () => window.clearInterval(id);
+  }, [connState, captureLocation, loadCallLogs, loadNotifications, refreshTelemetry]);
 
   return <AirLinkContext.Provider value={value}>{children}</AirLinkContext.Provider>;
 };

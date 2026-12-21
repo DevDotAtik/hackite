@@ -22,7 +22,10 @@ import {
   MessageSquare,
   Mic,
   Monitor,
+  Music,
+  Pause,
   Phone,
+  Play,
   QrCode,
   Radio,
   RefreshCw,
@@ -31,6 +34,8 @@ import {
   ShieldAlert,
   ShieldCheck,
   Signal,
+  SkipBack,
+  SkipForward,
   Sliders,
   Sun,
   Terminal,
@@ -48,6 +53,7 @@ import type {
   DeviceLocationPoint,
   DeviceNotification,
   DeviceTelemetry,
+  MediaSessionState,
   PhoneSettingsState,
   SavedDeviceSummary,
 } from '@/lib/deviceLink/protocol';
@@ -60,10 +66,12 @@ export type OverviewSectionTarget =
   | 'media'
   | 'terminal'
   | 'messages'
+  | 'whatsapp'
   | 'calllogs'
   | 'contacts'
   | 'clipboard'
   | 'files'
+  | 'gallery'
   | 'apps'
   | 'sensors'
   | 'phone-settings'
@@ -172,6 +180,11 @@ export const AirLinkOverviewPanel: React.FC<AirLinkOverviewPanelProps> = ({
     client,
     connState,
     device,
+    attachedDeviceId,
+    selectedDeviceId,
+    savedDevices,
+    attachSavedDevice,
+    detachDevice,
     pingMs,
     telemetryBusy,
     notifications,
@@ -194,6 +207,7 @@ export const AirLinkOverviewPanel: React.FC<AirLinkOverviewPanelProps> = ({
 
   const isAttached = connState === 'paired';
   const [feedTab, setFeedTab] = useState<'messages' | 'activity' | 'clipboard'>('messages');
+  const [studioView, setStudioView] = useState<'single' | 'multi'>('single');
   const [now, setNow] = useState<Date | null>(null);
 
   // Rolling live telemetry samples for Overview charts
@@ -203,6 +217,9 @@ export const AirLinkOverviewPanel: React.FC<AirLinkOverviewPanelProps> = ({
   const [phoneSettings, setPhoneSettings] = useState<PhoneSettingsState | null>(null);
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [mediaSession, setMediaSession] = useState<MediaSessionState | null>(null);
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [displayPosMs, setDisplayPosMs] = useState(0);
 
   // Android Notification Shade state & pointer-drag tracking
   const [shadeOpen, setShadeOpen] = useState(false);
@@ -257,8 +274,66 @@ export const AirLinkOverviewPanel: React.FC<AirLinkOverviewPanelProps> = ({
       void loadHardwareSettings();
     } else {
       setPhoneSettings(null);
+      setMediaSession(null);
     }
   }, [isAttached, loadHardwareSettings]);
+
+  const loadNowPlaying = useCallback(async () => {
+    if (!client || client.getState() !== 'paired') return;
+    try {
+      const res = await client.call<MediaSessionState>('media.now_playing', {}, 8_000);
+      setMediaSession(res);
+      setDisplayPosMs(res?.active?.positionMs ?? 0);
+    } catch {
+      // Silently ignore during background poll
+    }
+  }, [client]);
+
+  useEffect(() => {
+    if (!isAttached) return;
+    void loadNowPlaying();
+    const id = window.setInterval(() => {
+      void loadNowPlaying();
+    }, 5_000);
+    return () => window.clearInterval(id);
+  }, [isAttached, loadNowPlaying]);
+
+  useEffect(() => {
+    const active = mediaSession?.active;
+    if (!active || active.state !== 'playing') return;
+    const id = window.setInterval(() => {
+      setDisplayPosMs((prev) =>
+        active.durationMs > 0 ? Math.min(active.durationMs, prev + 1000) : prev + 1000
+      );
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [mediaSession?.active]);
+
+  const sendMediaControl = async (
+    action: 'play' | 'pause' | 'toggle' | 'next' | 'previous' | 'stop' | 'seek' | 'volume',
+    extra?: { positionMs?: number; volume?: number }
+  ) => {
+    if (!client || !isAttached) return;
+    setMediaBusy(true);
+    try {
+      const res = await client.call<MediaSessionState>(
+        'media.control',
+        {
+          action,
+          packageName: mediaSession?.active?.packageName,
+          positionMs: extra?.positionMs,
+          volume: extra?.volume,
+        },
+        10_000
+      );
+      setMediaSession(res);
+      setDisplayPosMs(res?.active?.positionMs ?? 0);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Media control failed');
+    } finally {
+      setMediaBusy(false);
+    }
+  };
 
   const applySetting = async (key: string, payload: Record<string, unknown>) => {
     if (!client || !isAttached) return;
@@ -276,11 +351,35 @@ export const AirLinkOverviewPanel: React.FC<AirLinkOverviewPanelProps> = ({
 
   const mergedNotifications = useMemo<ShadeNotification[]>(() => {
     const map = new Map<string, ShadeNotification>();
+    const toSig = (item: DeviceNotification) => {
+      const pkg = (item.packageName || item.appName || '').toLowerCase().trim();
+      const chat = (item.conversationTitle || item.title || '').trim();
+      const last =
+        item.messages && item.messages.length > 0
+          ? item.messages[item.messages.length - 1]
+          : null;
+      const body = last
+        ? `${last.sender}:${last.text}`
+        : (item.bigText || item.text || '').trim();
+      return `${pkg}::${chat}::${body}`;
+    };
     for (const item of messagesHistory) {
-      map.set(`${item.key}::${item.postedAt}`, { ...item, isLive: false });
+      if (item.category === 'transport' || item.category === 'progress') continue;
+      const sig = toSig(item);
+      const prev = map.get(sig);
+      if (!prev || item.postedAt >= prev.postedAt) {
+        map.set(sig, { ...item, isLive: false });
+      }
     }
     for (const item of notifications) {
-      map.set(`${item.key}::${item.postedAt}`, { ...item, isLive: true });
+      if (item.category === 'transport' || item.category === 'progress') continue;
+      const sig = toSig(item);
+      const prev = map.get(sig);
+      if (!prev || item.postedAt >= prev.postedAt) {
+        map.set(sig, { ...item, isLive: true });
+      } else {
+        map.set(sig, { ...prev, isLive: true });
+      }
     }
     return Array.from(map.values()).sort((a, b) => b.postedAt - a.postedAt);
   }, [messagesHistory, notifications]);
@@ -1301,6 +1400,67 @@ export const AirLinkOverviewPanel: React.FC<AirLinkOverviewPanelProps> = ({
                           : `Notifications (${messageCount})`}
                       </div>
                     </button>
+
+                    {/* Compact Now Playing Mini Pill inside Android Screen */}
+                    {mediaSession?.active && (
+                      <div className="w-full rounded-2xl border border-[#45D6FF]/35 bg-[#0D131D]/95 px-3 py-1.5 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {mediaSession.active.artworkBase64 ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={`data:image/jpeg;base64,${mediaSession.active.artworkBase64}`}
+                              alt=""
+                              className="w-7 h-7 rounded-md object-cover shrink-0"
+                            />
+                          ) : (
+                            <div className="w-7 h-7 rounded-md bg-[#45D6FF]/15 flex items-center justify-center shrink-0">
+                              <Music className="w-3.5 h-3.5 text-[#45D6FF]" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-[10px] font-mono text-[#E8EDF4] truncate">
+                              {mediaSession.active.title || mediaSession.active.appName}
+                            </div>
+                            <div className="text-[9px] font-mono text-[#8C96A6] truncate">
+                              {mediaSession.active.artist || mediaSession.active.appName}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={mediaBusy}
+                            onClick={() => void sendMediaControl('previous')}
+                            className="p-1 text-[#CBD5E1] hover:text-white cursor-pointer"
+                            title="Previous"
+                          >
+                            <SkipBack className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={mediaBusy}
+                            onClick={() => void sendMediaControl('toggle')}
+                            className="p-1.5 rounded-full bg-[#34D399] text-[#07080B] cursor-pointer"
+                            title={mediaSession.active.state === 'playing' ? 'Pause' : 'Play'}
+                          >
+                            {mediaSession.active.state === 'playing' ? (
+                              <Pause className="w-3 h-3" />
+                            ) : (
+                              <Play className="w-3 h-3" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={mediaBusy}
+                            onClick={() => void sendMediaControl('next')}
+                            className="p-1 text-[#CBD5E1] hover:text-white cursor-pointer"
+                            title="Next"
+                          >
+                            <SkipForward className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Android 4x3 App Launcher Grid */}
@@ -1388,6 +1548,127 @@ export const AirLinkOverviewPanel: React.FC<AirLinkOverviewPanelProps> = ({
 
         {/* RIGHT COLUMN: FULL-WIDTH ANALYTICS STUDIO (Desktop/Tablet only) */}
         <div className="hidden md:block space-y-4 min-w-0 w-full">
+          {/* Multi-Device Split View Switcher */}
+          {savedDevices.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#222B38] bg-[#11151C] px-3.5 py-2">
+              <div className="inline-flex items-center gap-1 p-0.5 rounded-lg border border-[#222B38] bg-[#0D1015] text-[11px] font-mono">
+                <button
+                  type="button"
+                  onClick={() => setStudioView('single')}
+                  className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                    studioView === 'single'
+                      ? 'bg-[#34D399]/15 text-[#34D399]'
+                      : 'text-[#8C96A6] hover:text-[#E8EDF4]'
+                  }`}
+                >
+                  Studio Analytics
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStudioView('multi')}
+                  className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                    studioView === 'multi'
+                      ? 'bg-[#45D6FF]/15 text-[#45D6FF]'
+                      : 'text-[#8C96A6] hover:text-[#E8EDF4]'
+                  }`}
+                >
+                  Multi-Device ({savedDevices.length})
+                </button>
+              </div>
+              <div className="text-[10px] font-mono text-[#8C96A6]">
+                {savedDevices.filter((d) => d.online).length}/{savedDevices.length} online
+              </div>
+            </div>
+          )}
+
+          {studioView === 'multi' && savedDevices.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-3.5">
+              {savedDevices.map((sd) => {
+                const attached = isAttached && attachedDeviceId === sd.deviceId;
+                const selected = (attachedDeviceId || selectedDeviceId) === sd.deviceId;
+                const sdTelemetry = attached && effectiveTelemetry ? effectiveTelemetry : sd.lastTelemetry;
+                const bat = sdTelemetry?.batteryLevel ?? null;
+                const sdScreen = attached ? isScreenActive : Boolean(sd.online && sd.lastScreenOn);
+                return (
+                  <div
+                    key={sd.deviceId}
+                    className={`rounded-xl border p-4 space-y-3 bg-[#11151C] ${
+                      attached
+                        ? 'border-[#34D399]/60'
+                        : selected
+                          ? 'border-[#45D6FF]/45'
+                          : 'border-[#222B38]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-[#E8EDF4] truncate">
+                          {sd.alias || sd.name || `${sd.manufacturer} ${sd.model}`}
+                        </div>
+                        <div className="text-[10px] font-mono text-[#8C96A6] truncate">
+                          {sd.manufacturer} {sd.model} · Android {sd.androidVersion}
+                        </div>
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-mono rounded-full border shrink-0 ${
+                          !sd.online
+                            ? 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
+                            : sdScreen
+                              ? 'border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]'
+                              : 'border-[#45D6FF]/40 bg-[#45D6FF]/10 text-[#45D6FF]'
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            !sd.online ? 'bg-[#8C96A6]/40' : sdScreen ? 'bg-[#4ADE80]' : 'bg-[#45D6FF]'
+                          }`}
+                        />
+                        {!sd.online ? 'OFFLINE' : sdScreen ? 'ACTIVE' : 'IDLE'}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1 text-[10px] font-mono">
+                      <div className="flex items-center justify-between text-[#8C96A6]">
+                        <span>{sdTelemetry?.currentApp?.appName || sdTelemetry?.networkType || 'Telemetry'}</span>
+                        <span className="text-[#E8EDF4] tabular-nums">{bat !== null ? `${bat}%` : '--'}</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-[#07080B] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#34D399]"
+                          style={{ width: `${bat !== null ? Math.min(100, Math.max(0, bat)) : 0}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-1 text-[10px] font-mono">
+                      <span className="text-[#8C96A6] truncate">
+                        Seen {formatLastSeen(sd.lastActiveAt || sd.lastSeenAt)}
+                      </span>
+                      {attached ? (
+                        <button
+                          type="button"
+                          onClick={() => detachDevice()}
+                          className="px-2.5 py-1 rounded border border-[#222B38] bg-[#0D1015] text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer"
+                        >
+                          Detach
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!sd.online}
+                          onClick={() => void attachSavedDevice(sd.deviceId)}
+                          className="px-2.5 py-1 rounded bg-[#34D399] text-[#07080B] font-semibold disabled:opacity-40 cursor-pointer"
+                        >
+                          {sd.online ? 'Attach' : 'Offline'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {/* ROW 1: 4 Telemetry Vitals Cards with Radial Gauge & Segmented Bars */}
           <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-3.5">
             {/* Battery Radial Arc Gauge Card */}
@@ -1680,6 +1961,174 @@ export const AirLinkOverviewPanel: React.FC<AirLinkOverviewPanelProps> = ({
                 )}
               </div>
             </div>
+          </div>
+
+          {/* NOW PLAYING & MEDIA TRANSPORT CARD */}
+          <div className="rounded-xl border border-[#222B38] bg-[#11151C] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Music className="w-4 h-4 text-[#45D6FF]" />
+                <span className="text-xs font-mono uppercase tracking-wider text-[#E8EDF4]">
+                  Now Playing &amp; Media Controls
+                </span>
+                {mediaSession?.active && (
+                  <span
+                    className={`px-1.5 py-0.5 text-[9px] font-mono rounded border ${
+                      mediaSession.active.state === 'playing'
+                        ? 'border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]'
+                        : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
+                    }`}
+                  >
+                    {mediaSession.active.state.toUpperCase()} · {mediaSession.active.appName}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('gallery')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-mono rounded border border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399] hover:bg-[#34D399]/20 cursor-pointer"
+                >
+                  <ImageIcon className="w-3 h-3" />
+                  <span>Photo Gallery →</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!isAttached || mediaBusy}
+                  onClick={() => void loadNowPlaying()}
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono rounded border border-[#222B38] bg-[#0D1015] text-[#CBD5E1] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3 h-3 ${mediaBusy ? 'animate-spin' : ''}`} />
+                  <span>Sync</span>
+                </button>
+              </div>
+            </div>
+
+            {!isAttached ? (
+              <div className="p-3 rounded border border-[#222B38] bg-[#0D1015] text-xs font-mono text-[#8C96A6]">
+                Connect device to control Spotify, YouTube, or active media playback.
+              </div>
+            ) : mediaSession && !mediaSession.enabled ? (
+              <div className="p-3 rounded border border-[#F5C451]/40 bg-[#F5C451]/10 text-xs font-mono text-[#F5C451]">
+                {mediaSession.reason || 'Enable Notification Mirroring in the companion app to read Now Playing.'}
+              </div>
+            ) : !mediaSession?.active ? (
+              <div className="p-3 rounded border border-[#222B38] bg-[#0D1015] flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-[#8C96A6]">
+                <span>No active media player on phone right now.</span>
+                {mediaSession && (
+                  <div className="flex items-center gap-2">
+                    <Volume2 className="w-3.5 h-3.5 text-[#45D6FF]" />
+                    <span>Media Vol {mediaSession.mediaVolume}/{mediaSession.mediaMaxVolume}</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={mediaSession.mediaMaxVolume}
+                      value={mediaSession.mediaVolume}
+                      onChange={(e) =>
+                        void sendMediaControl('volume', { volume: Number(e.target.value) })
+                      }
+                      className="w-24 accent-[#45D6FF] cursor-pointer"
+                    />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3 rounded-lg border border-[#222B38] bg-[#0D1015]">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  {mediaSession.active.artworkBase64 ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={`data:image/jpeg;base64,${mediaSession.active.artworkBase64}`}
+                      alt=""
+                      className="w-12 h-12 rounded-md object-cover border border-[#222B38] shrink-0"
+                    />
+                  ) : (
+                    <div className="w-12 h-12 rounded-md bg-[#45D6FF]/15 border border-[#45D6FF]/30 flex items-center justify-center shrink-0">
+                      <Music className="w-5 h-5 text-[#45D6FF]" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="text-xs font-semibold text-[#E8EDF4] truncate">
+                      {mediaSession.active.title || 'Unknown Track'}
+                    </div>
+                    <div className="text-[11px] font-mono text-[#8C96A6] truncate">
+                      {[mediaSession.active.artist, mediaSession.active.album].filter(Boolean).join(' · ') ||
+                        mediaSession.active.appName}
+                    </div>
+                    {mediaSession.active.durationMs > 0 && (
+                      <div className="flex items-center gap-2 text-[10px] font-mono text-[#8C96A6]">
+                        <span className="tabular-nums">{formatDuration(displayPosMs)}</span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={mediaSession.active.durationMs}
+                          value={Math.min(displayPosMs, mediaSession.active.durationMs)}
+                          disabled={!mediaSession.active.canSeek}
+                          onChange={(e) => {
+                            const pos = Number(e.target.value);
+                            setDisplayPosMs(pos);
+                            void sendMediaControl('seek', { positionMs: pos });
+                          }}
+                          className="flex-1 h-1 accent-[#34D399] cursor-pointer"
+                        />
+                        <span className="tabular-nums">{formatDuration(mediaSession.active.durationMs)}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={mediaBusy || !mediaSession.active.canPrevious}
+                      onClick={() => void sendMediaControl('previous')}
+                      className="p-2 rounded border border-[#222B38] bg-[#11151C] text-[#E8EDF4] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
+                      title="Previous Track"
+                    >
+                      <SkipBack className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={mediaBusy}
+                      onClick={() => void sendMediaControl('toggle')}
+                      className="p-2.5 rounded-full bg-[#34D399] text-[#07080B] hover:bg-[#6EE7B7] disabled:opacity-40 cursor-pointer"
+                      title={mediaSession.active.state === 'playing' ? 'Pause' : 'Play'}
+                    >
+                      {mediaSession.active.state === 'playing' ? (
+                        <Pause className="w-4 h-4" />
+                      ) : (
+                        <Play className="w-4 h-4" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={mediaBusy || !mediaSession.active.canNext}
+                      onClick={() => void sendMediaControl('next')}
+                      className="p-2 rounded border border-[#222B38] bg-[#11151C] text-[#E8EDF4] hover:border-[#45D6FF]/50 disabled:opacity-40 cursor-pointer"
+                      title="Next Track"
+                    >
+                      <SkipForward className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#8C96A6]">
+                    <Volume2 className="w-3.5 h-3.5 text-[#45D6FF]" />
+                    <input
+                      type="range"
+                      min={0}
+                      max={mediaSession.mediaMaxVolume}
+                      value={mediaSession.mediaVolume}
+                      onChange={(e) =>
+                        void sendMediaControl('volume', { volume: Number(e.target.value) })
+                      }
+                      className="w-20 accent-[#45D6FF] cursor-pointer"
+                      title={`Media Volume ${mediaSession.mediaVolume}/${mediaSession.mediaMaxVolume}`}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* ROW 3: LIVE HARDWARE SLIDERS + QUICK CLIPBOARD & CAPTURES */}

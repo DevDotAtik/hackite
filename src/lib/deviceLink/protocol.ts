@@ -14,6 +14,7 @@ export type RpcMethod =
   | 'files.read_chunk'
   | 'files.write_chunk'
   | 'files.open_system_ui'
+  | 'files.open_on_phone'
   | 'clipboard.get'
   | 'clipboard.refresh'
   | 'clipboard.set'
@@ -70,7 +71,14 @@ export type RpcMethod =
   | 'wifi.open_panel'
   | 'bluetooth.scan'
   | 'bluetooth.open_panel'
-  | 'sensors.read';
+  | 'sensors.read'
+  | 'whatsapp.open_chat'
+  | 'whatsapp.share_file'
+  | 'whatsapp.media_roots'
+  | 'media.now_playing'
+  | 'media.control'
+  | 'gallery.list'
+  | 'gallery.delete';
 
 export type DeviceEventName =
   | 'telemetry.update'
@@ -656,3 +664,152 @@ export type RelayOutboundMessage =
   | RpcRequestEnvelope
   | RpcResponseEnvelope
   | DeviceEventEnvelope;
+
+export interface AuditLogEntry {
+  id: string;
+  ts: number;
+  method: RpcMethod;
+  deviceId: string | null;
+  summary: string;
+  ok: boolean;
+  error?: string;
+}
+
+export type AutomationRuleKind =
+  | 'battery_below'
+  | 'geofence_leave'
+  | 'priority_message'
+  | 'device_offline'
+  | 'whatsapp_auto_reply';
+
+export interface AutomationRule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  kind: AutomationRuleKind;
+  batteryThreshold?: number;
+  geofenceLat?: number;
+  geofenceLng?: number;
+  geofenceRadiusMeters?: number;
+  autoLostMode?: boolean;
+  autoSnapshot?: boolean;
+  matchQuery?: string;
+  autoReplyText?: string;
+  onlyWhenScreenOff?: boolean;
+  playChime: boolean;
+  webNotify: boolean;
+  lastTriggeredAt?: number;
+}
+
+export type ScheduledTaskKind =
+  | 'gps_ping'
+  | 'sync_messages'
+  | 'sync_calls'
+  | 'refresh_telemetry';
+
+export interface ScheduledTaskConfig {
+  id: string;
+  label: string;
+  kind: ScheduledTaskKind;
+  enabled: boolean;
+  intervalSec: number;
+  lastRunAt?: number;
+}
+
+export interface RelayHealthSnapshot {
+  url: string;
+  ok: boolean;
+  latencyMs: number;
+  statusText: string;
+  relayVersion?: string;
+  mongoConnected?: boolean;
+  persistentOnline?: number;
+  checkedAt: number;
+}
+
+export interface WhatsAppSentMessage {
+  id: string;
+  chatKey: string;
+  chatTitle: string;
+  text: string;
+  ts: number;
+}
+
+export interface WhatsAppMediaRootsResult {
+  installedPackage: string;
+  basePath: string;
+  paths: {
+    statuses: string;
+    images: string;
+    video: string;
+    voice: string;
+    audio: string;
+    documents: string;
+  };
+  counts: {
+    statuses: number;
+    images: number;
+    video: number;
+    voice: number;
+    audio: number;
+    documents: number;
+  };
+}
+
+export interface MediaSessionItem {
+  packageName: string;
+  appName: string;
+  state: 'playing' | 'paused' | 'buffering' | 'stopped' | 'none';
+  title: string;
+  artist: string;
+  album: string;
+  durationMs: number;
+  positionMs: number;
+  canPlay: boolean;
+  canPause: boolean;
+  canNext: boolean;
+  canPrevious: boolean;
+  canSeek: boolean;
+  artworkBase64?: string;
+}
+
+export interface MediaSessionState {
+  supported: boolean;
+  enabled: boolean;
+  reason?: string;
+  mediaVolume: number;
+  mediaMaxVolume: number;
+  active: MediaSessionItem | null;
+  sessions: MediaSessionItem[];
+  ts: number;
+}
+
+export type GalleryCategory = 'all' | 'camera' | 'screenshots' | 'videos' | 'downloads';
+
+export interface GalleryMediaItem {
+  id: number;
+  name: string;
+  path: string;
+  mime: string;
+  isVideo: boolean;
+  size: number;
+  modifiedAt: number;
+  width: number;
+  height: number;
+  durationMs: number;
+  album: string;
+}
+
+export interface GalleryAlbumSummary {
+  name: string;
+  count: number;
+}
+
+export interface GalleryListResult {
+  entries: GalleryMediaItem[];
+  albums: GalleryAlbumSummary[];
+  totalCount: number;
+  offset: number;
+  hasMore: boolean;
+  ts: number;
+}

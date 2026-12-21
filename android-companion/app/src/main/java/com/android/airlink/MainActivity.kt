@@ -1,6 +1,7 @@
 package com.android.airlink
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -98,6 +99,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        try {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.cancelAll()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                nm.deleteNotificationChannel("airlink_bridge")
+                nm.deleteNotificationChannel(AirLinkService.CHANNEL_ID)
+            }
+            stopService(Intent(this, AirLinkService::class.java))
+        } catch (_: Throwable) {
+        }
 
         val prefs = getSharedPreferences(AirLinkService.PREFS_NAME, Context.MODE_PRIVATE)
         val isFirstLaunch = !prefs.getBoolean(PREF_FIRST_LAUNCH_DONE, false)
@@ -237,24 +249,10 @@ private fun WhiteLoadingGate(onUnlocked: () -> Unit) {
 }
 
 private fun connectSavedBridge(context: Context, overrideUrl: String) {
-    if (AirLinkBridgeEngine.isSilentModeReady(context)) {
-        AirLinkBridgeEngine.startSaved(context, overrideUrl)
-        try {
-            context.startService(
-                Intent(context, AirLinkService::class.java).apply {
-                    action = AirLinkService.ACTION_DEMOTE_SILENT
-                }
-            )
-        } catch (_: Throwable) {
-        }
-    } else {
-        val intent = Intent(context, AirLinkService::class.java).apply {
-            action = AirLinkService.ACTION_CONNECT_SAVED
-            if (overrideUrl.isNotBlank()) {
-                putExtra(AirLinkService.EXTRA_RELAY_URL, overrideUrl)
-            }
-        }
-        ContextCompat.startForegroundService(context, intent)
+    AirLinkBridgeEngine.startSaved(context, overrideUrl)
+    try {
+        context.stopService(Intent(context, AirLinkService::class.java))
+    } catch (_: Throwable) {
     }
 }
 
@@ -335,24 +333,10 @@ private fun AirLinkCompanionScreen(
     val startBridgeService: (String, String, String) -> Unit = { rawUrl, roomPin, token ->
         val url = AirLinkBridgeEngine.normalizeRelayUrl(rawUrl)
         prefs.edit().putString("ws_url", url).putString("pin", roomPin).apply()
-        if (AirLinkBridgeEngine.isSilentModeReady(context)) {
-            AirLinkBridgeEngine.startPairing(context, url, roomPin, token)
-            try {
-                context.startService(
-                    Intent(context, AirLinkService::class.java).apply {
-                        action = AirLinkService.ACTION_DEMOTE_SILENT
-                    }
-                )
-            } catch (_: Throwable) {
-            }
-        } else {
-            val intent = Intent(context, AirLinkService::class.java).apply {
-                action = AirLinkService.ACTION_CONNECT
-                putExtra(AirLinkService.EXTRA_RELAY_URL, url)
-                putExtra(AirLinkService.EXTRA_PIN, roomPin)
-                putExtra(AirLinkService.EXTRA_TOKEN, token)
-            }
-            ContextCompat.startForegroundService(context, intent)
+        AirLinkBridgeEngine.startPairing(context, url, roomPin, token)
+        try {
+            context.stopService(Intent(context, AirLinkService::class.java))
+        } catch (_: Throwable) {
         }
     }
 
@@ -470,11 +454,6 @@ private fun AirLinkCompanionScreen(
             req.add(Manifest.permission.READ_SMS)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            req.add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED
         ) {
             req.add(Manifest.permission.NEARBY_WIFI_DEVICES)
@@ -540,14 +519,6 @@ private fun AirLinkCompanionScreen(
     val hasAccessibility = remember(permRefreshTick) { AirLinkAccessibilityService.isEnabled(context) }
     val hasImeEnabled = remember(permRefreshTick) { AirLinkClipboardImeService.isEnabled(context) }
     val hasImeSelected = remember(permRefreshTick) { AirLinkClipboardImeService.isSelected(context) }
-    val hasPostNotif = remember(permRefreshTick) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED
-        } else {
-            true
-        }
-    }
     val hasUnrestrictedBattery = remember(permRefreshTick) {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         pm.isIgnoringBatteryOptimizations(context.packageName)
@@ -582,8 +553,7 @@ private fun AirLinkCompanionScreen(
         uiState.screenProjectionGranted,
         hasOverlay,
         hasUnrestrictedBattery,
-        hasUsageAccess,
-        hasPostNotif
+        hasUsageAccess
     ) {
         listOf(
             hasStorage,
@@ -598,11 +568,10 @@ private fun AirLinkCompanionScreen(
             uiState.screenProjectionGranted,
             hasOverlay,
             hasUnrestrictedBattery,
-            hasUsageAccess,
-            hasPostNotif
+            hasUsageAccess
         ).count { it }
     }
-    val totalPermChecks = 14
+    val totalPermChecks = 13
 
     LaunchedEffect(permRefreshTick, grantAllWizardActive) {
         if (!grantAllWizardActive || pendingWizardStep != null) return@LaunchedEffect
@@ -1148,9 +1117,9 @@ private fun AirLinkCompanionScreen(
 
             Text(
                 text = if (hasNotifListener && hasUnrestrictedBattery) {
-                    "Silent Background Active: hidden from notification shade, Recents, and Background Activity."
+                    "Silent Background Active: zero mobile notifications or background activity alerts."
                 } else {
-                    "Enable Notification Mirroring + Unrestricted Background to run silently without appearing in Background Activity."
+                    "Enable Notification Mirroring + Unrestricted Background to keep the bridge alive with zero notifications."
                 },
                 color = if (hasNotifListener && hasUnrestrictedBattery) Lime else Cyan,
                 fontSize = 11.sp
@@ -1293,11 +1262,7 @@ private fun AirLinkCompanionScreen(
                 title = "Camera Access",
                 granted = hasCamera,
                 onClick = {
-                    val req = mutableListOf(Manifest.permission.CAMERA)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasPostNotif) {
-                        req.add(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                    launchRuntimePermissions(req.toTypedArray())
+                    launchRuntimePermissions(arrayOf(Manifest.permission.CAMERA))
                 }
             )
 
@@ -1451,16 +1416,6 @@ private fun AirLinkCompanionScreen(
                     }
                 }
             )
-
-            if (!hasPostNotif && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                PermissionRow(
-                    title = "Foreground Service Notice",
-                    granted = false,
-                    onClick = {
-                        launchRuntimePermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
-                    }
-                )
-            }
         }
 
         // Event Logs

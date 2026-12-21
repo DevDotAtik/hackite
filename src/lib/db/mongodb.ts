@@ -512,13 +512,29 @@ export async function ingestDeviceEvents(params: {
         }
       }
     } else if (item.event === 'notification.posted') {
-      const postedAt = Number(data.postedAt || ts);
-      const key = String(data.key || qId || `${postedAt}-notif`);
-      await db.collection('messages').updateOne(
-        { deviceId, key, postedAt },
-        { $set: { ...data, deviceId, key, postedAt } },
-        { upsert: true }
-      );
+      const category = String(data.category || '');
+      const ongoing = Boolean(data.ongoing);
+      const canReply = Boolean(data.canReply);
+      if (
+        category !== 'transport' &&
+        category !== 'progress' &&
+        (!ongoing || category === 'call' || canReply)
+      ) {
+        const postedAt = Number(data.postedAt || ts);
+        const key = String(data.key || qId || `${postedAt}-notif`);
+        const msgs = Array.isArray(data.messages) ? (data.messages as Record<string, unknown>[]) : [];
+        const lastMsg = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+        const chatTitle = String(data.conversationTitle || data.title || '').trim();
+        const body = lastMsg
+          ? `${String(lastMsg.sender || '')}:${String(lastMsg.text || '')}`
+          : String(data.bigText || data.text || '').trim();
+        const dedupKey = `${String(data.packageName || '').toLowerCase()}::${chatTitle}::${body}`;
+        await db.collection('messages').updateOne(
+          { deviceId, key, dedupKey },
+          { $set: { ...data, deviceId, key, dedupKey, postedAt } },
+          { upsert: true }
+        );
+      }
     } else if (item.event === 'clipboard.changed' && typeof data.text === 'string' && data.text.trim()) {
       const id = String(qId || `${ts}-clip`);
       await db.collection('clipboard_history').updateOne(

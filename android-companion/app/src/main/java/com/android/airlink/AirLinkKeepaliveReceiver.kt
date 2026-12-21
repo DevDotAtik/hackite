@@ -37,12 +37,7 @@ class AirLinkKeepaliveReceiver : BroadcastReceiver() {
         // Reschedule the next wakeup immediately so the chain continues even across Doze.
         scheduleNext(appCtx)
 
-        val svcIntent = Intent(appCtx, AirLinkService::class.java).apply {
-            action = AirLinkService.ACTION_CONNECT_SAVED
-        }
         try {
-            ContextCompat.startForegroundService(appCtx, svcIntent)
-        } catch (_: Throwable) {
             AirLinkBridgeEngine.connectFromSavedPrefsIfEnabled(appCtx)
         } finally {
             try {

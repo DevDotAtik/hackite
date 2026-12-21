@@ -6,6 +6,7 @@ import {
   ArrowUpDown,
   Download,
   Mail,
+  MessageCircle,
   MessageSquare,
   Phone,
   RefreshCw,
@@ -93,6 +94,20 @@ export const AirLinkContactsPanel: React.FC = () => {
       setSmsNumber(null);
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : 'Failed to send SMS');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleOpenWhatsApp = async (num: string) => {
+    if (!client || connState !== 'paired' || actionBusy) return;
+    setActionBusy(true);
+    setErrorBanner(null);
+    try {
+      await client.call('whatsapp.open_chat', { phone: num });
+      pushToast(`Opened WhatsApp chat for ${num}`, 'success');
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to open WhatsApp');
     } finally {
       setActionBusy(false);
     }
@@ -439,6 +454,15 @@ export const AirLinkContactsPanel: React.FC = () => {
                                 >
                                   <MessageSquare className="w-2.5 h-2.5" />
                                   <span>SMS</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={actionBusy}
+                                  onClick={() => void handleOpenWhatsApp(p.number)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono rounded-[2px] border border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399] hover:bg-[#34D399]/20 disabled:opacity-40 cursor-pointer"
+                                >
+                                  <MessageCircle className="w-2.5 h-2.5" />
+                                  <span>WA</span>
                                 </button>
                               </>
                             )}

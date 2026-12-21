@@ -14,13 +14,6 @@ class AirLinkBootReceiver : BroadcastReceiver() {
         if (!AirLinkBridgeEngine.canAutoConnect(context)) return
 
         AirLinkKeepaliveReceiver.scheduleNext(context.applicationContext)
-        val svcIntent = Intent(context, AirLinkService::class.java).apply {
-            this.action = AirLinkService.ACTION_CONNECT_SAVED
-        }
-        try {
-            ContextCompat.startForegroundService(context, svcIntent)
-        } catch (_: Throwable) {
-            AirLinkBridgeEngine.connectFromSavedPrefsIfEnabled(context.applicationContext)
-        }
+        AirLinkBridgeEngine.connectFromSavedPrefsIfEnabled(context.applicationContext)
     }
 }

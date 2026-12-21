@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   AppWindow,
+  Bell,
   Check,
   CheckCircle2,
   Clipboard,
@@ -16,11 +17,14 @@ import {
   Image as ImageIcon,
   LayoutDashboard,
   Loader2,
+  Lock,
   MapPin,
+  MessageCircle,
   MessageSquare,
   Monitor,
   Pencil,
   Phone,
+  PhoneIncoming,
   Plus,
   QrCode,
   Radio,
@@ -43,10 +47,12 @@ import type {
   StorageRootEntry,
 } from '@/lib/deviceLink/protocol';
 import { AirLinkAppsPanel } from './airlink/AirLinkAppsPanel';
+import { AirLinkAutomationPanel } from './airlink/AirLinkAutomationPanel';
 import { AirLinkCallLogsPanel } from './airlink/AirLinkCallLogsPanel';
 import { AirLinkContactsPanel } from './airlink/AirLinkContactsPanel';
 import { AirLinkDateDeleteControl } from './airlink/AirLinkDateDeleteControl';
 import { AirLinkFileExplorer } from './airlink/AirLinkFileExplorer';
+import { AirLinkGalleryPanel } from './airlink/AirLinkGalleryPanel';
 import { AirLinkLocationPanel } from './airlink/AirLinkLocationPanel';
 import { AirLinkMediaPanel } from './airlink/AirLinkMediaPanel';
 import { AirLinkMessagesPanel } from './airlink/AirLinkMessagesPanel';
@@ -55,6 +61,7 @@ import { AirLinkPhoneSettingsPanel } from './airlink/AirLinkPhoneSettingsPanel';
 import { AirLinkSensorsPanel } from './airlink/AirLinkSensorsPanel';
 import { AirLinkTerminalPanel } from './airlink/AirLinkTerminalPanel';
 import { AirLinkWellbeingPanel } from './airlink/AirLinkWellbeingPanel';
+import { AirLinkWhatsAppPanel } from './airlink/AirLinkWhatsAppPanel';
 import { formatBytes, formatDateTime, formatLastSeen, formatTime } from './airlink/airlinkHelpers';
 
 type SectionId =
@@ -64,13 +71,16 @@ type SectionId =
   | 'media'
   | 'terminal'
   | 'messages'
+  | 'whatsapp'
   | 'calllogs'
   | 'contacts'
   | 'clipboard'
   | 'files'
+  | 'gallery'
   | 'apps'
   | 'sensors'
   | 'phone-settings'
+  | 'automation'
   | 'activity';
 
 export const DeviceLinkPage: React.FC = () => {
@@ -136,9 +146,25 @@ export const DeviceLinkPage: React.FC = () => {
     apkBuilding,
     loadApkStatus,
     buildCompanionApk,
+    automationRules,
+    auditLogs,
+    relayHealth,
+    relayHealthBusy,
+    keepAliveEnabled,
+    setKeepAliveEnabled,
+    checkRelayHealth,
+    wakeAndReconnectRelay,
+    hasSessionPin,
+    isSessionLocked,
+    lockSessionNow,
+    unlockSession,
+    touchSessionActivity,
+    activeWhatsAppCall,
   } = useAirLink();
 
   const [section, setSection] = useState<SectionId>('dashboard');
+  const [pinUnlockInput, setPinUnlockInput] = useState('');
+  const [pinUnlockError, setPinUnlockError] = useState(false);
   const [mediaStartMode, setMediaStartMode] = useState<'screen' | 'camera' | 'audio'>('screen');
   const [quickBusy, setQuickBusy] = useState(false);
   const [editingAliasId, setEditingAliasId] = useState<string | null>(null);
@@ -361,6 +387,7 @@ export const DeviceLinkPage: React.FC = () => {
         { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
         { id: 'media', label: 'Media & Audio', icon: Monitor, badge: screenshots.length + voiceRecordings.length || undefined },
         { id: 'files', label: 'File Explorer', icon: HardDrive },
+        { id: 'gallery', label: 'Gallery', icon: ImageIcon },
         { id: 'terminal', label: 'Terminal & SSH', icon: Terminal, badge: commandLogs.length || undefined },
       ],
     },
@@ -368,6 +395,15 @@ export const DeviceLinkPage: React.FC = () => {
       group: 'Data & Comms',
       items: [
         { id: 'messages', label: 'Messages', icon: MessageSquare, badge: messageCount || undefined },
+        {
+          id: 'whatsapp',
+          label: 'WhatsApp Studio',
+          icon: MessageCircle,
+          badge:
+            notifications.filter(
+              (n) => n.packageName === 'com.whatsapp' || n.packageName === 'com.whatsapp.w4b'
+            ).length || undefined,
+        },
         { id: 'calllogs', label: 'Call Logs', icon: Phone, badge: callLogs.length || undefined },
         { id: 'contacts', label: 'Contacts', icon: Users, badge: contacts.length || undefined },
         { id: 'clipboard', label: 'Clipboard', icon: Clipboard, badge: clipboardLogs.length || undefined },
@@ -381,6 +417,12 @@ export const DeviceLinkPage: React.FC = () => {
         { id: 'apps', label: 'Apps', icon: AppWindow },
         { id: 'sensors', label: 'Radio & Sensors', icon: Radio },
         { id: 'phone-settings', label: 'Phone Settings', icon: Sliders },
+        {
+          id: 'automation',
+          label: 'Automation & Audit',
+          icon: Bell,
+          badge: automationRules.filter((r) => r.enabled).length || auditLogs.length || undefined,
+        },
         { id: 'activity', label: 'Relay & Pairing', icon: Activity, badge: activityLogs.length || undefined },
       ],
     },
@@ -399,7 +441,54 @@ export const DeviceLinkPage: React.FC = () => {
   );
 
   return (
-    <div className="flex-1 w-full min-h-[calc(100dvh-3.5rem)] lg:min-h-0 lg:h-full bg-[#090B0F] overflow-hidden flex flex-col">
+    <div
+      onMouseMove={touchSessionActivity}
+      onKeyDown={touchSessionActivity}
+      className="relative flex-1 w-full min-h-[calc(100dvh-3.5rem)] lg:min-h-0 lg:h-full bg-[#090B0F] overflow-hidden flex flex-col"
+    >
+      {isSessionLocked && (
+        <div className="absolute inset-0 z-50 bg-[#07080B]/95 backdrop-blur-md flex items-center justify-center p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const ok = unlockSession(pinUnlockInput);
+              if (!ok) {
+                setPinUnlockError(true);
+              } else {
+                setPinUnlockError(false);
+                setPinUnlockInput('');
+              }
+            }}
+            className="w-full max-w-xs rounded-xl border border-[#222B38] bg-[#11151C] p-6 space-y-4 text-center font-mono"
+          >
+            <div className="w-11 h-11 mx-auto rounded-full border border-[#F5C451]/40 bg-[#F5C451]/10 flex items-center justify-center text-[#F5C451]">
+              <Lock className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-sm font-semibold text-[#E8EDF4]">AirLink Session Locked</div>
+              <div className="text-[11px] text-[#8C96A6] mt-1">Enter PIN to unlock studio</div>
+            </div>
+            <input
+              type="password"
+              value={pinUnlockInput}
+              onChange={(e) => {
+                setPinUnlockInput(e.target.value);
+                setPinUnlockError(false);
+              }}
+              placeholder="PIN..."
+              autoFocus
+              className="w-full bg-[#07080B] border border-[#222B38] focus:border-[#34D399] rounded-[3px] px-3 py-2 text-center text-sm tracking-[0.3em] text-[#E8EDF4] focus:outline-none"
+            />
+            {pinUnlockError && <div className="text-[11px] text-[#FF8A8A]">Incorrect PIN</div>}
+            <button
+              type="submit"
+              className="w-full py-2 rounded-[3px] bg-[#34D399] text-[#07080B] text-xs font-semibold hover:bg-[#6EE7B7] cursor-pointer"
+            >
+              Unlock
+            </button>
+          </form>
+        </div>
+      )}
       {/* STUDIO HEADER BAR */}
       <header
         className={`border-b border-[#1F2733] bg-[#10141B] px-4 py-3 flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 ${
@@ -480,6 +569,16 @@ export const DeviceLinkPage: React.FC = () => {
             <QrCode className="w-3.5 h-3.5 text-[#34D399]" />
             <span>Pair</span>
           </button>
+          {hasSessionPin && (
+            <button
+              type="button"
+              onClick={lockSessionNow}
+              title="Lock AirLink session"
+              className="p-2 rounded-md border border-[#222B38] bg-[#0D1015] text-[#F5C451] hover:border-[#F5C451]/50 cursor-pointer transition-colors"
+            >
+              <Lock className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -694,6 +793,72 @@ export const DeviceLinkPage: React.FC = () => {
               : 'p-3 sm:p-4 xl:p-5 overflow-y-auto'
           }`}
         >
+          {/* GLOBAL INCOMING WHATSAPP CALL BANNER */}
+          {activeWhatsAppCall && isAttached && (
+            <div className="mx-3 mt-3 md:mx-0 md:mt-0 rounded-[4px] border border-[#4ADE80]/60 bg-[#0D1A14] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-8 h-8 rounded-full bg-[#4ADE80]/20 border border-[#4ADE80]/50 flex items-center justify-center shrink-0">
+                  <PhoneIncoming className="w-4 h-4 text-[#4ADE80] animate-pulse" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-mono font-semibold text-[#4ADE80] truncate">
+                    {activeWhatsAppCall.title || 'WhatsApp Call'}
+                  </div>
+                  <div className="text-[11px] font-mono text-[#E8EDF4] truncate">
+                    {activeWhatsAppCall.text || 'Incoming WhatsApp Call'}
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {(activeWhatsAppCall.actionItems ?? []).map((act) => {
+                  const isDecline = /decline|reject|hang up|end/i.test(act.title);
+                  const isAnswer = /answer|accept/i.test(act.title);
+                  return (
+                    <button
+                      key={act.index}
+                      type="button"
+                      onClick={() => {
+                        if (!client) return;
+                        void client
+                          .call('notifications.action', {
+                            key: activeWhatsAppCall.key,
+                            actionIndex: act.index,
+                          })
+                          .then(() => notify(`WhatsApp call: ${act.title}`, 'ok'))
+                          .catch((err) =>
+                            setErrorBanner(err instanceof Error ? err.message : 'Call action failed')
+                          );
+                      }}
+                      className={`px-2.5 py-1 text-[11px] font-mono rounded-[3px] font-semibold cursor-pointer ${
+                        isDecline
+                          ? 'bg-[#FF5A5A]/20 border border-[#FF5A5A]/60 text-[#FF8A8A] hover:bg-[#FF5A5A]/30'
+                          : isAnswer
+                          ? 'bg-[#4ADE80] text-[#07080B] hover:bg-[#6EE7B7]'
+                          : 'border border-[#222B38] bg-[#11151C] text-[#E8EDF4]'
+                      }`}
+                    >
+                      {act.title}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!client) return;
+                    void client
+                      .call('notifications.open', { key: activeWhatsAppCall.key })
+                      .catch((err) =>
+                        setErrorBanner(err instanceof Error ? err.message : 'Failed to open call')
+                      );
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-[3px] border border-[#45D6FF]/50 bg-[#45D6FF]/15 text-[#45D6FF] cursor-pointer"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  <span>Open</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* SECTION 1: STUDIO OVERVIEW & ANDROID HOME SCREEN */}
           {section === 'dashboard' && (
@@ -738,6 +903,9 @@ export const DeviceLinkPage: React.FC = () => {
 
           {/* SECTION 4: DETAILED MESSAGES & ALERTS */}
           {section === 'messages' && <AirLinkMessagesPanel />}
+
+          {/* SECTION 4A: WHATSAPP STUDIO */}
+          {section === 'whatsapp' && <AirLinkWhatsAppPanel />}
 
           {/* SECTION 4B: CALL LOGS INSPECTOR */}
           {section === 'calllogs' && <AirLinkCallLogsPanel />}
@@ -902,6 +1070,9 @@ export const DeviceLinkPage: React.FC = () => {
             />
           )}
 
+          {/* SECTION 6B: MEDIASTORE PHOTO & VIDEO GALLERY */}
+          {section === 'gallery' && <AirLinkGalleryPanel />}
+
           {/* SECTION 7: APPS LAUNCHER, INSPECTOR & APK INSTALLER */}
           {section === 'apps' && <AirLinkAppsPanel />}
 
@@ -910,6 +1081,9 @@ export const DeviceLinkPage: React.FC = () => {
 
           {/* SECTION 7B: PHONE SETTINGS */}
           {section === 'phone-settings' && <AirLinkPhoneSettingsPanel />}
+
+          {/* SECTION 7C: AUTOMATION, SCHEDULES & SECURITY AUDIT */}
+          {section === 'automation' && <AirLinkAutomationPanel />}
 
           {/* SECTION 8: ACTIVITY TIMELINE, SAVED DEVICES & RELAY/QR PAIRING */}
           {section === 'activity' && (
@@ -1011,6 +1185,57 @@ export const DeviceLinkPage: React.FC = () => {
                     })}
                   </div>
                 )}
+
+                {/* Relay Cold-Start Keep-Alive & HTTP /health Monitor */}
+                <div className="pt-2 border-t border-[#222B38]/60 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[#8C96A6]">HTTP /health:</span>
+                    {relayHealth ? (
+                      <span
+                        className={`px-2 py-0.5 rounded-[2px] border ${
+                          relayHealth.ok
+                            ? 'border-[#4ADE80]/40 bg-[#4ADE80]/10 text-[#4ADE80]'
+                            : 'border-[#FF5A5A]/40 bg-[#FF5A5A]/10 text-[#FF8A8A]'
+                        }`}
+                      >
+                        {relayHealth.statusText} · {relayHealth.latencyMs}ms
+                        {typeof relayHealth.persistentOnline === 'number'
+                          ? ` · ${relayHealth.persistentOnline} online`
+                          : ''}
+                      </span>
+                    ) : (
+                      <span className="text-[#8C96A6]">Not checked</span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={relayHealthBusy}
+                      onClick={() => void checkRelayHealth(wsUrl)}
+                      className="px-2.5 py-1 rounded-[2px] border border-[#222B38] bg-[#0D1015] text-[#E8EDF4] hover:border-[#45D6FF]/50 cursor-pointer"
+                    >
+                      {relayHealthBusy ? 'Checking...' : 'Check /health'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void wakeAndReconnectRelay()}
+                      className="px-2.5 py-1 rounded-[2px] border border-[#45D6FF]/40 bg-[#45D6FF]/10 text-[#45D6FF] cursor-pointer"
+                    >
+                      Wake &amp; Reconnect
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setKeepAliveEnabled(!keepAliveEnabled)}
+                      className={`px-2.5 py-1 rounded-[2px] border cursor-pointer ${
+                        keepAliveEnabled
+                          ? 'border-[#34D399]/50 bg-[#34D399]/15 text-[#34D399]'
+                          : 'border-[#222B38] bg-[#0D1015] text-[#8C96A6]'
+                      }`}
+                    >
+                      Keep-Alive {keepAliveEnabled ? 'ON (4m)' : 'OFF'}
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* Website-Built Auto-Connect APK Builder */}

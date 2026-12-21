@@ -25,14 +25,18 @@ import {
   Info,
   List,
   Loader2,
+  MessageCircle,
   Move,
   Music,
+  PackageCheck,
+  Pause,
   Pencil,
   Play,
   RefreshCw,
   RotateCw,
   Save,
   Search,
+  Share2,
   Square,
   Trash2,
   Upload,
@@ -170,6 +174,21 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
   const [dragOver, setDragOver] = useState(false);
   const [transferStatus, setTransferStatus] = useState<string | null>(null);
+  const shareInputRef = useRef<HTMLInputElement | null>(null);
+
+  type UploadJob = {
+    id: string;
+    file: File;
+    destPath: string;
+    openOnPhone: boolean;
+    offset: number;
+    status: 'queued' | 'uploading' | 'paused' | 'done' | 'error' | 'cancelled';
+    error?: string;
+  };
+  const [uploadQueue, setUploadQueue] = useState<UploadJob[]>([]);
+  const uploadQueueRef = useRef<UploadJob[]>([]);
+  uploadQueueRef.current = uploadQueue;
+  const uploadLoopRunningRef = useRef(false);
 
   // Create folder / file
   const [createMode, setCreateMode] = useState<'folder' | 'file' | null>(null);
@@ -557,47 +576,135 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
     }
   };
 
-  const handleUploadFiles = async (files: FileList | File[] | null) => {
+  const pumpUploadQueue = useCallback(async () => {
+    if (!client || uploadLoopRunningRef.current) return;
+    uploadLoopRunningRef.current = true;
+    const chunkSize = 192 * 1024;
+    let uploadedAny = false;
+    try {
+      while (true) {
+        const nextJob = uploadQueueRef.current.find((j) => j.status === 'queued');
+        if (!nextJob) break;
+
+        setUploadQueue((prev) =>
+          prev.map((j) => (j.id === nextJob.id ? { ...j, status: 'uploading', error: undefined } : j))
+        );
+
+        try {
+          let offset = nextJob.offset;
+          const file = nextJob.file;
+          if (file.size === 0) {
+            await client.call('files.write_chunk', {
+              path: nextJob.destPath,
+              offset: 0,
+              dataBase64: '',
+              truncate: true,
+              finish: true,
+            });
+          } else {
+            while (offset < file.size) {
+              const liveState = uploadQueueRef.current.find((j) => j.id === nextJob.id)?.status;
+              if (liveState === 'paused' || liveState === 'cancelled') break;
+
+              const slice = file.slice(offset, offset + chunkSize);
+              const buf = await slice.arrayBuffer();
+              const nextOffset = offset + slice.size;
+              await client.call('files.write_chunk', {
+                path: nextJob.destPath,
+                offset,
+                dataBase64: arrayBufferToBase64(buf),
+                truncate: offset === 0,
+                finish: nextOffset >= file.size,
+              });
+              offset = nextOffset;
+              setUploadQueue((prev) =>
+                prev.map((j) => (j.id === nextJob.id ? { ...j, offset } : j))
+              );
+            }
+          }
+
+          const postState = uploadQueueRef.current.find((j) => j.id === nextJob.id)?.status;
+          if (postState === 'paused' || postState === 'cancelled') continue;
+
+          setUploadQueue((prev) =>
+            prev.map((j) => (j.id === nextJob.id ? { ...j, status: 'done', offset: file.size } : j))
+          );
+          uploadedAny = true;
+          notify(`Uploaded ${file.name}`, 'ok');
+
+          if (nextJob.openOnPhone) {
+            try {
+              await client.call('files.open_on_phone', { path: nextJob.destPath });
+              notify(`Opened ${file.name} on phone`, 'ok');
+            } catch (err) {
+              setErrorBanner(err instanceof Error ? err.message : `Uploaded, but failed to open ${file.name} on phone`);
+            }
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Upload failed';
+          setUploadQueue((prev) =>
+            prev.map((j) => (j.id === nextJob.id ? { ...j, status: 'error', error: msg } : j))
+          );
+        }
+      }
+      if (uploadedAny) {
+        await loadDirectory(currentPath);
+      }
+    } finally {
+      uploadLoopRunningRef.current = false;
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      if (shareInputRef.current) shareInputRef.current.value = '';
+    }
+  }, [client, currentPath, loadDirectory, notify, setErrorBanner]);
+
+  const handleUploadFiles = (files: FileList | File[] | null, openOnPhone = false) => {
     if (!client || !files || files.length === 0) return;
     setErrorBanner(null);
-    const chunkSize = 192 * 1024;
+    const baseDir = currentPath.replace(/\/+$/, '');
+    const added: UploadJob[] = Array.from(files).map((file, i) => ({
+      id: `${Date.now()}-${i}-${file.name}`,
+      file,
+      destPath: `${baseDir}/${file.name}`,
+      openOnPhone,
+      offset: 0,
+      status: 'queued',
+    }));
+    setUploadQueue((prev) => [...prev, ...added]);
+    window.setTimeout(() => void pumpUploadQueue(), 10);
+  };
+
+  const handleOpenOnPhone = async (entry: DeviceFileEntry) => {
+    if (!client || entry.isDir) return;
+    setErrorBanner(null);
     try {
-      for (const file of Array.from(files)) {
-        const destPath = `${currentPath.replace(/\/+$/, '')}/${file.name}`;
-        let offset = 0;
-        if (file.size === 0) {
-          await client.call('files.write_chunk', {
-            path: destPath,
-            offset: 0,
-            dataBase64: '',
-            truncate: true,
-            finish: true,
-          });
-        } else {
-          while (offset < file.size) {
-            const slice = file.slice(offset, offset + chunkSize);
-            const buf = await slice.arrayBuffer();
-            const b64 = arrayBufferToBase64(buf);
-            const nextOffset = offset + slice.size;
-            await client.call('files.write_chunk', {
-              path: destPath,
-              offset,
-              dataBase64: b64,
-              truncate: offset === 0,
-              finish: nextOffset >= file.size,
-            });
-            offset = nextOffset;
-            setTransferStatus(`Uploading ${file.name} (${Math.round((offset / file.size) * 100)}%)`);
-          }
-        }
-        notify(`Uploaded ${file.name}`, 'ok');
-      }
-      await loadDirectory(currentPath);
+      await client.call('files.open_on_phone', { path: entry.path });
+      notify(`Opened ${entry.name} on phone`, 'ok');
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'File upload failed');
-    } finally {
-      setTransferStatus(null);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      setErrorBanner(err instanceof Error ? err.message : `Failed to open ${entry.name} on phone`);
+    }
+  };
+
+  const handleSendToWhatsApp = async (entry: DeviceFileEntry) => {
+    if (!client || entry.isDir) return;
+    setErrorBanner(null);
+    try {
+      await client.call('whatsapp.share_file', { path: entry.path });
+      notify(`Opened WhatsApp share sheet for ${entry.name}`, 'ok');
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : `Failed to share ${entry.name} to WhatsApp`);
+    }
+  };
+
+  const handleInstallApkFromExplorer = async (entry: DeviceFileEntry) => {
+    if (!client || entry.isDir) return;
+    setErrorBanner(null);
+    try {
+      const res = await client.call<{ ok?: boolean; message?: string }>('apps.install_apk', {
+        path: entry.path,
+      });
+      notify(res?.message || `Opened installer for ${entry.name}`, res?.ok ? 'ok' : 'info');
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : `Failed to install ${entry.name}`);
     }
   };
 
@@ -1078,7 +1185,13 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
             type="file"
             multiple
             className="hidden"
-            onChange={(e) => void handleUploadFiles(e.target.files)}
+            onChange={(e) => handleUploadFiles(e.target.files, false)}
+          />
+          <input
+            ref={shareInputRef}
+            type="file"
+            className="hidden"
+            onChange={(e) => handleUploadFiles(e.target.files, true)}
           />
           <button
             type="button"
@@ -1088,6 +1201,16 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
           >
             <Upload className="w-3.5 h-3.5" />
             <span>Upload</span>
+          </button>
+          <button
+            type="button"
+            disabled={!isAttached}
+            onClick={() => shareInputRef.current?.click()}
+            title="Upload file and open immediately on phone"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-mono rounded-[3px] border border-[#45D6FF]/40 bg-[#45D6FF]/10 text-[#45D6FF] hover:bg-[#45D6FF]/20 disabled:opacity-40 cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span>Share to Phone</span>
           </button>
           <button
             type="button"
@@ -1284,6 +1407,116 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
         </div>
       )}
 
+      {uploadQueue.length > 0 && (
+        <div className="rounded-[3px] border border-[#222B38] bg-[#0D1015] p-2.5 space-y-2 text-[11px] font-mono">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[#E8EDF4] uppercase tracking-wider text-[10px]">
+              Transfer Queue ({uploadQueue.length})
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setUploadQueue((prev) =>
+                  prev.filter((j) => j.status === 'queued' || j.status === 'uploading' || j.status === 'paused')
+                )
+              }
+              className="text-[10px] text-[#8C96A6] hover:text-[#E8EDF4] cursor-pointer"
+            >
+              Clear Finished
+            </button>
+          </div>
+          <div className="space-y-1.5 max-h-40 overflow-y-auto">
+            {uploadQueue.map((job) => {
+              const pct =
+                job.file.size > 0
+                  ? Math.min(100, Math.round((job.offset / job.file.size) * 100))
+                  : job.status === 'done'
+                    ? 100
+                    : 0;
+              return (
+                <div
+                  key={job.id}
+                  className="p-2 rounded-[2px] border border-[#222B38] bg-[#07080B] space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#E8EDF4] truncate">
+                      {job.file.name}
+                      {job.openOnPhone ? ' → Phone' : ''}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[10px] text-[#45D6FF] tabular-nums">
+                        {job.status === 'done'
+                          ? 'Done'
+                          : job.status === 'error'
+                            ? 'Error'
+                            : job.status === 'cancelled'
+                              ? 'Cancelled'
+                              : `${pct}% (${job.status})`}
+                      </span>
+                      {(job.status === 'queued' || job.status === 'uploading') && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setUploadQueue((prev) =>
+                              prev.map((x) => (x.id === job.id ? { ...x, status: 'paused' } : x))
+                            )
+                          }
+                          title="Pause"
+                          className="p-0.5 text-[#F5C451] hover:text-white cursor-pointer"
+                        >
+                          <Pause className="w-3 h-3" />
+                        </button>
+                      )}
+                      {job.status === 'paused' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUploadQueue((prev) =>
+                              prev.map((x) => (x.id === job.id ? { ...x, status: 'queued' } : x))
+                            );
+                            window.setTimeout(() => void pumpUploadQueue(), 10);
+                          }}
+                          title="Resume"
+                          className="p-0.5 text-[#34D399] hover:text-white cursor-pointer"
+                        >
+                          <Play className="w-3 h-3" />
+                        </button>
+                      )}
+                      {(job.status === 'queued' || job.status === 'uploading' || job.status === 'paused') && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setUploadQueue((prev) =>
+                              prev.map((x) => (x.id === job.id ? { ...x, status: 'cancelled' } : x))
+                            )
+                          }
+                          title="Cancel"
+                          className="p-0.5 text-[#FF6B6B] hover:text-white cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="h-1 rounded-full bg-[#11151C] overflow-hidden">
+                    <div
+                      className={`h-full transition-all ${
+                        job.status === 'error'
+                          ? 'bg-[#FF6B6B]'
+                          : job.status === 'done'
+                            ? 'bg-[#4ADE80]'
+                            : 'bg-[#34D399]'
+                      }`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {transferStatus && (
         <div className="px-3 py-2 rounded-[3px] border border-[#45D6FF]/40 bg-[#45D6FF]/10 text-xs font-mono text-[#45D6FF] flex items-center gap-2">
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1354,6 +1587,36 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                 <div className="flex items-center justify-between text-[10px] font-mono text-[#8C96A6]">
                   <span>{entry.isDir ? 'Folder' : formatBytes(entry.size)}</span>
                   <div className="inline-flex items-center gap-1">
+                    {!entry.isDir && getExt(entry.name) === 'apk' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleInstallApkFromExplorer(entry)}
+                        title="Install APK on phone"
+                        className="p-0.5 text-[#34D399] hover:text-white cursor-pointer"
+                      >
+                        <PackageCheck className="w-3 h-3" />
+                      </button>
+                    )}
+                    {!entry.isDir && (
+                      <button
+                        type="button"
+                        onClick={() => void handleSendToWhatsApp(entry)}
+                        title="Send to WhatsApp"
+                        className="p-0.5 text-[#34D399] hover:text-white cursor-pointer"
+                      >
+                        <MessageCircle className="w-3 h-3" />
+                      </button>
+                    )}
+                    {!entry.isDir && (
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenOnPhone(entry)}
+                        title="Open on phone"
+                        className="p-0.5 text-[#45D6FF] hover:text-white cursor-pointer"
+                      >
+                        <Share2 className="w-3 h-3" />
+                      </button>
+                    )}
                     {!entry.isDir && (
                       <button
                         type="button"
@@ -1461,6 +1724,36 @@ export const AirLinkFileExplorer: React.FC<AirLinkFileExplorerProps> = ({
                             className="p-1 rounded-[2px] border border-[#222B38] bg-[#0D1015] text-[#45D6FF] cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {!entry.isDir && getExt(entry.name) === 'apk' && (
+                          <button
+                            type="button"
+                            onClick={() => void handleInstallApkFromExplorer(entry)}
+                            title="Install APK on phone"
+                            className="p-1 rounded-[2px] border border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399] cursor-pointer"
+                          >
+                            <PackageCheck className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {!entry.isDir && (
+                          <button
+                            type="button"
+                            onClick={() => void handleSendToWhatsApp(entry)}
+                            title="Send to WhatsApp"
+                            className="p-1 rounded-[2px] border border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399] cursor-pointer"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {!entry.isDir && (
+                          <button
+                            type="button"
+                            onClick={() => void handleOpenOnPhone(entry)}
+                            title="Open on phone"
+                            className="p-1 rounded-[2px] border border-[#222B38] bg-[#0D1015] text-[#45D6FF] cursor-pointer"
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
                           </button>
                         )}
                         {!entry.isDir && (

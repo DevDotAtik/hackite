@@ -13,6 +13,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 
 class AirLinkNotificationListener : NotificationListenerService() {
 
@@ -22,14 +23,7 @@ class AirLinkNotificationListener : NotificationListenerService() {
         syncActiveNotifications()
         AirLinkState.addLog("Notification listener connected")
         if (AirLinkBridgeEngine.canAutoConnect(applicationContext)) {
-            try {
-                val svc = Intent(applicationContext, AirLinkService::class.java).apply {
-                    action = AirLinkService.ACTION_CONNECT_SAVED
-                }
-                androidx.core.content.ContextCompat.startForegroundService(applicationContext, svc)
-            } catch (_: Throwable) {
-                AirLinkBridgeEngine.connectFromSavedPrefsIfEnabled(applicationContext)
-            }
+            AirLinkBridgeEngine.connectFromSavedPrefsIfEnabled(applicationContext)
         }
     }
 
@@ -43,16 +37,62 @@ class AirLinkNotificationListener : NotificationListenerService() {
         }
     }
 
+    private val lastKeySignatures = ConcurrentHashMap<String, String>()
+    private val lastContentEmitAt = ConcurrentHashMap<String, Long>()
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null || sbn.packageName == packageName) return
         val json = toJson(sbn) ?: return
         AirLinkState.recentNotifications[sbn.key] = json
+
+        val category = json.optString("category", "")
+        val ongoing = json.optBoolean("ongoing", false) || sbn.isOngoing
+        val canReply = json.optBoolean("canReply", false)
+        // Skip noisy media transport/progress/persistent service ticks (Now Playing handles media sessions)
+        if (category == Notification.CATEGORY_TRANSPORT ||
+            category == Notification.CATEGORY_PROGRESS ||
+            (ongoing && category != Notification.CATEGORY_CALL && !canReply)
+        ) {
+            return
+        }
+
+        val sig = buildDedupSignature(json)
+        val prevKeySig = lastKeySignatures[sbn.key]
+        if (prevKeySig == sig) {
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        val prevContentTs = lastContentEmitAt[sig] ?: 0L
+        if (now - prevContentTs < 120_000L) {
+            return
+        }
+
+        lastKeySignatures[sbn.key] = sig
+        lastContentEmitAt[sig] = now
+        if (lastKeySignatures.size > 400) lastKeySignatures.clear()
+        if (lastContentEmitAt.size > 400) lastContentEmitAt.clear()
+
         AirLinkState.notificationEventSink?.invoke("notification.posted", json)
+    }
+
+    private fun buildDedupSignature(json: JSONObject): String {
+        val pkg = json.optString("packageName", "").lowercase()
+        val title = json.optString("conversationTitle", "").ifBlank { json.optString("title", "") }.trim()
+        val msgs = json.optJSONArray("messages")
+        val lastMsgPart = if (msgs != null && msgs.length() > 0) {
+            val m = msgs.optJSONObject(msgs.length() - 1)
+            "${m?.optString("sender", "").orEmpty()}:${m?.optString("text", "").orEmpty()}:${m?.optLong("ts", 0L) ?: 0L}"
+        } else {
+            json.optString("bigText", "").ifBlank { json.optString("text", "") }.trim()
+        }
+        return "$pkg|$title|$lastMsgPart"
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         if (sbn == null || sbn.packageName == packageName) return
         AirLinkState.recentNotifications.remove(sbn.key)
+        lastKeySignatures.remove(sbn.key)
         val payload = JSONObject().put("key", sbn.key)
         AirLinkState.notificationEventSink?.invoke("notification.removed", payload)
     }

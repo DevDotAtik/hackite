@@ -17,6 +17,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.ContentUris
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -31,8 +32,12 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.media.AudioManager
 import android.media.ExifInterface
+import android.media.MediaMetadata
 import android.media.MediaMetadataRetriever
 import android.media.ThumbnailUtils
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -53,6 +58,7 @@ import android.os.VibratorManager
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.provider.Telephony
@@ -1248,6 +1254,177 @@ object FileController {
             "System DocumentsUI file manager is unavailable on this device" +
                 (lastError?.message?.let { ": $it" } ?: "")
         )
+    }
+
+    fun openOnPhone(context: Context, rawPath: String): JSONObject {
+        val file = File(rawPath.trim())
+        if (!file.exists()) {
+            throw IllegalArgumentException("File not found: $rawPath")
+        }
+        val ext = file.extension.lowercase()
+        val mime = if (ext.isNotEmpty()) {
+            MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+        } else {
+            "*/*"
+        }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(viewIntent)
+        return JSONObject()
+            .put("opened", true)
+            .put("path", file.absolutePath)
+            .put("mime", mime)
+    }
+}
+
+object WhatsAppController {
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    fun resolvePackage(context: Context, preferBusiness: Boolean = false): String {
+        val pm = context.packageManager
+        val order = if (preferBusiness) {
+            listOf("com.whatsapp.w4b", "com.whatsapp")
+        } else {
+            listOf("com.whatsapp", "com.whatsapp.w4b")
+        }
+        for (pkg in order) {
+            try {
+                pm.getPackageInfo(pkg, 0)
+                return pkg
+            } catch (_: Throwable) {
+            }
+        }
+        throw IllegalStateException("WhatsApp or WhatsApp Business is not installed on this device")
+    }
+
+    fun openChat(
+        context: Context,
+        rawPhone: String,
+        message: String = "",
+        preferBusiness: Boolean = false,
+        autoSend: Boolean = false
+    ): JSONObject {
+        val digits = rawPhone.replace(Regex("[^0-9+]"), "").trimStart('+')
+        if (digits.isEmpty()) {
+            throw IllegalArgumentException("Valid phone number with digits is required")
+        }
+        val pkg = resolvePackage(context, preferBusiness)
+        val uriBuilder = Uri.parse("https://api.whatsapp.com/send").buildUpon()
+            .appendQueryParameter("phone", digits)
+        if (message.isNotBlank()) {
+            uriBuilder.appendQueryParameter("text", message)
+        }
+        val intent = Intent(Intent.ACTION_VIEW, uriBuilder.build()).apply {
+            setPackage(pkg)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+
+        var autoSendScheduled = false
+        if (autoSend && AirLinkAccessibilityService.instance != null) {
+            autoSendScheduled = true
+            mainHandler.postDelayed({
+                val svc = AirLinkAccessibilityService.instance ?: return@postDelayed
+                if (!svc.clickWhatsAppSendButton()) {
+                    mainHandler.postDelayed({
+                        AirLinkAccessibilityService.instance?.clickWhatsAppSendButton()
+                    }, 900L)
+                }
+            }, 1500L)
+        }
+
+        return JSONObject()
+            .put("opened", true)
+            .put("packageName", pkg)
+            .put("phone", digits)
+            .put("autoSendScheduled", autoSendScheduled)
+    }
+
+    fun shareFile(
+        context: Context,
+        rawPath: String,
+        caption: String = "",
+        preferBusiness: Boolean = false
+    ): JSONObject {
+        val file = File(rawPath.trim())
+        if (!file.exists() || !file.isFile) {
+            throw IllegalArgumentException("File not found: $rawPath")
+        }
+        val pkg = resolvePackage(context, preferBusiness)
+        val ext = file.extension.lowercase()
+        val mime = if (ext.isNotEmpty()) {
+            MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+        } else {
+            "*/*"
+        }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            if (caption.isNotBlank()) {
+                putExtra(Intent.EXTRA_TEXT, caption)
+            }
+            setPackage(pkg)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        return JSONObject()
+            .put("shared", true)
+            .put("packageName", pkg)
+            .put("path", file.absolutePath)
+            .put("mime", mime)
+    }
+
+    fun probeMediaRoots(context: Context): JSONObject {
+        val extRoot = Environment.getExternalStorageDirectory()?.absolutePath ?: "/sdcard"
+        val candidateBases = listOf(
+            "$extRoot/Android/media/com.whatsapp/WhatsApp/Media",
+            "$extRoot/Android/media/com.whatsapp.w4b/WhatsApp Business/Media",
+            "$extRoot/WhatsApp/Media",
+            "$extRoot/WhatsApp Business/Media"
+        )
+        var resolvedBase = candidateBases.first()
+        for (base in candidateBases) {
+            val f = File(base)
+            if (f.exists() && f.isDirectory) {
+                resolvedBase = base
+                break
+            }
+        }
+        val categories = mapOf(
+            "statuses" to "$resolvedBase/.Statuses",
+            "images" to "$resolvedBase/WhatsApp Images",
+            "video" to "$resolvedBase/WhatsApp Video",
+            "voice" to "$resolvedBase/WhatsApp Voice Notes",
+            "audio" to "$resolvedBase/WhatsApp Audio",
+            "documents" to "$resolvedBase/WhatsApp Documents"
+        )
+        val pathsJson = JSONObject()
+        val countsJson = JSONObject()
+        for ((k, p) in categories) {
+            pathsJson.put(k, p)
+            val dir = File(p)
+            val cnt = try {
+                if (dir.exists() && dir.isDirectory) dir.list()?.size ?: 0 else 0
+            } catch (_: Throwable) {
+                0
+            }
+            countsJson.put(k, cnt)
+        }
+        val installed = try {
+            resolvePackage(context, false)
+        } catch (_: Throwable) {
+            ""
+        }
+        return JSONObject()
+            .put("installedPackage", installed)
+            .put("basePath", resolvedBase)
+            .put("paths", pathsJson)
+            .put("counts", countsJson)
     }
 }
 
@@ -3156,5 +3333,388 @@ object RadioSensorsController {
         return JSONObject()
             .put("sensors", out)
             .put("ts", System.currentTimeMillis())
+    }
+}
+
+object MediaSessionController {
+
+    private fun listenerComponent(context: Context): ComponentName =
+        ComponentName(context, AirLinkNotificationListener::class.java)
+
+    private fun stateLabel(state: Int?): String = when (state) {
+        PlaybackState.STATE_PLAYING -> "playing"
+        PlaybackState.STATE_PAUSED -> "paused"
+        PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING -> "buffering"
+        PlaybackState.STATE_STOPPED -> "stopped"
+        PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING -> "playing"
+        else -> "none"
+    }
+
+    private fun encodeArtworkBase64(bmp: Bitmap?): String? {
+        if (bmp == null) return null
+        return try {
+            val maxDim = 160
+            val w = bmp.width.coerceAtLeast(1)
+            val h = bmp.height.coerceAtLeast(1)
+            val scale = minOf(1f, maxDim.toFloat() / maxOf(w, h))
+            val scaled = if (scale < 1f) {
+                Bitmap.createScaledBitmap(bmp, (w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1), true)
+            } else {
+                bmp
+            }
+            val baos = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 76, baos)
+            if (scaled !== bmp) scaled.recycle()
+            Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun computePositionMs(ps: PlaybackState?): Long {
+        if (ps == null || ps.position < 0L) return 0L
+        var pos = ps.position
+        if (ps.state == PlaybackState.STATE_PLAYING && ps.lastPositionUpdateTime > 0L) {
+            val elapsed = SystemClock.elapsedRealtime() - ps.lastPositionUpdateTime
+            if (elapsed > 0L) {
+                pos += (elapsed * ps.playbackSpeed).toLong()
+            }
+        }
+        return pos.coerceAtLeast(0L)
+    }
+
+    private fun pickSortedControllers(context: Context): List<MediaController> {
+        val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+        val list = msm.getActiveSessions(listenerComponent(context))
+        return list.sortedByDescending { c ->
+            when (c.playbackState?.state) {
+                PlaybackState.STATE_PLAYING -> 3
+                PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING -> 2
+                PlaybackState.STATE_PAUSED -> 1
+                else -> 0
+            }
+        }
+    }
+
+    fun getState(context: Context): JSONObject {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val mediaVol = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val mediaMax = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+
+        if (!AirLinkNotificationListener.isEnabled(context)) {
+            return JSONObject()
+                .put("supported", true)
+                .put("enabled", false)
+                .put("reason", "Enable Notification Mirroring in AirLink app to read Now Playing media sessions.")
+                .put("mediaVolume", mediaVol)
+                .put("mediaMaxVolume", mediaMax)
+                .put("active", JSONObject.NULL)
+                .put("sessions", JSONArray())
+                .put("ts", System.currentTimeMillis())
+        }
+
+        val controllers = try {
+            pickSortedControllers(context)
+        } catch (t: Throwable) {
+            return JSONObject()
+                .put("supported", true)
+                .put("enabled", false)
+                .put("reason", t.message ?: "Unable to query MediaSessionManager")
+                .put("mediaVolume", mediaVol)
+                .put("mediaMaxVolume", mediaMax)
+                .put("active", JSONObject.NULL)
+                .put("sessions", JSONArray())
+                .put("ts", System.currentTimeMillis())
+        }
+
+        val pm = context.packageManager
+        val sessionsArr = JSONArray()
+        var activeObj: JSONObject? = null
+
+        controllers.forEachIndexed { idx, ctrl ->
+            val pkg = ctrl.packageName.orEmpty()
+            val appName = try {
+                val ai = pm.getApplicationInfo(pkg, 0)
+                pm.getApplicationLabel(ai).toString()
+            } catch (_: Throwable) {
+                pkg
+            }
+            val md = ctrl.metadata
+            val ps = ctrl.playbackState
+            val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE)
+                ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+                ?: ""
+            val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+                ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+                ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
+                ?: ""
+            val album = md?.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty()
+            val durationMs = (md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L).coerceAtLeast(0L)
+            val positionMs = computePositionMs(ps).let { if (durationMs > 0L) it.coerceAtMost(durationMs) else it }
+            val actions = ps?.actions ?: 0L
+
+            val item = JSONObject()
+                .put("packageName", pkg)
+                .put("appName", appName)
+                .put("state", stateLabel(ps?.state))
+                .put("title", title)
+                .put("artist", artist)
+                .put("album", album)
+                .put("durationMs", durationMs)
+                .put("positionMs", positionMs)
+                .put("canPlay", (actions and PlaybackState.ACTION_PLAY) != 0L || (actions and PlaybackState.ACTION_PLAY_PAUSE) != 0L)
+                .put("canPause", (actions and PlaybackState.ACTION_PAUSE) != 0L || (actions and PlaybackState.ACTION_PLAY_PAUSE) != 0L)
+                .put("canNext", (actions and PlaybackState.ACTION_SKIP_TO_NEXT) != 0L)
+                .put("canPrevious", (actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0L)
+                .put("canSeek", (actions and PlaybackState.ACTION_SEEK_TO) != 0L)
+
+            if (idx == 0) {
+                val artBmp = md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                    ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                    ?: md?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+                encodeArtworkBase64(artBmp)?.let { item.put("artworkBase64", it) }
+                activeObj = item
+            }
+            sessionsArr.put(item)
+        }
+
+        return JSONObject()
+            .put("supported", true)
+            .put("enabled", true)
+            .put("mediaVolume", mediaVol)
+            .put("mediaMaxVolume", mediaMax)
+            .put("active", activeObj ?: JSONObject.NULL)
+            .put("sessions", sessionsArr)
+            .put("ts", System.currentTimeMillis())
+    }
+
+    fun control(
+        context: Context,
+        action: String,
+        packageName: String?,
+        positionMs: Long?,
+        volume: Int?
+    ): JSONObject {
+        if (action == "volume" && volume != null) {
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, volume.coerceIn(0, max), 0)
+            return getState(context)
+        }
+
+        if (!AirLinkNotificationListener.isEnabled(context)) {
+            throw IllegalStateException("Enable Notification Mirroring in AirLink app to control phone media playback.")
+        }
+
+        val controllers = pickSortedControllers(context)
+        val target = if (!packageName.isNullOrBlank()) {
+            controllers.firstOrNull { it.packageName == packageName } ?: controllers.firstOrNull()
+        } else {
+            controllers.firstOrNull()
+        } ?: throw IllegalStateException("No active media session found on phone")
+
+        val tc = target.transportControls
+        when (action.lowercase()) {
+            "play" -> tc.play()
+            "pause" -> tc.pause()
+            "toggle" -> {
+                if (target.playbackState?.state == PlaybackState.STATE_PLAYING) tc.pause() else tc.play()
+            }
+            "next" -> tc.skipToNext()
+            "previous", "prev" -> tc.skipToPrevious()
+            "stop" -> tc.stop()
+            "seek" -> tc.seekTo((positionMs ?: 0L).coerceAtLeast(0L))
+            else -> throw IllegalArgumentException("Unsupported media control action: $action")
+        }
+
+        try {
+            Thread.sleep(90L)
+        } catch (_: InterruptedException) {
+        }
+        return getState(context)
+    }
+}
+
+object GalleryController {
+
+    fun list(
+        context: Context,
+        category: String = "all",
+        album: String? = null,
+        query: String? = null,
+        offset: Int = 0,
+        limit: Int = 60
+    ): JSONObject {
+        val safeLimit = limit.coerceIn(1, 150)
+        val safeOffset = offset.coerceAtLeast(0)
+        val cleanQuery = query?.trim()?.lowercase().orEmpty()
+        val cleanAlbum = album?.trim().orEmpty()
+
+        val uri = MediaStore.Files.getContentUri("external")
+        val projection = mutableListOf(
+            MediaStore.Files.FileColumns._ID,
+            MediaStore.Files.FileColumns.DISPLAY_NAME,
+            MediaStore.Files.FileColumns.DATA,
+            MediaStore.Files.FileColumns.MIME_TYPE,
+            MediaStore.Files.FileColumns.SIZE,
+            MediaStore.Files.FileColumns.DATE_MODIFIED,
+            MediaStore.Files.FileColumns.MEDIA_TYPE,
+            MediaStore.Files.FileColumns.WIDTH,
+            MediaStore.Files.FileColumns.HEIGHT,
+            MediaStore.Video.VideoColumns.DURATION,
+            MediaStore.MediaColumns.BUCKET_DISPLAY_NAME
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            projection.add(MediaStore.MediaColumns.RELATIVE_PATH)
+        }
+
+        val selection = "${MediaStore.Files.FileColumns.MEDIA_TYPE}=? OR ${MediaStore.Files.FileColumns.MEDIA_TYPE}=?"
+        val selectionArgs = arrayOf(
+            MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString(),
+            MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toString()
+        )
+        val sortOrder = "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC"
+
+        val albumCounts = LinkedHashMap<String, Int>()
+        val matched = ArrayList<JSONObject>()
+
+        context.contentResolver.query(uri, projection.toTypedArray(), selection, selectionArgs, sortOrder)?.use { cursor ->
+            val idIdx = cursor.getColumnIndex(MediaStore.Files.FileColumns._ID)
+            val nameIdx = cursor.getColumnIndex(MediaStore.Files.FileColumns.DISPLAY_NAME)
+            val dataIdx = cursor.getColumnIndex(MediaStore.Files.FileColumns.DATA)
+            val mimeIdx = cursor.getColumnIndex(MediaStore.Files.FileColumns.MIME_TYPE)
+            val sizeIdx = cursor.getColumnIndex(MediaStore.Files.FileColumns.SIZE)
+            val modIdx = cursor.getColumnIndex(MediaStore.Files.FileColumns.DATE_MODIFIED)
+            val typeIdx = cursor.getColumnIndex(MediaStore.Files.FileColumns.MEDIA_TYPE)
+            val widthIdx = cursor.getColumnIndex(MediaStore.Files.FileColumns.WIDTH)
+            val heightIdx = cursor.getColumnIndex(MediaStore.Files.FileColumns.HEIGHT)
+            val durIdx = cursor.getColumnIndex(MediaStore.Video.VideoColumns.DURATION)
+            val bucketIdx = cursor.getColumnIndex(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
+            val relIdx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
+            } else -1
+
+            while (cursor.moveToNext()) {
+                val mediaId = if (idIdx >= 0) cursor.getLong(idIdx) else continue
+                val path = if (dataIdx >= 0) cursor.getString(dataIdx).orEmpty() else ""
+                val name = if (nameIdx >= 0) cursor.getString(nameIdx).orEmpty() else File(path).name
+                if (path.isBlank() || name.isBlank()) continue
+                val mediaType = if (typeIdx >= 0) cursor.getInt(typeIdx) else 0
+                val isVideo = mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
+                val mime = if (mimeIdx >= 0) cursor.getString(mimeIdx).orEmpty() else ""
+                val size = if (sizeIdx >= 0) cursor.getLong(sizeIdx) else 0L
+                val modifiedSec = if (modIdx >= 0) cursor.getLong(modIdx) else 0L
+                val width = if (widthIdx >= 0) cursor.getInt(widthIdx) else 0
+                val height = if (heightIdx >= 0) cursor.getInt(heightIdx) else 0
+                val durationMs = if (durIdx >= 0 && isVideo) cursor.getLong(durIdx) else 0L
+                val bucketName = (if (bucketIdx >= 0) cursor.getString(bucketIdx).orEmpty() else "").ifBlank { "Other" }
+                val relPath = if (relIdx >= 0) cursor.getString(relIdx).orEmpty() else ""
+
+                albumCounts[bucketName] = (albumCounts[bucketName] ?: 0) + 1
+
+                val lowerPath = path.lowercase()
+                val lowerRel = relPath.lowercase()
+                val lowerBucket = bucketName.lowercase()
+
+                val catOk = when (category.lowercase()) {
+                    "camera" -> lowerRel.contains("dcim/camera") || lowerPath.contains("/dcim/camera") || lowerBucket == "camera"
+                    "screenshots" -> lowerRel.contains("screenshots") || lowerPath.contains("/screenshots") || lowerBucket == "screenshots"
+                    "videos" -> isVideo
+                    "downloads" -> lowerRel.contains("download") || lowerPath.contains("/download/") || lowerBucket == "download" || lowerBucket == "downloads"
+                    else -> true
+                }
+                if (!catOk) continue
+                if (cleanAlbum.isNotEmpty() && !bucketName.equals(cleanAlbum, ignoreCase = true)) continue
+                if (cleanQuery.isNotEmpty() &&
+                    !name.lowercase().contains(cleanQuery) &&
+                    !lowerBucket.contains(cleanQuery) &&
+                    !lowerPath.contains(cleanQuery)
+                ) {
+                    continue
+                }
+
+                matched.add(
+                    JSONObject()
+                        .put("id", mediaId)
+                        .put("name", name)
+                        .put("path", path)
+                        .put("mime", mime.ifBlank { if (isVideo) "video/mp4" else "image/jpeg" })
+                        .put("isVideo", isVideo)
+                        .put("size", size)
+                        .put("modifiedAt", modifiedSec * 1000L)
+                        .put("width", width)
+                        .put("height", height)
+                        .put("durationMs", durationMs)
+                        .put("album", bucketName)
+                )
+            }
+        }
+
+        val total = matched.size
+        val endIdx = (safeOffset + safeLimit).coerceAtMost(total)
+        val pageArr = JSONArray()
+        if (safeOffset < total) {
+            for (i in safeOffset until endIdx) {
+                pageArr.put(matched[i])
+            }
+        }
+
+        val albumsArr = JSONArray()
+        albumCounts.entries
+            .sortedByDescending { it.value }
+            .take(40)
+            .forEach { (albumName, count) ->
+                albumsArr.put(JSONObject().put("name", albumName).put("count", count))
+            }
+
+        return JSONObject()
+            .put("entries", pageArr)
+            .put("albums", albumsArr)
+            .put("totalCount", total)
+            .put("offset", safeOffset)
+            .put("hasMore", endIdx < total)
+            .put("ts", System.currentTimeMillis())
+    }
+
+    fun delete(context: Context, paths: JSONArray?, ids: JSONArray?): JSONObject {
+        var deleted = 0
+        val extUri = MediaStore.Files.getContentUri("external")
+
+        if (paths != null) {
+            for (i in 0 until paths.length()) {
+                val p = paths.optString(i, "").trim()
+                if (p.isEmpty()) continue
+                var ok = false
+                try {
+                    val f = File(p)
+                    if (f.exists() && f.isFile && f.delete()) ok = true
+                } catch (_: Throwable) {
+                }
+                try {
+                    val rows = context.contentResolver.delete(
+                        extUri,
+                        "${MediaStore.MediaColumns.DATA}=?",
+                        arrayOf(p)
+                    )
+                    if (rows > 0) ok = true
+                } catch (_: Throwable) {
+                }
+                if (ok) deleted++
+            }
+        } else if (ids != null) {
+            for (i in 0 until ids.length()) {
+                val id = ids.optLong(i, -1L)
+                if (id <= 0L) continue
+                try {
+                    val itemUri = ContentUris.withAppendedId(extUri, id)
+                    if (context.contentResolver.delete(itemUri, null, null) > 0) {
+                        deleted++
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        }
+
+        return JSONObject().put("deleted", deleted)
     }
 }

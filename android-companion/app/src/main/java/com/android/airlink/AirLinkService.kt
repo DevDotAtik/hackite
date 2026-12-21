@@ -16,8 +16,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 
 /**
- * Fallback foreground service used only when NotificationListenerService is disabled
- * or temporarily while Camera / Screen Mirror capture is actively streaming.
+ * Short-lived foreground service used strictly while Camera, Screen Mirror,
+ * or Microphone streaming/recording is actively running (required by Android 14+).
+ * Normal background bridge operation never starts this service as foreground, so no
+ * mobile notification or active-app alert is shown.
  */
 class AirLinkService : Service() {
 
@@ -26,16 +28,14 @@ class AirLinkService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
+        clearExistingNotifications(deleteSilentChannel = false)
         AirLinkBridgeEngine.ensureInitialized(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null) {
             if (AirLinkBridgeEngine.canAutoConnect(this)) {
-                promoteForeground(includeCamera = false, includeProjection = false, text = "AirLink Bridge active")
                 AirLinkBridgeEngine.connectFromSavedPrefsIfEnabled(this)
-                return START_STICKY
             }
             stopForegroundAndSelf()
             return START_NOT_STICKY
@@ -43,12 +43,8 @@ class AirLinkService : Service() {
 
         when (intent.action) {
             ACTION_DEMOTE_SILENT -> {
-                if (AirLinkBridgeEngine.canAutoConnect(this)) {
-                    // Downgrade back to lightweight dataSync foreground service so Android/OEM does not freeze the socket
-                    promoteForeground(includeCamera = false, includeProjection = false, text = "AirLink Bridge active")
-                    return START_STICKY
-                }
                 stopForegroundAndSelf()
+                clearExistingNotifications(deleteSilentChannel = true)
                 return START_NOT_STICKY
             }
             ACTION_PROMOTE_MEDIA -> {
@@ -56,13 +52,11 @@ class AirLinkService : Service() {
                 val includeProj = intent.getBooleanExtra(EXTRA_MEDIA_PROJECTION, false)
                 val includeMic = intent.getBooleanExtra(EXTRA_MEDIA_MIC, false)
                 val includeLocation = intent.getBooleanExtra(EXTRA_MEDIA_LOCATION, false)
-                val text = intent.getStringExtra(EXTRA_MEDIA_TEXT).orEmpty().ifBlank { "Media stream active" }
                 promoteForeground(
                     includeCamera = includeCamera,
                     includeProjection = includeProj,
                     includeMic = includeMic,
-                    includeLocation = includeLocation,
-                    text = text
+                    includeLocation = includeLocation
                 )
                 AirLinkBridgeEngine.mediaPromoteLatch?.countDown()
                 return START_NOT_STICKY
@@ -71,13 +65,15 @@ class AirLinkService : Service() {
                 val url = intent.getStringExtra(EXTRA_RELAY_URL).orEmpty()
                 val pin = intent.getStringExtra(EXTRA_PIN).orEmpty()
                 val token = intent.getStringExtra(EXTRA_TOKEN).orEmpty()
-                promoteForeground(includeCamera = false, includeProjection = false, text = "AirLink Bridge active")
                 AirLinkBridgeEngine.startPairing(this, url, pin, token)
+                stopForegroundAndSelf()
+                return START_NOT_STICKY
             }
             ACTION_CONNECT_SAVED -> {
                 val url = intent.getStringExtra(EXTRA_RELAY_URL).orEmpty()
-                promoteForeground(includeCamera = false, includeProjection = false, text = "AirLink Bridge active")
                 AirLinkBridgeEngine.startSaved(this, url)
+                stopForegroundAndSelf()
+                return START_NOT_STICKY
             }
             ACTION_FORGET_SAVED -> {
                 AirLinkBridgeEngine.forgetSaved(this)
@@ -91,43 +87,33 @@ class AirLinkService : Service() {
             }
             ACTION_PUSH_CLIPBOARD -> {
                 AirLinkBridgeEngine.pushClipboard(this)
-                if (AirLinkBridgeEngine.isSilentModeReady(this)) {
-                    stopForegroundAndSelf()
-                    return START_NOT_STICKY
-                }
+                stopForegroundAndSelf()
+                return START_NOT_STICKY
             }
             ACTION_PUSH_LOCATION -> {
                 AirLinkBridgeEngine.pushLocationNow(this, "phone_push")
-                if (AirLinkBridgeEngine.isSilentModeReady(this)) {
-                    stopForegroundAndSelf()
-                    return START_NOT_STICKY
-                }
+                stopForegroundAndSelf()
+                return START_NOT_STICKY
             }
         }
-        return START_STICKY
+        stopForegroundAndSelf()
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        foregroundStarted = false
+        lastFgsType = -1
+        try {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        } catch (_: Throwable) {
+        }
+        clearExistingNotifications(deleteSilentChannel = true)
+        super.onDestroy()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         if (AirLinkBridgeEngine.canAutoConnect(this)) {
             AirLinkKeepaliveReceiver.scheduleNext(this, delayMs = 5_000L)
-        }
-        if (AirLinkBridgeEngine.shouldKeepAutoReconnecting() &&
-            AirLinkBridgeEngine.hasSavedCredentials(this)
-        ) {
-            try {
-                val restartIntent = Intent(applicationContext, AirLinkService::class.java).apply {
-                    action = ACTION_CONNECT_SAVED
-                }
-                val pi = PendingIntent.getService(
-                    applicationContext,
-                    102,
-                    restartIntent,
-                    PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
-                )
-                val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                am.set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 1200L, pi)
-            } catch (_: Throwable) {
-            }
         }
         super.onTaskRemoved(rootIntent)
     }
@@ -144,15 +130,39 @@ class AirLinkService : Service() {
         stopSelf()
     }
 
+    private fun clearExistingNotifications(deleteSilentChannel: Boolean) {
+        try {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.cancel(NOTIF_ID)
+            nm.cancelAll()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                try {
+                    nm.deleteNotificationChannel("airlink_bridge")
+                } catch (_: Throwable) {
+                }
+                if (deleteSilentChannel) {
+                    try {
+                        nm.deleteNotificationChannel(CHANNEL_ID)
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "AirLink Background Sync",
+                "System Sync",
                 NotificationManager.IMPORTANCE_MIN
             ).apply {
-                description = "Silent background bridge for AirLink"
+                description = ""
                 setShowBadge(false)
+                setSound(null, null)
+                enableLights(false)
+                enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_SECRET
             }
             val nm = getSystemService(NotificationManager::class.java)
@@ -168,9 +178,9 @@ class AirLinkService : Service() {
         includeCamera: Boolean,
         includeProjection: Boolean,
         includeMic: Boolean = false,
-        includeLocation: Boolean = false,
-        text: String
+        includeLocation: Boolean = false
     ) {
+        createNotificationChannel()
         var fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         } else {
@@ -195,34 +205,30 @@ class AirLinkService : Service() {
         lastFgsType = fgsType
         foregroundStarted = true
 
-        val openAppIntent = Intent(this, MainActivity::class.java)
-        val pi = PendingIntent.getActivity(
-            this,
-            0,
-            openAppIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("AirLink Bridge")
-            .setContentText(text)
+            .setContentTitle("")
+            .setContentText("")
             .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-            .setOngoing(true)
+            .setOngoing(false)
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setLocalOnly(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
-            .setContentIntent(pi)
             .build()
 
         try {
             ServiceCompat.startForeground(this, NOTIF_ID, notification, fgsType)
         } catch (t: Throwable) {
-            if (includeCamera || includeProjection) {
+            if (includeCamera || includeProjection || includeMic) {
+                val label = when {
+                    includeCamera -> "Camera"
+                    includeMic -> "Microphone"
+                    else -> "Screen"
+                }
                 AirLinkBridgeEngine.mediaPromoteError =
-                    "Background ${if (includeCamera) "Camera" else "Screen"} blocked by Android — enable 'Background Camera & Screen (Overlay)' in AirLink app. (${t.message})"
+                    "Background $label blocked by Android — enable 'Background Camera & Screen (Overlay)' in Find My Device app. (${t.message})"
             }
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
