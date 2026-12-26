@@ -36,6 +36,7 @@ import {
   Radio,
   Regex,
   ScanSearch,
+  Scissors,
   Server,
   Settings,
   Shield,
@@ -43,12 +44,14 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
   SquareTerminal,
   Star,
   Terminal,
   UserSearch,
   Waves,
   Waypoints,
+  Zap,
 } from 'lucide-react';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -86,6 +89,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Radio,
   Regex,
   ScanSearch,
+  Scissors,
   Server,
   Settings,
   Shield,
@@ -93,12 +97,14 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   ShieldCheck,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
   SquareTerminal,
   Star,
   Terminal,
   UserSearch,
   Waves,
   Waypoints,
+  Zap,
 };
 
 interface ToolIconProps {

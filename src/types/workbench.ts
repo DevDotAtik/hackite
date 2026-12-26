@@ -12,6 +12,7 @@ export type CategoryId =
   | 'network'
   | 'social'
   | 'utilities'
+  | 'automation'
   | 'system';
 
 export type ToolId =
@@ -60,6 +61,8 @@ export type ToolId =
   | 'temp-mail'
   | 'device-link'
   | 'media-downloader'
+  // AUTOMATION
+  | 'youtube-shorts'
   // SYSTEM
   | 'settings';
 

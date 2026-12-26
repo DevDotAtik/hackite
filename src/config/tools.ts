@@ -50,6 +50,14 @@ export const CATEGORIES: CategoryDefinition[] = [
     defaultOpen: true,
   },
   {
+    id: 'automation',
+    label: 'AUTOMATION',
+    shortLabel: 'Auto',
+    icon: 'Zap',
+    description: 'AI-driven media workflows for automated highlight extraction and parallel clip downloading.',
+    defaultOpen: true,
+  },
+  {
     id: 'system',
     label: 'SYSTEM',
     shortLabel: 'System',
@@ -617,6 +625,24 @@ export const TOOLS: ToolDefinition[] = [
     featured: true,
     priority: true,
     shortcutCode: 'U-09',
+  },
+
+  // AUTOMATION
+  {
+    id: 'youtube-shorts',
+    name: 'YouTube Shorts Automation',
+    shortName: 'YT Shorts AI',
+    category: 'automation',
+    description:
+      'Analyze any YouTube video with Gemini AI to find funny, emotional, energetic, or viral moments and download all clips in parallel.',
+    icon: 'Scissors',
+    tags: ['automation', 'youtube', 'shorts', 'ai', 'gemini', 'clips', 'moments', 'timestamps', 'parallel', 'download'],
+    mode: 'live-free',
+    providers: ['Gemini AI', 'yt-dlp', 'FFmpeg'],
+    featured: true,
+    quickLaunch: true,
+    priority: true,
+    shortcutCode: 'A-01',
   },
 
   // SYSTEM

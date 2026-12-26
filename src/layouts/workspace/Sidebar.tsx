@@ -46,6 +46,7 @@ export const Sidebar: React.FC = () => {
     network: true,
     social: true,
     utilities: true,
+    automation: true,
     system: true,
   });
 

@@ -13,6 +13,7 @@ import {
   formatSectionTimestamp,
   getCachedInspect,
   getYtDlpRetryProfiles,
+  inspectAndCacheMedia,
   isYouTubeUrl,
   parseTimelineSeconds,
   pickCachedDirectStreams,
@@ -248,9 +249,119 @@ export async function POST(req: NextRequest) {
   }
 
   const baseName = sanitizeDownloadBaseName(body.titleHint || 'media');
-  const cachedEntry = getCachedInspect(safeUrl);
+  const clipTag = hasTimelineCut
+    ? `_${Math.floor(startSec ?? 0)}s-${endSec !== null ? `${Math.floor(endSec)}s` : 'end'}`
+    : '';
+  let cachedEntry = getCachedInspect(safeUrl);
+
+  // If trimming (e.g. parallel YouTube Shorts batch) and cache is cold, coalesce a single fast inspect
+  if (!cachedEntry && hasTimelineCut && ffmpeg) {
+    try {
+      const warmed = await inspectAndCacheMedia(safeUrl, pushLog);
+      cachedEntry = warmed.entry;
+    } catch {
+      // Fall back silently to yt-dlp --download-sections
+    }
+  }
 
   // ULTRA-FAST PATH: reuse cached direct CDN URLs from inspect (0ms yt-dlp re-extraction!)
+  if (cachedEntry && hasTimelineCut && ffmpeg) {
+    const picked = pickCachedDirectStreams(cachedEntry, preset, body.formatId, true);
+    if (picked && (picked.video || picked.audio)) {
+      const trimDur =
+        endSec !== null ? Math.max(0.5, endSec - (startSec ?? 0)) : null;
+      const ffArgs: string[] = ['-nostdin', '-loglevel', 'error'];
+
+      const pushSeekInput = (url: string, hdrMap: Record<string, string>) => {
+        const hdr = formatFfmpegHeaders(hdrMap);
+        if (hdr) ffArgs.push('-headers', hdr);
+        if (startSec !== null && startSec > 0) {
+          ffArgs.push('-ss', String(startSec));
+        }
+        if (trimDur !== null) {
+          ffArgs.push('-t', String(trimDur));
+        }
+        ffArgs.push('-i', url);
+      };
+
+      if (picked.mode === 'mux' && picked.video && picked.audio) {
+        pushSeekInput(picked.video.url, picked.video.httpHeaders);
+        pushSeekInput(picked.audio.url, picked.audio.httpHeaders);
+        ffArgs.push('-map', '0:v:0', '-map', '1:a:0', '-c', 'copy');
+      } else {
+        const single = picked.video || picked.audio!;
+        pushSeekInput(single.url, single.httpHeaders);
+        if (picked.ext === 'mp3') {
+          ffArgs.push('-vn', '-c:a', 'libmp3lame', '-q:a', '2');
+        } else {
+          ffArgs.push('-c', 'copy');
+        }
+      }
+
+      if (picked.ext === 'mp3') {
+        ffArgs.push('-f', 'mp3', 'pipe:1');
+      } else if (picked.ext === 'webm') {
+        ffArgs.push('-f', 'webm', 'pipe:1');
+      } else {
+        ffArgs.push(
+          '-avoid_negative_ts',
+          'make_zero',
+          '-movflags',
+          'frag_keyframe+empty_moov+default_base_moof',
+          '-f',
+          'mp4',
+          'pipe:1'
+        );
+      }
+
+      pushLog(
+        `Direct ffmpeg HTTP-range trim: mode=${picked.mode} start=${startSec ?? 0}s dur=${trimDur ?? 'end'}s ext=${picked.ext}`
+      );
+      try {
+        const webStream = await startDirectStdoutStream(ffmpeg, ffArgs, req.signal);
+        const outExt =
+          picked.ext === 'm4a'
+            ? 'm4a'
+            : picked.ext === 'mp3'
+              ? 'mp3'
+              : picked.ext === 'webm'
+                ? 'webm'
+                : 'mp4';
+        const downloadFileName = `${baseName}${clipTag}.${outExt}`;
+        const elapsedMs = Date.now() - startedAt;
+        pushLog(`Direct ffmpeg trim streaming started in ${elapsedMs}ms (${downloadFileName})`);
+        return new Response(webStream, {
+          status: 200,
+          headers: {
+            'Content-Type':
+              outExt === 'mp3'
+                ? 'audio/mpeg'
+                : outExt === 'm4a'
+                  ? 'audio/mp4'
+                  : outExt === 'webm'
+                    ? 'video/webm'
+                    : 'video/mp4',
+            'Content-Disposition': `attachment; filename="${downloadFileName}"`,
+            'X-AirLink-Filename': downloadFileName,
+            'X-Media-Mode': 'direct-ffmpeg-trim',
+            'X-Media-Attempt': cachedEntry.attempt || 'cached',
+            'X-Media-Duration-Ms': String(elapsedMs),
+            'Cache-Control': 'no-store',
+          },
+        });
+      } catch (trimErr) {
+        if (req.signal.aborted) {
+          return NextResponse.json({ error: 'Download cancelled by operator.', logs }, { status: 499 });
+        }
+        pushLog(
+          `Direct ffmpeg trim failed, falling back to yt-dlp sections: ${
+            trimErr instanceof Error ? trimErr.message : String(trimErr)
+          }`
+        );
+      }
+    }
+  }
+
   if (cachedEntry && !hasTimelineCut) {
     const picked = pickCachedDirectStreams(cachedEntry, preset, body.formatId, Boolean(ffmpeg));
     if (picked?.mode === 'single') {
