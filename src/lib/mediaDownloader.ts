@@ -435,8 +435,50 @@ export function getYtDlpRetryProfiles(targetUrl: string): YtDlpRetryProfile[] {
   ];
 }
 
+export function resolveYtDlpCookieArgs(): { args: string[]; source: string } {
+  const cookiesFile = process.env.YTDLP_COOKIES_FILE?.trim();
+  if (cookiesFile && fs.existsSync(cookiesFile)) {
+    try {
+      // Copy into writable tmpdir so yt-dlp can update session cookies without read-only FS errors
+      const tmpCopy = path.join(os.tmpdir(), 'hackite-ytdlp-cookies.txt');
+      fs.copyFileSync(cookiesFile, tmpCopy);
+      fs.chmodSync(tmpCopy, 0o600);
+      return { args: ['--cookies', tmpCopy], source: 'env-file' };
+    } catch {
+      return { args: ['--cookies', cookiesFile], source: 'env-file-ro' };
+    }
+  }
+
+  const cookiesB64 = process.env.YTDLP_COOKIES_B64?.trim();
+  if (cookiesB64) {
+    try {
+      const decoded = Buffer.from(cookiesB64, 'base64').toString('utf8');
+      if (decoded.includes('\t') || decoded.includes('# Netscape')) {
+        const tmpFile = path.join(os.tmpdir(), 'hackite-ytdlp-cookies.txt');
+        fs.writeFileSync(tmpFile, decoded, { mode: 0o600 });
+        return { args: ['--cookies', tmpFile], source: 'env-b64' };
+      }
+    } catch {
+      // ignore invalid base64
+    }
+  }
+
+  const defaultLocal = path.join(os.homedir(), '.config', 'hackite', 'youtube-cookies.txt');
+  if (fs.existsSync(defaultLocal)) {
+    return { args: ['--cookies', defaultLocal], source: 'local-file' };
+  }
+
+  const browser = process.env.YTDLP_COOKIES_FROM_BROWSER?.trim();
+  if (browser && /^[a-z0-9_-]{2,24}(:[a-z0-9_-]{1,32})?$/i.test(browser)) {
+    return { args: ['--cookies-from-browser', browser], source: `browser:${browser}` };
+  }
+
+  return { args: [], source: 'none' };
+}
+
 export function buildYtDlpBaseArgs(extra: string[] = []): string[] {
   const cacheDir = path.join(os.tmpdir(), 'hackite-ytdlp-cache');
+  const { args: cookieArgs } = resolveYtDlpCookieArgs();
   const args: string[] = [
     '-4',
     '--no-warnings',
@@ -451,11 +493,22 @@ export function buildYtDlpBaseArgs(extra: string[] = []): string[] {
     '5',
     '--concurrent-fragments',
     '8',
+    ...cookieArgs,
   ];
   if (process.execPath && fs.existsSync(/*turbopackIgnore: true*/ process.execPath)) {
     args.push('--js-runtimes', `node:${process.execPath}`);
   }
   return [...args, ...extra];
+}
+
+export function formatFriendlyYtDlpError(rawMsg: string): string {
+  if (/sign in to confirm you.?re not a bot/i.test(rawMsg)) {
+    const { source } = resolveYtDlpCookieArgs();
+    return source === 'none'
+      ? 'YouTube flagged the server IP for verification. Set YTDLP_COOKIES_B64 (base64 Netscape cookies.txt) in your deployment environment variables and redeploy/restart.'
+      : `YouTube rejected the configured cookies (${source}) with a bot verification check. Export fresh YouTube cookies.txt from a logged-in incognito browser and update YTDLP_COOKIES_B64.`;
+  }
+  return rawMsg;
 }
 
 export async function getTempDiskFreeBytes(): Promise<number | null> {
@@ -476,6 +529,16 @@ export function resolveFfmpegBinary(): string | null {
     '/usr/local/bin/ffmpeg',
     'ffmpeg',
     tmpBin,
+  ]);
+}
+
+export function resolveAria2cBinary(): string | null {
+  const envBin = process.env.ARIA2C_BIN?.trim();
+  return findBinary([
+    ...(envBin ? [envBin] : []),
+    '/usr/bin/aria2c',
+    '/usr/local/bin/aria2c',
+    'aria2c',
   ]);
 }
 

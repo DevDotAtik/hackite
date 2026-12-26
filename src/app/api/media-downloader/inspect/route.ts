@@ -3,9 +3,11 @@ import { requireAdminApiAuth } from '@/lib/auth/adminAuth';
 import {
   buildYtDlpBaseArgs,
   ensureYtDlpBinary,
+  formatFriendlyYtDlpError,
   getCachedInspect,
   getTempDiskFreeBytes,
   getYtDlpRetryProfiles,
+  resolveYtDlpCookieArgs,
   runExecFile,
   setCachedInspect,
   validateMediaUrl,
@@ -95,7 +97,8 @@ export async function POST(req: NextRequest) {
     }
 
     const ytDlp = await ensureYtDlpBinary();
-    pushLog(`Using yt-dlp=${ytDlp} for ${safeUrl}`);
+    const { source: cookieSource } = resolveYtDlpCookieArgs();
+    pushLog(`Using yt-dlp=${ytDlp} cookies=${cookieSource} for ${safeUrl}`);
 
     const profiles = getYtDlpRetryProfiles(safeUrl);
     let stdout = '';
@@ -339,13 +342,14 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err) {
-    const msg =
+    const rawMsg =
       err && typeof err === 'object' && 'stderr' in err && typeof err.stderr === 'string' && err.stderr.trim()
         ? err.stderr.trim().split(/\r?\n/).slice(-3).join(' ')
         : err instanceof Error
           ? err.message
           : 'Failed to inspect media URL';
-    console.error(`[MediaDownloader][inspect] FAILED: ${msg}`);
+    const msg = formatFriendlyYtDlpError(rawMsg);
+    console.error(`[MediaDownloader][inspect] FAILED: ${rawMsg}`);
     return NextResponse.json({ error: msg, logs }, { status: 500 });
   }
 }

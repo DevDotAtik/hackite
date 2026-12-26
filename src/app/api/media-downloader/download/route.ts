@@ -9,13 +9,16 @@ import {
   buildFormatSelector,
   buildYtDlpBaseArgs,
   ensureYtDlpBinary,
+  formatFriendlyYtDlpError,
   formatSectionTimestamp,
   getCachedInspect,
   getYtDlpRetryProfiles,
   isYouTubeUrl,
   parseTimelineSeconds,
   pickCachedDirectStreams,
+  resolveAria2cBinary,
   resolveFfmpegBinary,
+  resolveYtDlpCookieArgs,
   runExecFile,
   sanitizeDownloadBaseName,
   validateMediaUrl,
@@ -219,6 +222,7 @@ export async function POST(req: NextRequest) {
 
   const preset: DownloadQualityPreset = body.quality || 'best';
   const ffmpeg = resolveFfmpegBinary();
+  const aria2c = resolveAria2cBinary();
   const { formatArg, sortArg, isAudioOnly, targetExt } = buildFormatSelector(
     preset,
     body.formatId,
@@ -234,7 +238,8 @@ export async function POST(req: NextRequest) {
     console.error(`[MediaDownloader][download] Binary error: ${msg}`);
     return NextResponse.json({ error: msg, logs }, { status: 500 });
   }
-  pushLog(`url=${safeUrl} preset=${preset} formatId=${body.formatId || 'auto'} ffmpeg=${ffmpeg || 'none'} ytDlp=${ytDlp}`);
+  const { source: cookieSource } = resolveYtDlpCookieArgs();
+  pushLog(`url=${safeUrl} preset=${preset} formatId=${body.formatId || 'auto'} ffmpeg=${ffmpeg || 'none'} aria2c=${aria2c || 'none'} cookies=${cookieSource} ytDlp=${ytDlp}`);
   if (hasTimelineCut && !ffmpeg) {
     return NextResponse.json(
       { error: 'ffmpeg is required for timeline trimming.', logs },
@@ -411,6 +416,14 @@ export async function POST(req: NextRequest) {
     if (ffmpeg) {
       baseArgs.push('--ffmpeg-location', ffmpeg);
     }
+    if (aria2c && !hasTimelineCut) {
+      baseArgs.push(
+        '--downloader',
+        aria2c,
+        '--downloader-args',
+        'aria2c:-x16 -s16 -k1M -j8 --file-allocation=none --console-log-level=error --summary-interval=0'
+      );
+    }
     if (isAudioOnly) {
       baseArgs.push('-x', '--audio-format', targetExt, '--audio-quality', '0');
     } else {
@@ -545,13 +558,14 @@ export async function POST(req: NextRequest) {
     if (!handedToStream) {
       void fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
     }
-    const msg =
+    const rawMsg =
       err && typeof err === 'object' && 'stderr' in err && typeof err.stderr === 'string' && err.stderr.trim()
         ? err.stderr.trim().split(/\r?\n/).slice(-3).join(' ')
         : err instanceof Error
           ? err.message
           : 'Failed to download media';
-    console.error(`[MediaDownloader][download] FAILED: ${msg}`);
+    const msg = formatFriendlyYtDlpError(rawMsg);
+    console.error(`[MediaDownloader][download] FAILED: ${rawMsg}`);
     return NextResponse.json({ error: msg, logs }, { status: 500 });
   }
 }
