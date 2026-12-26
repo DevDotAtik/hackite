@@ -29,6 +29,7 @@ import type {
 } from '@/app/api/automation/youtube-shorts/analyze/route';
 
 const GEMINI_KEY_STORAGE = 'hackite_gemini_api_key_v1';
+const YTDLP_COOKIES_STORAGE = 'hackite_ytdlp_cookies_b64_v1';
 
 type ClipDownloadStatus = 'idle' | 'queued' | 'downloading' | 'done' | 'error';
 
@@ -119,7 +120,9 @@ export const YouTubeShortsAutomationPage: React.FC = () => {
   const [autoDownload, setAutoDownload] = useState<boolean>(true);
 
   const [serverHasKey, setServerHasKey] = useState<boolean | null>(null);
+  const [serverHasCookies, setServerHasCookies] = useState<boolean | null>(null);
   const [geminiKey, setGeminiKey] = useState<string>('');
+  const [cookiesB64, setCookiesB64] = useState<string>('');
   const [showKeyInput, setShowKeyInput] = useState<boolean>(false);
 
   const [analyzing, setAnalyzing] = useState(false);
@@ -129,6 +132,7 @@ export const YouTubeShortsAutomationPage: React.FC = () => {
   const [inspectWarning, setInspectWarning] = useState<string | null>(null);
 
   const [videoInfo, setVideoInfo] = useState<InspectedMediaInfo | null>(null);
+  const [streamBundleToken, setStreamBundleToken] = useState<string | null>(null);
   const [canonicalUrl, setCanonicalUrl] = useState<string>('');
   const [videoSummary, setVideoSummary] = useState<string>('');
   const [modelUsed, setModelUsed] = useState<string>('');
@@ -146,15 +150,20 @@ export const YouTubeShortsAutomationPage: React.FC = () => {
     if (typeof window !== 'undefined') {
       const saved = window.localStorage.getItem(GEMINI_KEY_STORAGE) || '';
       if (saved) setGeminiKey(saved);
+      const savedCookies = window.localStorage.getItem(YTDLP_COOKIES_STORAGE) || '';
+      if (savedCookies) setCookiesB64(savedCookies);
     }
     void fetch('/api/automation/youtube-shorts/analyze')
       .then((r) => r.json())
-      .then((d: { ok?: boolean; serverHasKey?: boolean }) => {
+      .then((d: { ok?: boolean; serverHasKey?: boolean; serverHasCookies?: boolean }) => {
         if (typeof d.serverHasKey === 'boolean') {
           setServerHasKey(d.serverHasKey);
           if (!d.serverHasKey && !(window.localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim()) {
             setShowKeyInput(true);
           }
+        }
+        if (typeof d.serverHasCookies === 'boolean') {
+          setServerHasCookies(d.serverHasCookies);
         }
       })
       .catch(() => {});
@@ -165,6 +174,20 @@ export const YouTubeShortsAutomationPage: React.FC = () => {
     if (typeof window !== 'undefined') {
       if (val.trim()) window.localStorage.setItem(GEMINI_KEY_STORAGE, val.trim());
       else window.localStorage.removeItem(GEMINI_KEY_STORAGE);
+    }
+  };
+
+  const handleSaveCookies = (rawTextOrB64: string) => {
+    const trimmed = rawTextOrB64.trim();
+    const encoded = !trimmed
+      ? ''
+      : trimmed.includes('# Netscape') || trimmed.includes('\t')
+        ? btoa(unescape(encodeURIComponent(trimmed)))
+        : trimmed;
+    setCookiesB64(encoded);
+    if (typeof window !== 'undefined') {
+      if (encoded) window.localStorage.setItem(YTDLP_COOKIES_STORAGE, encoded);
+      else window.localStorage.removeItem(YTDLP_COOKIES_STORAGE);
     }
   };
 
@@ -190,7 +213,8 @@ export const YouTubeShortsAutomationPage: React.FC = () => {
       videoUrl: string,
       videoTitle: string,
       chosenQuality: DownloadQualityPreset,
-      autoSaveToDisk: boolean
+      autoSaveToDisk: boolean,
+      bundleTokenOverride?: string | null
     ) => {
       const currentJob = jobsRef.current.find((j) => j.clip.index === targetIndex);
       if (!currentJob) return;
@@ -220,13 +244,17 @@ export const YouTubeShortsAutomationPage: React.FC = () => {
         const res = await fetch('/api/media-downloader/download', {
           method: 'POST',
           signal: controller.signal,
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(cookiesB64 ? { 'x-ytdlp-cookies-b64': cookiesB64 } : {}),
+          },
           body: JSON.stringify({
             url: videoUrl,
             quality: chosenQuality,
             startTime: currentJob.startSec,
             endTime: currentJob.endSec,
             titleHint: clipTitleHint,
+            streamBundleToken: bundleTokenOverride ?? streamBundleToken,
           }),
         });
 
@@ -333,7 +361,7 @@ export const YouTubeShortsAutomationPage: React.FC = () => {
         abortControllersRef.current.delete(targetIndex);
       }
     },
-    [triggerBrowserSave]
+    [cookiesB64, streamBundleToken, triggerBrowserSave]
   );
 
   const runParallelDownloads = useCallback(
@@ -343,7 +371,8 @@ export const YouTubeShortsAutomationPage: React.FC = () => {
       videoTitle: string,
       chosenQuality: DownloadQualityPreset,
       maxConcurrency: number,
-      autoSaveToDisk: boolean
+      autoSaveToDisk: boolean,
+      bundleTokenOverride?: string | null
     ) => {
       if (targetIndices.length === 0) return;
       setBatchDownloading(true);
@@ -361,7 +390,14 @@ export const YouTubeShortsAutomationPage: React.FC = () => {
         while (queue.length > 0) {
           const nextIdx = queue.shift();
           if (nextIdx === undefined) break;
-          await downloadSingleClip(nextIdx, videoUrl, videoTitle, chosenQuality, autoSaveToDisk);
+          await downloadSingleClip(
+            nextIdx,
+            videoUrl,
+            videoTitle,
+            chosenQuality,
+            autoSaveToDisk,
+            bundleTokenOverride
+          );
         }
       });
 
@@ -416,6 +452,7 @@ export const YouTubeShortsAutomationPage: React.FC = () => {
         headers: {
           'Content-Type': 'application/json',
           ...(geminiKey.trim() ? { 'x-gemini-api-key': geminiKey.trim() } : {}),
+          ...(cookiesB64 ? { 'x-ytdlp-cookies-b64': cookiesB64 } : {}),
         },
         body: JSON.stringify({
           url: cleanUrl,
@@ -438,6 +475,7 @@ export const YouTubeShortsAutomationPage: React.FC = () => {
         modelUsed?: string;
         videoSummary?: string;
         videoInfo?: InspectedMediaInfo;
+        streamBundleToken?: string | null;
         clips?: AnalyzedShortClip[];
         cacheWarmed?: boolean;
         inspectWarning?: string | null;
@@ -463,6 +501,7 @@ export const YouTubeShortsAutomationPage: React.FC = () => {
       const resolvedTitle = data.videoInfo?.title || 'youtube_shorts';
       setCanonicalUrl(resolvedUrl);
       setVideoInfo(data.videoInfo || null);
+      setStreamBundleToken(data.streamBundleToken || null);
       setModelUsed(data.modelUsed || 'gemini-3.5-flash-lite');
       setCacheWarmed(Boolean(data.cacheWarmed));
       if (data.inspectWarning) setInspectWarning(data.inspectWarning);
@@ -542,7 +581,8 @@ export const YouTubeShortsAutomationPage: React.FC = () => {
           resolvedTitle,
           quality,
           concurrency,
-          true
+          true,
+          data.streamBundleToken || null
         );
       }
     } catch (err) {
@@ -613,40 +653,71 @@ export const YouTubeShortsAutomationPage: React.FC = () => {
       }
     >
       <div className="space-y-4">
-        {/* Optional Gemini API Key Drawer */}
+        {/* Optional Gemini API Key & Deployment Cookies Drawer */}
         {showKeyInput && (
-          <div className="bg-[#11151C] border border-[#34D399]/35 rounded-[4px] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-0.5 text-xs font-mono">
-              <div className="text-[#E8EDF4] font-semibold">
-                Google AI Studio Free Gemini API Key
+          <div className="bg-[#11151C] border border-[#34D399]/35 rounded-[4px] p-3.5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5 text-xs font-mono">
+                <div className="text-[#E8EDF4] font-semibold">
+                  Google AI Studio Free Gemini API Key
+                </div>
+                <div className="text-[11px] text-[#8C96A6]">
+                  Stored in this browser&apos;s localStorage (or set <code className="text-[#45D6FF]">GEMINI_API_KEY</code> in <code className="text-[#45D6FF]">.env.local</code> / Vercel). Free key at{' '}
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[#34D399] underline"
+                  >
+                    aistudio.google.com/apikey
+                  </a>
+                </div>
               </div>
-              <div className="text-[11px] text-[#8C96A6]">
-                Stored in this browser&apos;s localStorage (or set <code className="text-[#45D6FF]">GEMINI_API_KEY</code> in <code className="text-[#45D6FF]">.env.local</code> / Vercel). Free key at{' '}
-                <a
-                  href="https://aistudio.google.com/apikey"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[#34D399] underline"
+              <div className="flex items-center gap-2 shrink-0 sm:w-80">
+                <input
+                  type="password"
+                  value={geminiKey}
+                  onChange={(e) => handleSaveKey(e.target.value)}
+                  placeholder="AIza..."
+                  className="flex-1 bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] px-2.5 py-1.5 text-xs font-mono text-[#E8EDF4]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowKeyInput(false)}
+                  className="px-2.5 py-1.5 text-xs font-mono rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#CBD5E1] cursor-pointer"
                 >
-                  aistudio.google.com/apikey
-                </a>
+                  Done
+                </button>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0 sm:w-80">
-              <input
-                type="password"
-                value={geminiKey}
-                onChange={(e) => handleSaveKey(e.target.value)}
-                placeholder="AIza..."
-                className="flex-1 bg-[#07080B] border border-[#222B38] focus:border-[#34D399]/60 rounded-[3px] px-2.5 py-1.5 text-xs font-mono text-[#E8EDF4]"
-              />
-              <button
-                type="button"
-                onClick={() => setShowKeyInput(false)}
-                className="px-2.5 py-1.5 text-xs font-mono rounded-[3px] border border-[#222B38] bg-[#0D1015] text-[#CBD5E1] cursor-pointer"
-              >
-                Done
-              </button>
+
+            <div className="pt-2.5 border-t border-[#222B38] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5 text-xs font-mono">
+                <div className="text-[#E8EDF4] font-semibold">
+                  Deployment YouTube Cookies {serverHasCookies ? '(Server Env Active)' : '(Optional)'}
+                </div>
+                <div className="text-[11px] text-[#8C96A6]">
+                  Only needed if your cloud host (Vercel/Render) gets a YouTube bot check. Paste Netscape <code className="text-[#45D6FF]">cookies.txt</code> or base64, or set <code className="text-[#45D6FF]">YTDLP_COOKIES_B64</code>.
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 sm:w-80">
+                <input
+                  type="password"
+                  value={cookiesB64}
+                  onChange={(e) => handleSaveCookies(e.target.value)}
+                  placeholder="Paste cookies.txt or base64..."
+                  className="flex-1 bg-[#07080B] border border-[#222B38] focus:border-[#45D6FF]/60 rounded-[3px] px-2.5 py-1.5 text-xs font-mono text-[#E8EDF4]"
+                />
+                {cookiesB64 && (
+                  <button
+                    type="button"
+                    onClick={() => handleSaveCookies('')}
+                    className="px-2 py-1.5 text-xs font-mono rounded-[3px] border border-[#FF5A5A]/40 text-[#FF8A8A] cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         )}

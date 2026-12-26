@@ -3,6 +3,7 @@ import { requireAdminApiAuth } from '@/lib/auth/adminAuth';
 import {
   formatFriendlyYtDlpError,
   inspectAndCacheMedia,
+  signStreamBundle,
   validateMediaUrl,
 } from '@/lib/mediaDownloader';
 
@@ -40,11 +41,14 @@ export async function POST(req: NextRequest) {
   };
 
   try {
-    const { entry, cached } = await inspectAndCacheMedia(safeUrl, pushLog);
+    const cookieOverrideB64 = req.headers.get('x-ytdlp-cookies-b64')?.trim() || null;
+    const { entry, cached } = await inspectAndCacheMedia(safeUrl, pushLog, cookieOverrideB64);
+    const streamBundleToken = signStreamBundle(entry);
 
     return NextResponse.json({
       ok: true,
       info: entry.info,
+      streamBundleToken,
       cached,
       meta: {
         elapsedMs: Date.now() - startedAt,

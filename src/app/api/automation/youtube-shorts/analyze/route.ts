@@ -2,10 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminApiAuth } from '@/lib/auth/adminAuth';
 import {
   canonicalYouTubeWatchUrl,
+  ensureFfmpegBinary,
   extractYouTubeVideoId,
   formatFriendlyYtDlpError,
   getCachedInspect,
   inspectAndCacheMedia,
+  resolveYtDlpCookieArgs,
+  signStreamBundle,
   validateMediaUrl,
   type InspectedMediaInfo,
 } from '@/lib/mediaDownloader';
@@ -322,7 +325,12 @@ export async function GET(req: NextRequest) {
     const serverHasKey = Boolean(
       process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim()
     );
-    return NextResponse.json({ ok: true, serverHasKey });
+    const { source: cookieSource } = resolveYtDlpCookieArgs();
+    return NextResponse.json({
+      ok: true,
+      serverHasKey,
+      serverHasCookies: cookieSource !== 'none',
+    });
   }
 
   const headerKey = req.headers.get('x-gemini-api-key')?.trim() || '';
@@ -439,6 +447,8 @@ export async function POST(req: NextRequest) {
     console.log(line);
   };
 
+  const cookieOverrideB64 = req.headers.get('x-ytdlp-cookies-b64')?.trim() || null;
+
   try {
     const [geminiStartOutcome, inspectOutcome] = await Promise.allSettled([
       startBackgroundGeminiAnalysis({
@@ -451,7 +461,8 @@ export async function POST(req: NextRequest) {
         maxClipSec,
         pushLog,
       }),
-      inspectAndCacheMedia(canonicalUrl, (m) => pushLog(`inspect: ${m}`)),
+      inspectAndCacheMedia(canonicalUrl, (m) => pushLog(`inspect: ${m}`), cookieOverrideB64),
+      ensureFfmpegBinary(),
     ]);
 
     if (geminiStartOutcome.status === 'rejected') {
@@ -467,9 +478,11 @@ export async function POST(req: NextRequest) {
 
     let videoInfo: InspectedMediaInfo | null = null;
     let cacheWarmed = false;
+    let streamBundleToken: string | null = null;
     let inspectWarning: string | null = null;
     if (inspectOutcome.status === 'fulfilled') {
       videoInfo = inspectOutcome.value.entry.info;
+      streamBundleToken = signStreamBundle(inspectOutcome.value.entry);
       cacheWarmed = true;
     } else {
       const rawWarn =
@@ -515,6 +528,7 @@ export async function POST(req: NextRequest) {
         videoId,
         modelUsed,
         videoInfo: fallbackInfo,
+        streamBundleToken,
         cacheWarmed,
         inspectWarning,
         meta: { elapsedMs: Date.now() - startedAt, logs },
@@ -546,6 +560,7 @@ export async function POST(req: NextRequest) {
       modelUsed,
       videoSummary: String(parsed.videoSummary || '').trim(),
       videoInfo: fallbackInfo,
+      streamBundleToken,
       clips,
       cacheWarmed,
       inspectWarning,

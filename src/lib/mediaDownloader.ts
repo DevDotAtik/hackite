@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -435,7 +436,24 @@ export function getYtDlpRetryProfiles(targetUrl: string): YtDlpRetryProfile[] {
   ];
 }
 
-export function resolveYtDlpCookieArgs(): { args: string[]; source: string } {
+export function resolveYtDlpCookieArgs(overrideCookiesB64?: string | null): {
+  args: string[];
+  source: string;
+} {
+  const overrideClean = overrideCookiesB64?.trim();
+  if (overrideClean) {
+    try {
+      const decoded = Buffer.from(overrideClean, 'base64').toString('utf8');
+      if (decoded.includes('\t') || decoded.includes('# Netscape')) {
+        const tmpFile = path.join(os.tmpdir(), 'hackite-ytdlp-cookies-req.txt');
+        fs.writeFileSync(tmpFile, decoded, { mode: 0o600 });
+        return { args: ['--cookies', tmpFile], source: 'request-cookies' };
+      }
+    } catch {
+      // ignore invalid base64
+    }
+  }
+
   const cookiesFile = process.env.YTDLP_COOKIES_FILE?.trim();
   if (cookiesFile && fs.existsSync(cookiesFile)) {
     try {
@@ -476,9 +494,12 @@ export function resolveYtDlpCookieArgs(): { args: string[]; source: string } {
   return { args: [], source: 'none' };
 }
 
-export function buildYtDlpBaseArgs(extra: string[] = []): string[] {
+export function buildYtDlpBaseArgs(
+  extra: string[] = [],
+  overrideCookiesB64?: string | null
+): string[] {
   const cacheDir = path.join(os.tmpdir(), 'hackite-ytdlp-cache');
-  const { args: cookieArgs } = resolveYtDlpCookieArgs();
+  const { args: cookieArgs } = resolveYtDlpCookieArgs(overrideCookiesB64);
   const args: string[] = [
     '-4',
     '--no-warnings',
@@ -530,6 +551,167 @@ export function resolveFfmpegBinary(): string | null {
     'ffmpeg',
     tmpBin,
   ]);
+}
+
+let ffmpegBootstrapPromise: Promise<string | null> | null = null;
+
+/**
+ * Resolves ffmpeg from host paths, or automatically bootstraps a static Linux
+ * binary into os.tmpdir()/hackite-bin/ffmpeg on serverless deployments (e.g. Vercel).
+ */
+export async function ensureFfmpegBinary(): Promise<string | null> {
+  const existing = resolveFfmpegBinary();
+  if (existing) return existing;
+  if (ffmpegBootstrapPromise) return ffmpegBootstrapPromise;
+
+  ffmpegBootstrapPromise = (async () => {
+    const binDir = path.join(os.tmpdir(), 'hackite-bin');
+    const dest = path.join(binDir, 'ffmpeg');
+    if (fs.existsSync(dest)) {
+      try {
+        if (fs.statSync(dest).size > 5_000_000) {
+          fs.chmodSync(dest, 0o755);
+          return dest;
+        }
+      } catch {
+        // re-download
+      }
+    }
+
+    try {
+      await fs.promises.mkdir(binDir, { recursive: true });
+      const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
+      const url = `https://github.com/eugeneware/ffmpeg-static/releases/latest/download/ffmpeg-linux-${arch}`;
+      console.log(`[MediaDownloader] Downloading static ffmpeg binary from ${url}`);
+      const res = await fetch(url, {
+        redirect: 'follow',
+        signal: AbortSignal.timeout(45_000),
+      });
+      if (!res.ok) return null;
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.byteLength < 5_000_000) return null;
+      const tmpPart = `${dest}.${Date.now()}.part`;
+      await fs.promises.writeFile(tmpPart, buf);
+      await fs.promises.chmod(tmpPart, 0o755);
+      await fs.promises.rename(tmpPart, dest);
+      console.log(`[MediaDownloader] Installed static ffmpeg (${buf.byteLength} bytes) at ${dest}`);
+      return dest;
+    } catch (err) {
+      console.warn(
+        `[MediaDownloader] Optional ffmpeg bootstrap skipped: ${
+          err instanceof Error ? err.message : String(err)
+        }`
+      );
+      return null;
+    }
+  })().finally(() => {
+    ffmpegBootstrapPromise = null;
+  });
+
+  return ffmpegBootstrapPromise;
+}
+
+function getStreamBundleSecret(): string {
+  return (
+    process.env.ADMIN_SESSION_SECRET?.trim() ||
+    process.env.AIRLINK_RELAY_CONTROL_TOKEN?.trim() ||
+    'hackite-dev-session-secret-change-in-production'
+  );
+}
+
+/**
+ * Signs a compact stateless token carrying pre-extracted direct CDN stream URLs
+ * so separate serverless Lambda invocations (analyze -> parallel download) share
+ * cached streams without database overhead or SSRF risk.
+ */
+export function signStreamBundle(entry: CachedInspectEntry): string {
+  const usable = entry.directFormats
+    .filter((f) => f.url.startsWith('https://') || f.url.startsWith('http://'))
+    .slice(0, 14);
+  const payload = {
+    ts: entry.ts,
+    url: entry.info.webpageUrl,
+    attempt: entry.attempt,
+    directFormats: usable,
+  };
+  const bodyB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getStreamBundleSecret())
+    .update(bodyB64)
+    .digest('base64url');
+  return `${bodyB64}.${sig}`;
+}
+
+export function verifyStreamBundle(
+  token: string | null | undefined,
+  expectedUrl?: string
+): CachedInspectEntry | null {
+  if (!token || typeof token !== 'string') return null;
+  const dot = token.indexOf('.');
+  if (dot <= 0) return null;
+  const bodyB64 = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  if (!bodyB64 || !sig) return null;
+
+  try {
+    const expectedSig = crypto
+      .createHmac('sha256', getStreamBundleSecret())
+      .update(bodyB64)
+      .digest('base64url');
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return null;
+    }
+
+    const decoded = JSON.parse(Buffer.from(bodyB64, 'base64url').toString('utf8')) as {
+      ts?: number;
+      url?: string;
+      attempt?: string;
+      directFormats?: CachedDirectFormat[];
+    };
+    if (!decoded.ts || Date.now() - decoded.ts > INSPECT_CACHE_TTL_MS) return null;
+    if (expectedUrl && decoded.url && decoded.url !== expectedUrl) {
+      // Allow canonical YouTube URL match
+      const idA = extractYouTubeVideoId(expectedUrl);
+      const idB = extractYouTubeVideoId(decoded.url);
+      if (!idA || idA !== idB) return null;
+    }
+
+    const validFormats = (decoded.directFormats || []).filter((f) => {
+      try {
+        validateMediaUrl(f.url);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    if (validFormats.length === 0) return null;
+
+    return {
+      ts: decoded.ts,
+      attempt: decoded.attempt || 'signed-bundle',
+      directFormats: validFormats,
+      info: {
+        id: '',
+        title: '',
+        uploader: '',
+        platform: '',
+        webpageUrl: decoded.url || expectedUrl || '',
+        thumbnail: null,
+        durationSec: null,
+        viewCount: null,
+        uploadDate: null,
+        isLive: false,
+        maxHeight: null,
+        formats: [],
+        estimatedSizes: {},
+        diskFreeBytes: null,
+      },
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function resolveAria2cBinary(): string | null {
@@ -803,7 +985,8 @@ function getInFlightInspects(): Map<string, Promise<CachedInspectEntry>> {
  */
 export async function inspectAndCacheMedia(
   safeUrl: string,
-  onLog?: (msg: string) => void
+  onLog?: (msg: string) => void,
+  overrideCookiesB64?: string | null
 ): Promise<{ entry: CachedInspectEntry; cached: boolean }> {
   const existing = getCachedInspect(safeUrl);
   if (existing) {
@@ -822,7 +1005,7 @@ export async function inspectAndCacheMedia(
   const work = (async (): Promise<CachedInspectEntry> => {
     const startedAt = Date.now();
     const ytDlp = await ensureYtDlpBinary();
-    const { source: cookieSource } = resolveYtDlpCookieArgs();
+    const { source: cookieSource } = resolveYtDlpCookieArgs(overrideCookiesB64);
     onLog?.(`Using yt-dlp=${ytDlp} cookies=${cookieSource} for ${safeUrl}`);
 
     const profiles = getYtDlpRetryProfiles(safeUrl);
@@ -832,13 +1015,16 @@ export async function inspectAndCacheMedia(
     const diskPromise = getTempDiskFreeBytes();
 
     for (const profile of profiles) {
-      const args = buildYtDlpBaseArgs([
-        ...profile.extraArgs,
-        '--dump-single-json',
-        '--skip-download',
-        '--',
-        safeUrl,
-      ]);
+      const args = buildYtDlpBaseArgs(
+        [
+          ...profile.extraArgs,
+          '--dump-single-json',
+          '--skip-download',
+          '--',
+          safeUrl,
+        ],
+        overrideCookiesB64
+      );
       onLog?.(`Attempt "${profile.label}": ${ytDlp} ${args.join(' ')}`);
       try {
         const res = await runExecFile(ytDlp, args, 45_000, 20 * 1024 * 1024);

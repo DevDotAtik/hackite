@@ -99,6 +99,7 @@ export const MediaDownloaderPage: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [mediaInfo, setMediaInfo] = useState<InspectedMediaInfo | null>(null);
+  const [streamBundleToken, setStreamBundleToken] = useState<string | null>(null);
   const [quality, setQuality] = useState<DownloadQualityPreset>('best');
   const [explicitFormatId, setExplicitFormatId] = useState<string>('');
 
@@ -146,6 +147,7 @@ export const MediaDownloaderPage: React.FC = () => {
       const data = (await res.json()) as {
         ok?: boolean;
         info?: InspectedMediaInfo;
+        streamBundleToken?: string | null;
         error?: string;
         meta?: { elapsedMs?: number; cached?: boolean; attempt?: string; logs?: string[] };
         logs?: string[];
@@ -155,6 +157,7 @@ export const MediaDownloaderPage: React.FC = () => {
         console.error('[MediaDownloader] Inspect failed', { status: res.status, error: data.error, logs: serverLogs });
         throw new Error(data.error || 'Failed to inspect URL');
       }
+      setStreamBundleToken(data.streamBundleToken || null);
       console.info('[MediaDownloader] Inspect ok', {
         url: clean,
         platform: data.info.platform,
@@ -239,6 +242,7 @@ export const MediaDownloaderPage: React.FC = () => {
           startTime: trimEnabled ? startInput.trim() || '00:00' : null,
           endTime: trimEnabled ? endInput.trim() || null : null,
           titleHint: mediaInfo?.title || 'media',
+          streamBundleToken,
         }),
       });
 

@@ -8,6 +8,7 @@ import { requireAdminApiAuth } from '@/lib/auth/adminAuth';
 import {
   buildFormatSelector,
   buildYtDlpBaseArgs,
+  ensureFfmpegBinary,
   ensureYtDlpBinary,
   formatFriendlyYtDlpError,
   formatSectionTimestamp,
@@ -23,6 +24,7 @@ import {
   runExecFile,
   sanitizeDownloadBaseName,
   validateMediaUrl,
+  verifyStreamBundle,
   type DownloadQualityPreset,
 } from '@/lib/mediaDownloader';
 
@@ -189,6 +191,7 @@ export async function POST(req: NextRequest) {
     startTime?: string | number | null;
     endTime?: string | number | null;
     titleHint?: string;
+    streamBundleToken?: string | null;
   };
   try {
     body = (await req.json()) as typeof body;
@@ -221,15 +224,19 @@ export async function POST(req: NextRequest) {
     console.log(line);
   };
 
+  const cookieOverrideB64 = req.headers.get('x-ytdlp-cookies-b64')?.trim() || null;
   const preset: DownloadQualityPreset = body.quality || 'best';
-  const ffmpeg = resolveFfmpegBinary();
+  const hasTimelineCut = startSec !== null || endSec !== null;
+  let ffmpeg = resolveFfmpegBinary();
+  if (!ffmpeg && (hasTimelineCut || preset === 'audio_mp3' || preset === '1080' || preset === '1440' || preset === '2160' || preset === 'best')) {
+    ffmpeg = await ensureFfmpegBinary();
+  }
   const aria2c = resolveAria2cBinary();
   const { formatArg, sortArg, isAudioOnly, targetExt } = buildFormatSelector(
     preset,
     body.formatId,
     Boolean(ffmpeg)
   );
-  const hasTimelineCut = startSec !== null || endSec !== null;
 
   let ytDlp: string;
   try {
@@ -239,11 +246,11 @@ export async function POST(req: NextRequest) {
     console.error(`[MediaDownloader][download] Binary error: ${msg}`);
     return NextResponse.json({ error: msg, logs }, { status: 500 });
   }
-  const { source: cookieSource } = resolveYtDlpCookieArgs();
+  const { source: cookieSource } = resolveYtDlpCookieArgs(cookieOverrideB64);
   pushLog(`url=${safeUrl} preset=${preset} formatId=${body.formatId || 'auto'} ffmpeg=${ffmpeg || 'none'} aria2c=${aria2c || 'none'} cookies=${cookieSource} ytDlp=${ytDlp}`);
   if (hasTimelineCut && !ffmpeg) {
     return NextResponse.json(
-      { error: 'ffmpeg is required for timeline trimming.', logs },
+      { error: 'ffmpeg binary is unavailable on this server for timeline trimming.', logs },
       { status: 500 }
     );
   }
@@ -252,12 +259,13 @@ export async function POST(req: NextRequest) {
   const clipTag = hasTimelineCut
     ? `_${Math.floor(startSec ?? 0)}s-${endSec !== null ? `${Math.floor(endSec)}s` : 'end'}`
     : '';
-  let cachedEntry = getCachedInspect(safeUrl);
+  let cachedEntry =
+    getCachedInspect(safeUrl) || verifyStreamBundle(body.streamBundleToken, safeUrl);
 
   // If trimming (e.g. parallel YouTube Shorts batch) and cache is cold, coalesce a single fast inspect
   if (!cachedEntry && hasTimelineCut && ffmpeg) {
     try {
-      const warmed = await inspectAndCacheMedia(safeUrl, pushLog);
+      const warmed = await inspectAndCacheMedia(safeUrl, pushLog, cookieOverrideB64);
       cachedEntry = warmed.entry;
     } catch {
       // Fall back silently to yt-dlp --download-sections
@@ -476,7 +484,7 @@ export async function POST(req: NextRequest) {
       '-',
       '--',
       safeUrl,
-    ]);
+    ], cookieOverrideB64);
     pushLog(`Fast-stream attempt: ${ytDlp} ${streamArgs.join(' ')}`);
     try {
       const webStream = await startDirectStdoutStream(ytDlp, streamArgs, req.signal);
@@ -522,7 +530,7 @@ export async function POST(req: NextRequest) {
       ...(sortArg ? ['-S', sortArg] : []),
       '-o',
       outTemplate,
-    ]);
+    ], cookieOverrideB64);
 
     if (ffmpeg) {
       baseArgs.push('--ffmpeg-location', ffmpeg);
