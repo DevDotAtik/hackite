@@ -46,6 +46,147 @@ export interface InspectedMediaInfo {
   diskFreeBytes: number | null;
 }
 
+export interface CachedDirectFormat {
+  formatId: string;
+  ext: string;
+  height: number | null;
+  vcodec: string;
+  acodec: string;
+  hasVideo: boolean;
+  hasAudio: boolean;
+  tbrKbps: number | null;
+  filesizeBytes: number | null;
+  url: string;
+  httpHeaders: Record<string, string>;
+}
+
+export interface CachedInspectEntry {
+  ts: number;
+  info: InspectedMediaInfo;
+  attempt: string;
+  directFormats: CachedDirectFormat[];
+}
+
+const INSPECT_CACHE_TTL_MS = 5 * 60_000;
+const globalCacheKey = '__hackiteMediaInspectCache';
+type GlobalWithCache = typeof globalThis & {
+  [globalCacheKey]?: Map<string, CachedInspectEntry>;
+};
+
+function getInspectCacheMap(): Map<string, CachedInspectEntry> {
+  const g = globalThis as GlobalWithCache;
+  if (!g[globalCacheKey]) {
+    g[globalCacheKey] = new Map<string, CachedInspectEntry>();
+  }
+  return g[globalCacheKey]!;
+}
+
+export function getCachedInspect(url: string): CachedInspectEntry | null {
+  const map = getInspectCacheMap();
+  const entry = map.get(url);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > INSPECT_CACHE_TTL_MS) {
+    map.delete(url);
+    return null;
+  }
+  return entry;
+}
+
+export function setCachedInspect(url: string, entry: CachedInspectEntry): void {
+  const map = getInspectCacheMap();
+  if (map.size >= 50) {
+    const oldest = map.keys().next().value;
+    if (oldest) map.delete(oldest);
+  }
+  map.set(url, entry);
+}
+
+export function pickCachedDirectStreams(
+  entry: CachedInspectEntry,
+  preset: DownloadQualityPreset,
+  explicitFormatId?: string | null,
+  hasFfmpeg = true
+): {
+  mode: 'single' | 'mux';
+  video?: CachedDirectFormat;
+  audio?: CachedDirectFormat;
+  ext: 'mp4' | 'm4a' | 'mp3' | 'webm';
+} | null {
+  const usable = entry.directFormats.filter(
+    (f) => f.url.startsWith('https://') || f.url.startsWith('http://')
+  );
+  if (usable.length === 0) return null;
+
+  const isH264 = (f: CachedDirectFormat) => /avc|h264/i.test(f.vcodec);
+  const isAac = (f: CachedDirectFormat) => /mp4a|aac/i.test(f.acodec);
+
+  if (explicitFormatId) {
+    const target = usable.find((f) => f.formatId === explicitFormatId.trim());
+    if (!target) return null;
+    if (target.hasVideo && target.hasAudio) {
+      return { mode: 'single', video: target, ext: target.ext === 'webm' ? 'webm' : 'mp4' };
+    }
+    if (target.hasVideo && hasFfmpeg) {
+      const audio = [...usable]
+        .filter((f) => !f.hasVideo && f.hasAudio)
+        .sort((a, b) => (isAac(b) ? 1 : 0) - (isAac(a) ? 1 : 0) || (b.tbrKbps ?? 0) - (a.tbrKbps ?? 0))[0];
+      if (audio) return { mode: 'mux', video: target, audio, ext: 'mp4' };
+    }
+    if (!target.hasVideo && target.hasAudio) {
+      return { mode: 'single', audio: target, ext: target.ext === 'm4a' ? 'm4a' : 'mp4' };
+    }
+    return null;
+  }
+
+  const audioCandidates = [...usable]
+    .filter((f) => !f.hasVideo && f.hasAudio)
+    .sort((a, b) => (isAac(b) ? 1 : 0) - (isAac(a) ? 1 : 0) || (b.ext === 'm4a' ? 1 : 0) - (a.ext === 'm4a' ? 1 : 0) || (b.tbrKbps ?? 0) - (a.tbrKbps ?? 0));
+
+  if (preset === 'audio_m4a') {
+    const a = audioCandidates.find((f) => f.ext === 'm4a' || isAac(f)) || audioCandidates[0];
+    return a ? { mode: 'single', audio: a, ext: 'm4a' } : null;
+  }
+  if (preset === 'audio_mp3') {
+    const a = audioCandidates[0];
+    return a && hasFfmpeg ? { mode: 'single', audio: a, ext: 'mp3' } : null;
+  }
+
+  const maxH = preset === 'best' ? 99999 : Number(preset);
+  const muxed = usable
+    .filter((f) => f.hasVideo && f.hasAudio && (f.height ?? 0) <= maxH)
+    .sort((a, b) => (b.height ?? 0) - (a.height ?? 0) || (isH264(b) ? 1 : 0) - (isH264(a) ? 1 : 0) || (b.tbrKbps ?? 0) - (a.tbrKbps ?? 0));
+
+  if (!hasFfmpeg) {
+    const bestMuxed = muxed[0];
+    return bestMuxed ? { mode: 'single', video: bestMuxed, ext: bestMuxed.ext === 'webm' ? 'webm' : 'mp4' } : null;
+  }
+
+  const videoOnly = usable
+    .filter((f) => f.hasVideo && !f.hasAudio && (f.height ?? 0) <= maxH)
+    .sort((a, b) => (b.height ?? 0) - (a.height ?? 0) || (isH264(b) ? 1 : 0) - (isH264(a) ? 1 : 0) || (b.tbrKbps ?? 0) - (a.tbrKbps ?? 0));
+
+  const bestMuxed = muxed[0];
+  const bestVideo = videoOnly[0];
+
+  // Prefer single muxed file whenever it matches or beats DASH height (instant CDN pass-through!)
+  if (bestMuxed && (!bestVideo || (bestMuxed.height ?? 0) >= (bestVideo.height ?? 0))) {
+    return { mode: 'single', video: bestMuxed, ext: bestMuxed.ext === 'webm' ? 'webm' : 'mp4' };
+  }
+  if (bestVideo && audioCandidates[0]) {
+    // Only use H.264/AAC or compatible MP4 mux streams for fast fragmented MP4 copy
+    const h264SameRes = videoOnly.find((v) => v.height === bestVideo.height && isH264(v));
+    const chosenVideo = h264SameRes || bestVideo;
+    const chosenAudio = audioCandidates.find((a) => isAac(a) || a.ext === 'm4a') || audioCandidates[0];
+    if (isH264(chosenVideo) && (isAac(chosenAudio) || chosenAudio.ext === 'm4a')) {
+      return { mode: 'mux', video: chosenVideo, audio: chosenAudio, ext: 'mp4' };
+    }
+  }
+  if (bestMuxed) {
+    return { mode: 'single', video: bestMuxed, ext: bestMuxed.ext === 'webm' ? 'webm' : 'mp4' };
+  }
+  return null;
+}
+
 const PRIVATE_HOSTNAME_RE = /^(localhost|.*\.local|.*\.internal)$/i;
 
 function isPrivateIp(host: string): boolean {
@@ -160,24 +301,156 @@ export function findBinary(candidates: string[]): string | null {
 }
 
 export function resolveYtDlpBinary(): string {
+  const envBin = process.env.YTDLP_BIN?.trim();
   const localBin = path.join(os.homedir(), '.local', 'bin', 'yt-dlp');
-  const bin = findBinary([localBin, '/usr/local/bin/yt-dlp', 'yt-dlp', '/usr/bin/yt-dlp']);
+  const tmpBin = path.join(os.tmpdir(), 'hackite-bin', 'yt-dlp');
+  const bin = findBinary([
+    ...(envBin ? [envBin] : []),
+    localBin,
+    '/usr/local/bin/yt-dlp',
+    'yt-dlp',
+    '/usr/bin/yt-dlp',
+    tmpBin,
+  ]);
   if (!bin) {
     throw new Error('yt-dlp binary is not installed on the server.');
   }
   return bin;
 }
 
+let ytDlpBootstrapPromise: Promise<string> | null = null;
+
+/**
+ * Resolves yt-dlp from system/env paths, or automatically bootstraps the official
+ * standalone Linux binary into os.tmpdir()/hackite-bin/yt-dlp on serverless hosts (e.g. Vercel).
+ */
+export async function ensureYtDlpBinary(): Promise<string> {
+  try {
+    return resolveYtDlpBinary();
+  } catch {
+    // Not installed on host PATH — bootstrap standalone binary into /tmp
+  }
+
+  if (ytDlpBootstrapPromise) return ytDlpBootstrapPromise;
+
+  ytDlpBootstrapPromise = (async () => {
+    const binDir = path.join(os.tmpdir(), 'hackite-bin');
+    const dest = path.join(binDir, 'yt-dlp');
+    if (fs.existsSync(dest)) {
+      try {
+        const st = fs.statSync(dest);
+        if (st.size > 1_000_000) {
+          fs.chmodSync(dest, 0o755);
+          console.log(`[MediaDownloader] Using cached yt-dlp binary: ${dest}`);
+          return dest;
+        }
+      } catch {
+        // re-download
+      }
+    }
+
+    await fs.promises.mkdir(binDir, { recursive: true });
+    const arch = process.arch === 'arm64' ? 'yt-dlp_linux_aarch64' : 'yt-dlp_linux';
+    const downloadUrl = `https://github.com/yt-dlp/yt-dlp/releases/latest/download/${arch}`;
+    console.log(`[MediaDownloader] Downloading standalone yt-dlp binary from ${downloadUrl}`);
+
+    const res = await fetch(downloadUrl, {
+      redirect: 'follow',
+      signal: AbortSignal.timeout(45_000),
+    });
+    if (!res.ok || !res.body) {
+      throw new Error(`Failed to auto-install yt-dlp binary (HTTP ${res.status}).`);
+    }
+
+    const tmpPart = `${dest}.${Date.now()}.part`;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength < 1_000_000) {
+      throw new Error('Downloaded yt-dlp binary was incomplete.');
+    }
+    await fs.promises.writeFile(tmpPart, buf);
+    await fs.promises.chmod(tmpPart, 0o755);
+    await fs.promises.rename(tmpPart, dest);
+    console.log(`[MediaDownloader] Installed yt-dlp binary (${buf.byteLength} bytes) at ${dest}`);
+    return dest;
+  })().finally(() => {
+    ytDlpBootstrapPromise = null;
+  });
+
+  return ytDlpBootstrapPromise;
+}
+
+export function isYouTubeUrl(rawUrl: string): boolean {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return host === 'youtu.be' || host.endsWith('.youtube.com') || host === 'youtube.com' || host === 'music.youtube.com';
+  } catch {
+    return false;
+  }
+}
+
+export interface YtDlpRetryProfile {
+  label: string;
+  extraArgs: string[];
+}
+
+export function getYtDlpRetryProfiles(targetUrl: string): YtDlpRetryProfile[] {
+  if (!isYouTubeUrl(targetUrl)) {
+    return [
+      { label: 'default', extraArgs: [] },
+      { label: 'ipv4-no-check', extraArgs: ['-4'] },
+    ];
+  }
+  return [
+    {
+      label: 'yt-default-node',
+      extraArgs: [],
+    },
+    {
+      label: 'yt-tv-web-ejs',
+      extraArgs: [
+        '--extractor-args',
+        'youtube:player_client=tv,web,default',
+        '--remote-components',
+        'ejs:github',
+      ],
+    },
+    {
+      label: 'yt-safari-mweb-ejs',
+      extraArgs: [
+        '--extractor-args',
+        'youtube:player_client=web_safari,mweb,android_vr',
+        '--remote-components',
+        'ejs:github',
+      ],
+    },
+    {
+      label: 'yt-android-vr-ejs',
+      extraArgs: [
+        '--extractor-args',
+        'youtube:player_client=android_vr,web_embedded',
+        '--remote-components',
+        'ejs:github',
+      ],
+    },
+  ];
+}
+
 export function buildYtDlpBaseArgs(extra: string[] = []): string[] {
+  const cacheDir = path.join(os.tmpdir(), 'hackite-ytdlp-cache');
   const args: string[] = [
+    '-4',
     '--no-warnings',
     '--no-playlist',
+    '--cache-dir',
+    cacheDir,
+    '--socket-timeout',
+    '15',
     '--retries',
     '3',
     '--fragment-retries',
     '5',
-    '--remote-components',
-    'ejs:github',
+    '--concurrent-fragments',
+    '8',
   ];
   if (process.execPath && fs.existsSync(/*turbopackIgnore: true*/ process.execPath)) {
     args.push('--js-runtimes', `node:${process.execPath}`);
@@ -195,12 +468,21 @@ export async function getTempDiskFreeBytes(): Promise<number | null> {
 }
 
 export function resolveFfmpegBinary(): string | null {
-  return findBinary(['/usr/bin/ffmpeg', '/usr/local/bin/ffmpeg', 'ffmpeg']);
+  const envBin = process.env.FFMPEG_BIN?.trim();
+  const tmpBin = path.join(os.tmpdir(), 'hackite-bin', 'ffmpeg');
+  return findBinary([
+    ...(envBin ? [envBin] : []),
+    '/usr/bin/ffmpeg',
+    '/usr/local/bin/ffmpeg',
+    'ffmpeg',
+    tmpBin,
+  ]);
 }
 
 export function buildFormatSelector(
   preset: DownloadQualityPreset,
-  explicitFormatId?: string | null
+  explicitFormatId?: string | null,
+  hasFfmpeg = true
 ): {
   formatArg: string;
   sortArg: string | null;
@@ -210,7 +492,9 @@ export function buildFormatSelector(
   if (explicitFormatId && /^[a-zA-Z0-9.+_-]{1,32}$/.test(explicitFormatId.trim())) {
     const cleanId = explicitFormatId.trim();
     return {
-      formatArg: `${cleanId}+bestaudio[ext=m4a]/${cleanId}+bestaudio/${cleanId}/best`,
+      formatArg: hasFfmpeg
+        ? `${cleanId}+bestaudio[ext=m4a]/${cleanId}+bestaudio/${cleanId}/best`
+        : `${cleanId}/best[ext=mp4]/best`,
       sortArg: null,
       isAudioOnly: preset === 'audio_mp3' || preset === 'audio_m4a',
       targetExt: preset === 'audio_mp3' ? 'mp3' : preset === 'audio_m4a' ? 'm4a' : 'mp4',
@@ -218,7 +502,12 @@ export function buildFormatSelector(
   }
   switch (preset) {
     case 'audio_mp3':
-      return { formatArg: 'bestaudio/best', sortArg: null, isAudioOnly: true, targetExt: 'mp3' };
+      return {
+        formatArg: hasFfmpeg ? 'bestaudio/best' : 'bestaudio[ext=m4a]/bestaudio/best',
+        sortArg: null,
+        isAudioOnly: true,
+        targetExt: hasFfmpeg ? 'mp3' : 'm4a',
+      };
     case 'audio_m4a':
       return {
         formatArg: 'bestaudio[ext=m4a]/bestaudio/best',
@@ -232,7 +521,9 @@ export function buildFormatSelector(
     case '720':
     case '480':
       return {
-        formatArg: `bestvideo[height<=${preset}]+bestaudio/best[height<=${preset}]/best`,
+        formatArg: hasFfmpeg
+          ? `bestvideo[height<=${preset}]+bestaudio/best[height<=${preset}]/best`
+          : `best[height<=${preset}][ext=mp4]/best[height<=${preset}]/best[ext=mp4]/best`,
         sortArg: `res:${preset},proto:https,vcodec:h264,acodec:aac,ext:mp4:m4a`,
         isAudioOnly: false,
         targetExt: 'mp4',
@@ -240,7 +531,9 @@ export function buildFormatSelector(
     case 'best':
     default:
       return {
-        formatArg: 'bestvideo+bestaudio/best',
+        formatArg: hasFfmpeg
+          ? 'bestvideo+bestaudio/best'
+          : 'best[ext=mp4]/best',
         sortArg: 'res,proto:https,vcodec:h264,acodec:aac,ext:mp4:m4a',
         isAudioOnly: false,
         targetExt: 'mp4',

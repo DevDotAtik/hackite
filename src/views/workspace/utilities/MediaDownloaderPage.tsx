@@ -95,6 +95,7 @@ export const MediaDownloaderPage: React.FC = () => {
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [downloadBytes, setDownloadBytes] = useState(0);
   const [downloadTotal, setDownloadTotal] = useState<number | null>(null);
+  const [downloadElapsedSec, setDownloadElapsedSec] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [mediaInfo, setMediaInfo] = useState<InspectedMediaInfo | null>(null);
@@ -146,10 +147,23 @@ export const MediaDownloaderPage: React.FC = () => {
         ok?: boolean;
         info?: InspectedMediaInfo;
         error?: string;
+        meta?: { elapsedMs?: number; cached?: boolean; attempt?: string; logs?: string[] };
+        logs?: string[];
       };
+      const serverLogs = data.meta?.logs || data.logs || [];
       if (!res.ok || !data.info) {
+        console.error('[MediaDownloader] Inspect failed', { status: res.status, error: data.error, logs: serverLogs });
         throw new Error(data.error || 'Failed to inspect URL');
       }
+      console.info('[MediaDownloader] Inspect ok', {
+        url: clean,
+        platform: data.info.platform,
+        formats: data.info.formats.length,
+        cached: Boolean(data.meta?.cached),
+        attempt: data.meta?.attempt,
+        elapsedMs: data.meta?.elapsedMs,
+        logs: serverLogs,
+      });
 
       setMediaInfo(data.info);
       if (
@@ -204,9 +218,13 @@ export const MediaDownloaderPage: React.FC = () => {
     setDownloadBusy(true);
     setDownloadBytes(0);
     setDownloadTotal(null);
+    setDownloadElapsedSec(0);
     setErrorMsg(null);
     const controller = new AbortController();
     downloadAbortRef.current = controller;
+    const elapsedTimer = window.setInterval(() => {
+      setDownloadElapsedSec((s) => s + 1);
+    }, 1000);
 
     const t0 = performance.now();
     try {
@@ -227,13 +245,25 @@ export const MediaDownloaderPage: React.FC = () => {
       if (!res.ok) {
         let errText = `Download failed (${res.status})`;
         try {
-          const errJson = (await res.json()) as { error?: string };
+          const errJson = (await res.json()) as { error?: string; logs?: string[] };
+          console.error('[MediaDownloader] Download failed', {
+            status: res.status,
+            error: errJson.error,
+            logs: errJson.logs || [],
+          });
           if (errJson.error) errText = errJson.error;
         } catch {
-          // ignore
+          console.error('[MediaDownloader] Download failed', { status: res.status });
         }
         throw new Error(errText);
       }
+      console.info('[MediaDownloader] Download stream started', {
+        url: targetUrl,
+        quality,
+        mode: res.headers.get('x-media-mode'),
+        attempt: res.headers.get('x-media-attempt'),
+        serverMs: res.headers.get('x-media-duration-ms'),
+      });
 
       const contentLenHeader = res.headers.get('content-length');
       const totalLen = contentLenHeader ? Number(contentLenHeader) : null;
@@ -315,6 +345,7 @@ export const MediaDownloaderPage: React.FC = () => {
         pushToast('Download failed', 'error', msg);
       }
     } finally {
+      window.clearInterval(elapsedTimer);
       downloadAbortRef.current = null;
       setDownloadBusy(false);
     }
@@ -451,8 +482,8 @@ export const MediaDownloaderPage: React.FC = () => {
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 <span>
                   {downloadBytes > 0
-                    ? `Streaming ${formatBytesShort(downloadBytes)}${downloadTotal ? ` / ${formatBytesShort(downloadTotal)}` : ''}...`
-                    : 'Fetching & processing via yt-dlp + FFmpeg...'}
+                    ? `Streaming ${formatBytesShort(downloadBytes)}${downloadTotal ? ` / ${formatBytesShort(downloadTotal)}` : ''} (${downloadElapsedSec}s)...`
+                    : `Connecting to media stream (${downloadElapsedSec}s)...`}
                 </span>
               </span>
               <div className="flex items-center gap-2">

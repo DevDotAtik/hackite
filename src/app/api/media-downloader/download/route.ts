@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,18 +8,142 @@ import { requireAdminApiAuth } from '@/lib/auth/adminAuth';
 import {
   buildFormatSelector,
   buildYtDlpBaseArgs,
+  ensureYtDlpBinary,
   formatSectionTimestamp,
+  getCachedInspect,
+  getYtDlpRetryProfiles,
+  isYouTubeUrl,
   parseTimelineSeconds,
+  pickCachedDirectStreams,
   resolveFfmpegBinary,
-  resolveYtDlpBinary,
   runExecFile,
   sanitizeDownloadBaseName,
   validateMediaUrl,
   type DownloadQualityPreset,
 } from '@/lib/mediaDownloader';
 
+function formatFfmpegHeaders(hdrs: Record<string, string>): string | null {
+  const entries = Object.entries(hdrs).filter(
+    ([k, v]) => k.toLowerCase() !== 'accept-encoding' && k.toLowerCase() !== 'host' && v.trim()
+  );
+  if (entries.length === 0) return null;
+  return entries.map(([k, v]) => `${k}: ${v}`).join('\r\n') + '\r\n';
+}
+
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+export const maxDuration = 60;
+
+/**
+ * Spawns `yt-dlp -o -` and waits for the first byte before returning a live Web ReadableStream.
+ * If yt-dlp fails before sending any bytes, rejects so the caller can fall back cleanly.
+ */
+function startDirectStdoutStream(
+  ytDlp: string,
+  args: string[],
+  signal?: AbortSignal
+): Promise<ReadableStream<Uint8Array>> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error('Download cancelled by operator.'));
+      return;
+    }
+
+    const child = spawn(ytDlp, args, {
+      detached: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    const errChunks: Buffer[] = [];
+    let resolved = false;
+    let settled = false;
+
+    const killTree = () => {
+      if (child.pid) {
+        try {
+          process.kill(-child.pid, 'SIGKILL');
+          return;
+        } catch {
+          // ignore
+        }
+      }
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // ignore
+      }
+    };
+
+    const onAbort = () => {
+      killTree();
+      if (!settled) {
+        settled = true;
+        reject(new Error('Download cancelled by operator.'));
+      }
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    child.stderr?.on('data', (chunk: Buffer) => {
+      if (errChunks.length < 32) errChunks.push(chunk);
+    });
+
+    let streamController: ReadableStreamDefaultController<Uint8Array> | null = null;
+    const webStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        streamController = controller;
+      },
+      cancel() {
+        signal?.removeEventListener('abort', onAbort);
+        killTree();
+      },
+    });
+
+    child.stdout?.on('data', (chunk: Buffer) => {
+      if (!chunk || chunk.length === 0) return;
+      if (!resolved) {
+        resolved = true;
+        settled = true;
+        resolve(webStream);
+      }
+      try {
+        streamController?.enqueue(new Uint8Array(chunk));
+      } catch {
+        killTree();
+      }
+    });
+
+    child.on('error', (err) => {
+      signal?.removeEventListener('abort', onAbort);
+      if (!settled) {
+        settled = true;
+        reject(err);
+      } else {
+        try {
+          streamController?.error(err);
+        } catch {
+          // ignore
+        }
+      }
+    });
+
+    child.on('close', (code) => {
+      signal?.removeEventListener('abort', onAbort);
+      if (!settled) {
+        settled = true;
+        const stderr = Buffer.concat(errChunks).toString('utf8');
+        const err = new Error(`Direct stream exited (${code ?? -1})`) as Error & { stderr?: string };
+        err.stderr = stderr;
+        reject(err);
+        return;
+      }
+      try {
+        streamController?.close();
+      } catch {
+        // ignore
+      }
+    });
+  });
+}
 
 function pickDownloadedFile(dir: string, preferredExt: string): string | null {
   const files = fs
@@ -84,29 +209,194 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const startedAt = Date.now();
+  const logs: string[] = [];
+  const pushLog = (msg: string) => {
+    const line = `[MediaDownloader][download] ${msg}`;
+    logs.push(line);
+    console.log(line);
+  };
+
   const preset: DownloadQualityPreset = body.quality || 'best';
-  const { formatArg, sortArg, isAudioOnly, targetExt } = buildFormatSelector(preset, body.formatId);
+  const ffmpeg = resolveFfmpegBinary();
+  const { formatArg, sortArg, isAudioOnly, targetExt } = buildFormatSelector(
+    preset,
+    body.formatId,
+    Boolean(ffmpeg)
+  );
   const hasTimelineCut = startSec !== null || endSec !== null;
 
   let ytDlp: string;
   try {
-    ytDlp = resolveYtDlpBinary();
+    ytDlp = await ensureYtDlpBinary();
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'yt-dlp unavailable' },
-      { status: 500 }
-    );
+    const msg = err instanceof Error ? err.message : 'yt-dlp unavailable';
+    console.error(`[MediaDownloader][download] Binary error: ${msg}`);
+    return NextResponse.json({ error: msg, logs }, { status: 500 });
   }
-  const ffmpeg = resolveFfmpegBinary();
+  pushLog(`url=${safeUrl} preset=${preset} formatId=${body.formatId || 'auto'} ffmpeg=${ffmpeg || 'none'} ytDlp=${ytDlp}`);
   if (hasTimelineCut && !ffmpeg) {
     return NextResponse.json(
-      { error: 'ffmpeg is required for timeline trimming.' },
+      { error: 'ffmpeg is required for timeline trimming.', logs },
       { status: 500 }
     );
   }
 
+  const baseName = sanitizeDownloadBaseName(body.titleHint || 'media');
+  const cachedEntry = getCachedInspect(safeUrl);
+
+  // ULTRA-FAST PATH: reuse cached direct CDN URLs from inspect (0ms yt-dlp re-extraction!)
+  if (cachedEntry && !hasTimelineCut) {
+    const picked = pickCachedDirectStreams(cachedEntry, preset, body.formatId, Boolean(ffmpeg));
+    if (picked?.mode === 'single') {
+      const target = picked.video || picked.audio;
+      if (target) {
+        pushLog(`Direct CDN fetch (no yt-dlp re-run): format=${target.formatId} ext=${picked.ext}`);
+        try {
+          const cdnRes = await fetch(target.url, {
+            headers: target.httpHeaders,
+            signal: req.signal,
+          });
+          if (cdnRes.ok && cdnRes.body) {
+            const downloadFileName = `${baseName}.${picked.ext}`;
+            const headers: Record<string, string> = {
+              'Content-Type':
+                picked.ext === 'm4a'
+                  ? 'audio/mp4'
+                  : picked.ext === 'webm'
+                    ? 'video/webm'
+                    : 'video/mp4',
+              'Content-Disposition': `attachment; filename="${downloadFileName}"`,
+              'X-AirLink-Filename': downloadFileName,
+              'X-Media-Mode': 'direct-cdn',
+              'X-Media-Attempt': cachedEntry.attempt || 'cached',
+              'X-Media-Duration-Ms': String(Date.now() - startedAt),
+              'Cache-Control': 'no-store',
+            };
+            const cl = cdnRes.headers.get('content-length');
+            if (cl) headers['Content-Length'] = cl;
+            pushLog(`Direct CDN streaming started in ${Date.now() - startedAt}ms (len=${cl || 'unknown'})`);
+            return new Response(cdnRes.body, { status: 200, headers });
+          }
+          pushLog(`Direct CDN returned HTTP ${cdnRes.status}, falling back`);
+        } catch (cdnErr) {
+          if (req.signal.aborted) {
+            return NextResponse.json({ error: 'Download cancelled by operator.', logs }, { status: 499 });
+          }
+          pushLog(`Direct CDN error: ${cdnErr instanceof Error ? cdnErr.message : String(cdnErr)}`);
+        }
+      }
+    } else if (picked?.mode === 'mux' && picked.video && picked.audio && ffmpeg) {
+      // Pipe live fragmented MP4 directly from two CDN URLs via ffmpeg (zero yt-dlp spawn, zero temp disk wait!)
+      const ffArgs: string[] = ['-nostdin', '-loglevel', 'error'];
+      const vHdr = formatFfmpegHeaders(picked.video.httpHeaders);
+      if (vHdr) ffArgs.push('-headers', vHdr);
+      ffArgs.push('-i', picked.video.url);
+      const aHdr = formatFfmpegHeaders(picked.audio.httpHeaders);
+      if (aHdr) ffArgs.push('-headers', aHdr);
+      ffArgs.push(
+        '-i',
+        picked.audio.url,
+        '-map',
+        '0:v:0',
+        '-map',
+        '1:a:0',
+        '-c',
+        'copy',
+        '-movflags',
+        'frag_keyframe+empty_moov+default_base_moof',
+        '-f',
+        'mp4',
+        'pipe:1'
+      );
+      pushLog(`Direct ffmpeg mux stream: video=${picked.video.formatId} (${picked.video.height}p) + audio=${picked.audio.formatId}`);
+      try {
+        const webStream = await startDirectStdoutStream(ffmpeg, ffArgs, req.signal);
+        const downloadFileName = `${baseName}.mp4`;
+        const elapsedMs = Date.now() - startedAt;
+        pushLog(`Direct ffmpeg mux streaming started in ${elapsedMs}ms`);
+        return new Response(webStream, {
+          status: 200,
+          headers: {
+            'Content-Type': 'video/mp4',
+            'Content-Disposition': `attachment; filename="${downloadFileName}"`,
+            'X-AirLink-Filename': downloadFileName,
+            'X-Media-Mode': 'direct-ffmpeg-mux',
+            'X-Media-Attempt': cachedEntry.attempt || 'cached',
+            'X-Media-Duration-Ms': String(elapsedMs),
+            'Cache-Control': 'no-store',
+          },
+        });
+      } catch (muxErr) {
+        if (req.signal.aborted) {
+          return NextResponse.json({ error: 'Download cancelled by operator.', logs }, { status: 499 });
+        }
+        pushLog(`Direct ffmpeg mux failed, falling back: ${muxErr instanceof Error ? muxErr.message : String(muxErr)}`);
+      }
+    }
+  }
+
+  const profiles = getYtDlpRetryProfiles(safeUrl);
+
+  // Fast-path live streaming (-o -) when no timeline trim & single-file format (instant start, 0 disk wait)
+  const canTryFastStream =
+    !hasTimelineCut &&
+    (!ffmpeg ||
+      preset === 'audio_m4a' ||
+      preset === '480' ||
+      (!isYouTubeUrl(safeUrl) && !isAudioOnly && preset !== 'audio_mp3'));
+
+  if (canTryFastStream && !body.formatId) {
+    const fastFormat =
+      preset === 'audio_m4a'
+        ? 'bestaudio[ext=m4a]/bestaudio/best'
+        : preset === '480' || preset === '720'
+          ? `best[height<=${preset}][ext=mp4]/best[height<=${preset}]/best[ext=mp4]/best`
+          : 'best[ext=mp4]/best';
+    const streamArgs = buildYtDlpBaseArgs([
+      '-f',
+      fastFormat,
+      '-o',
+      '-',
+      '--',
+      safeUrl,
+    ]);
+    pushLog(`Fast-stream attempt: ${ytDlp} ${streamArgs.join(' ')}`);
+    try {
+      const webStream = await startDirectStdoutStream(ytDlp, streamArgs, req.signal);
+      const streamExt = preset === 'audio_m4a' ? 'm4a' : 'mp4';
+      const downloadFileName = `${baseName}.${streamExt}`;
+      const elapsedMs = Date.now() - startedAt;
+      pushLog(`Fast-stream started in ${elapsedMs}ms (${downloadFileName})`);
+      return new Response(webStream, {
+        status: 200,
+        headers: {
+          'Content-Type': streamExt === 'm4a' ? 'audio/mp4' : 'video/mp4',
+          'Content-Disposition': `attachment; filename="${downloadFileName}"`,
+          'X-AirLink-Filename': downloadFileName,
+          'X-Media-Mode': 'direct-stream',
+          'X-Media-Attempt': 'fast-default',
+          'X-Media-Duration-Ms': String(elapsedMs),
+          'Cache-Control': 'no-store',
+        },
+      });
+    } catch (streamErr) {
+      if (req.signal.aborted) {
+        return NextResponse.json({ error: 'Download cancelled by operator.', logs }, { status: 499 });
+      }
+      const errSnippet =
+        streamErr && typeof streamErr === 'object' && 'stderr' in streamErr && typeof streamErr.stderr === 'string'
+          ? streamErr.stderr.trim().split(/\r?\n/).slice(-2).join(' | ')
+          : streamErr instanceof Error
+            ? streamErr.message
+            : String(streamErr);
+      pushLog(`Fast-stream fallback triggered: ${errSnippet}`);
+    }
+  }
+
   const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hackite-media-'));
   let handedToStream = false;
+  let usedAttempt = 'default';
 
   try {
     const outTemplate = path.join(tmpDir, 'media.%(ext)s');
@@ -127,25 +417,33 @@ export async function POST(req: NextRequest) {
       baseArgs.push('--merge-output-format', 'mp4');
     }
 
-    const runWithFallback = async (args: string[]) => {
-      try {
-        await runExecFile(ytDlp, args, 180_000, 16 * 1024 * 1024, req.signal);
-      } catch (firstErr) {
-        if (req.signal.aborted) throw firstErr;
+    const runWithFallback = async (tailArgs: string[]) => {
+      let lastErr: unknown = null;
+      for (const profile of profiles) {
+        if (req.signal.aborted) throw new Error('Download cancelled by operator.');
         for (const leftover of fs.readdirSync(tmpDir)) {
           fs.rmSync(path.join(tmpDir, leftover), { force: true, recursive: true });
         }
-        // Retry over IPv4 with explicit client fallback for 403 / IPv6 CDN mismatch
-        await runExecFile(
-          ytDlp,
-          ['-4', '--extractor-args', 'youtube:player_client=android_vr,web,tv_simply', ...args],
-          180_000,
-          16 * 1024 * 1024,
-          req.signal
-        ).catch(() => {
-          throw firstErr;
-        });
+        const attemptArgs = [...profile.extraArgs, ...baseArgs, ...tailArgs];
+        pushLog(`Attempt "${profile.label}": ${ytDlp} ${attemptArgs.join(' ')}`);
+        try {
+          await runExecFile(ytDlp, attemptArgs, 180_000, 16 * 1024 * 1024, req.signal);
+          usedAttempt = profile.label;
+          pushLog(`Attempt "${profile.label}" succeeded in ${Date.now() - startedAt}ms`);
+          return;
+        } catch (err) {
+          lastErr = err;
+          if (req.signal.aborted) throw err;
+          const errSnippet =
+            err && typeof err === 'object' && 'stderr' in err && typeof err.stderr === 'string'
+              ? err.stderr.trim().split(/\r?\n/).slice(-3).join(' | ')
+              : err instanceof Error
+                ? err.message
+                : String(err);
+          pushLog(`Attempt "${profile.label}" failed: ${errSnippet}`);
+        }
       }
+      throw lastErr || new Error('All yt-dlp download strategies failed.');
     };
 
     let finalPath: string | null = null;
@@ -155,7 +453,6 @@ export async function POST(req: NextRequest) {
       const endStamp = endSec !== null ? formatSectionTimestamp(endSec) : 'inf';
       // Omit --force-keyframes-at-cuts so ffmpeg uses fast keyframe stream copy instead of full re-encoding
       const sectionArgs = [
-        ...baseArgs,
         '--download-sections',
         `*${startStamp}-${endStamp}`,
         '--',
@@ -174,10 +471,7 @@ export async function POST(req: NextRequest) {
 
       // Fallback: download source & trim locally via ffmpeg (stream copy first)
       if (sectionFailed && ffmpeg && !req.signal.aborted) {
-        for (const leftover of fs.readdirSync(tmpDir)) {
-          fs.rmSync(path.join(tmpDir, leftover), { force: true, recursive: true });
-        }
-        await runWithFallback([...baseArgs, '--', safeUrl]);
+        await runWithFallback(['--', safeUrl]);
         const rawDownloaded = pickDownloadedFile(tmpDir, targetExt);
         if (!rawDownloaded) {
           throw new Error('Failed to download source media for timeline trimming.');
@@ -206,7 +500,7 @@ export async function POST(req: NextRequest) {
         finalPath = pickDownloadedFile(tmpDir, targetExt) || trimmedPath;
       }
     } else {
-      await runWithFallback([...baseArgs, '--', safeUrl]);
+      await runWithFallback(['--', safeUrl]);
       finalPath = pickDownloadedFile(tmpDir, targetExt);
     }
 
@@ -232,6 +526,8 @@ export async function POST(req: NextRequest) {
     handedToStream = true;
 
     const webStream = Readable.toWeb(nodeStream) as unknown as ReadableStream<Uint8Array>;
+    const elapsedMs = Date.now() - startedAt;
+    pushLog(`Serving ${downloadFileName} (${stat.size} bytes) mode=${hasTimelineCut ? 'trim' : 'temp-file'} attempt=${usedAttempt} elapsed=${elapsedMs}ms`);
     return new Response(webStream, {
       status: 200,
       headers: {
@@ -239,6 +535,9 @@ export async function POST(req: NextRequest) {
         'Content-Disposition': `attachment; filename="${downloadFileName}"`,
         'Content-Length': String(stat.size),
         'X-AirLink-Filename': downloadFileName,
+        'X-Media-Mode': hasTimelineCut ? 'trim' : 'temp-file',
+        'X-Media-Attempt': usedAttempt,
+        'X-Media-Duration-Ms': String(elapsedMs),
         'Cache-Control': 'no-store',
       },
     });
@@ -252,6 +551,7 @@ export async function POST(req: NextRequest) {
         : err instanceof Error
           ? err.message
           : 'Failed to download media';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error(`[MediaDownloader][download] FAILED: ${msg}`);
+    return NextResponse.json({ error: msg, logs }, { status: 500 });
   }
 }

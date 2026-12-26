@@ -2,10 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminApiAuth } from '@/lib/auth/adminAuth';
 import {
   buildYtDlpBaseArgs,
+  ensureYtDlpBinary,
+  getCachedInspect,
   getTempDiskFreeBytes,
-  resolveYtDlpBinary,
+  getYtDlpRetryProfiles,
   runExecFile,
+  setCachedInspect,
   validateMediaUrl,
+  type CachedDirectFormat,
   type DownloadQualityPreset,
   type InspectedMediaFormat,
   type InspectedMediaInfo,
@@ -13,6 +17,7 @@ import {
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 interface RawYtDlpFormat {
   format_id?: string;
@@ -26,6 +31,9 @@ interface RawYtDlpFormat {
   filesize_approx?: number | null;
   tbr?: number | null;
   format_note?: string | null;
+  url?: string | null;
+  http_headers?: Record<string, string> | null;
+  protocol?: string | null;
 }
 
 interface RawYtDlpJson {
@@ -66,23 +74,73 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const startedAt = Date.now();
+  const logs: string[] = [];
+  const pushLog = (msg: string) => {
+    const line = `[MediaDownloader][inspect] ${msg}`;
+    logs.push(line);
+    console.log(line);
+  };
+
   try {
-    const ytDlp = resolveYtDlpBinary();
-    const [{ stdout }, diskFreeBytes] = await Promise.all([
-      runExecFile(
-        ytDlp,
-        buildYtDlpBaseArgs(['--dump-single-json', '--skip-download', '--', safeUrl]),
-        45_000,
-        20 * 1024 * 1024
-      ),
-      getTempDiskFreeBytes(),
-    ]);
+    const cached = getCachedInspect(safeUrl);
+    if (cached) {
+      pushLog(`Cache hit for ${safeUrl}`);
+      return NextResponse.json({
+        ok: true,
+        info: cached.info,
+        cached: true,
+        meta: { elapsedMs: Date.now() - startedAt, cached: true, attempt: cached.attempt, logs },
+      });
+    }
+
+    const ytDlp = await ensureYtDlpBinary();
+    pushLog(`Using yt-dlp=${ytDlp} for ${safeUrl}`);
+
+    const profiles = getYtDlpRetryProfiles(safeUrl);
+    let stdout = '';
+    let lastErr: unknown = null;
+    let usedAttempt = '';
+    const diskPromise = getTempDiskFreeBytes();
+
+    for (const profile of profiles) {
+      const args = buildYtDlpBaseArgs([
+        ...profile.extraArgs,
+        '--dump-single-json',
+        '--skip-download',
+        '--',
+        safeUrl,
+      ]);
+      pushLog(`Attempt "${profile.label}": ${ytDlp} ${args.join(' ')}`);
+      try {
+        const res = await runExecFile(ytDlp, args, 45_000, 20 * 1024 * 1024);
+        stdout = res.stdout;
+        usedAttempt = profile.label;
+        pushLog(`Attempt "${profile.label}" succeeded in ${Date.now() - startedAt}ms`);
+        break;
+      } catch (err) {
+        lastErr = err;
+        const errSnippet =
+          err && typeof err === 'object' && 'stderr' in err && typeof err.stderr === 'string'
+            ? err.stderr.trim().split(/\r?\n/).slice(-2).join(' | ')
+            : err instanceof Error
+              ? err.message
+              : String(err);
+        pushLog(`Attempt "${profile.label}" failed: ${errSnippet}`);
+      }
+    }
+
+    if (!stdout) {
+      throw lastErr || new Error('All yt-dlp inspect strategies failed.');
+    }
+    const diskFreeBytes = await diskPromise;
 
     const raw = JSON.parse(stdout) as RawYtDlpJson;
     const rawFormats = Array.isArray(raw.formats) ? raw.formats : [];
 
     const seen = new Set<string>();
     const formats: InspectedMediaFormat[] = [];
+    const directFormats: CachedDirectFormat[] = [];
     for (const f of rawFormats) {
       const id = String(f.format_id || '').trim();
       const ext = String(f.ext || '').trim();
@@ -126,6 +184,34 @@ export async function POST(req: NextRequest) {
         hasAudio,
         label,
       });
+
+      const directUrl = typeof f.url === 'string' ? f.url.trim() : '';
+      const proto = String(f.protocol || '').toLowerCase();
+      if (
+        (directUrl.startsWith('https://') || directUrl.startsWith('http://')) &&
+        !proto.includes('m3u8') &&
+        !proto.includes('dash')
+      ) {
+        const hdrs: Record<string, string> = {};
+        if (f.http_headers && typeof f.http_headers === 'object') {
+          for (const [k, v] of Object.entries(f.http_headers)) {
+            if (typeof v === 'string' && v.trim()) hdrs[k] = v;
+          }
+        }
+        directFormats.push({
+          formatId: id,
+          ext,
+          height,
+          vcodec,
+          acodec,
+          hasVideo,
+          hasAudio,
+          tbrKbps: tbr,
+          filesizeBytes: size,
+          url: directUrl,
+          httpHeaders: hdrs,
+        });
+      }
     }
 
     formats.sort((a, b) => {
@@ -225,7 +311,33 @@ export async function POST(req: NextRequest) {
       diskFreeBytes,
     };
 
-    return NextResponse.json({ ok: true, info });
+    setCachedInspect(safeUrl, {
+      ts: Date.now(),
+      info,
+      attempt: usedAttempt,
+      directFormats,
+    });
+    if (info.webpageUrl && info.webpageUrl !== safeUrl) {
+      setCachedInspect(info.webpageUrl, {
+        ts: Date.now(),
+        info,
+        attempt: usedAttempt,
+        directFormats,
+      });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      info,
+      meta: {
+        elapsedMs: Date.now() - startedAt,
+        cached: false,
+        attempt: usedAttempt,
+        platform: info.platform,
+        formatCount: info.formats.length,
+        logs,
+      },
+    });
   } catch (err) {
     const msg =
       err && typeof err === 'object' && 'stderr' in err && typeof err.stderr === 'string' && err.stderr.trim()
@@ -233,6 +345,7 @@ export async function POST(req: NextRequest) {
         : err instanceof Error
           ? err.message
           : 'Failed to inspect media URL';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error(`[MediaDownloader][inspect] FAILED: ${msg}`);
+    return NextResponse.json({ error: msg, logs }, { status: 500 });
   }
 }

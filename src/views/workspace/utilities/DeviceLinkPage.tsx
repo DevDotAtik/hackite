@@ -16,6 +16,7 @@ import {
   HardDrive,
   Image as ImageIcon,
   LayoutDashboard,
+  Link2,
   Loader2,
   Lock,
   MapPin,
@@ -35,10 +36,13 @@ import {
   Smartphone,
   Terminal,
   Trash2,
+  Upload,
   Users,
+  X,
 } from 'lucide-react';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { QrCodeSvg } from '@/components/ui/QrCodeSvg';
+import { arrayBufferToBase64 } from '@/lib/deviceLink/client';
 import { useAirLink } from '@/context/AirLinkContext';
 import { useWorkbench } from '@/context/WorkbenchContext';
 import type {
@@ -181,6 +185,22 @@ export const DeviceLinkPage: React.FC = () => {
   // Clipboard state
   const [clipboardBusy, setClipboardBusy] = useState(false);
   const [clipboardFilter, setClipboardFilter] = useState('');
+
+  // Global drag-and-drop file & deep-link dropzone state
+  const dragCounterRef = useRef(0);
+  const [dropActive, setDropActive] = useState(false);
+  const [dropTargetMode, setDropTargetMode] = useState<'save' | 'open'>('save');
+  const [globalDrops, setGlobalDrops] = useState<
+    {
+      id: string;
+      name: string;
+      destPath: string;
+      size: number;
+      sent: number;
+      status: 'uploading' | 'done' | 'error';
+      error?: string;
+    }[]
+  >([]);
 
   const isAttached = connState === 'paired' && Boolean(device);
   const activeSavedRecord = useMemo(
@@ -440,10 +460,140 @@ export const DeviceLinkPage: React.FC = () => {
     [contacts.length, fileEntries.length, isAttached, loadCallLogs, loadContacts, loadDirectory, loadNotifications]
   );
 
+  const handleGlobalDrop = useCallback(
+    async (e: React.DragEvent<HTMLDivElement>, modeOverride?: 'save' | 'open') => {
+      e.preventDefault();
+      e.stopPropagation();
+      dragCounterRef.current = 0;
+      const mode = modeOverride ?? dropTargetMode;
+      setDropActive(false);
+      setDropTargetMode('save');
+
+      if (!client || connState !== 'paired') {
+        setErrorBanner('Connect a device before dropping files or links.');
+        return;
+      }
+
+      const files = Array.from(e.dataTransfer.files || []);
+      if (files.length > 0) {
+        const destBase = `${rootPath.replace(/\/+$/, '')}/Download`;
+        const chunkSize = 192 * 1024;
+        for (let idx = 0; idx < files.length; idx++) {
+          const file = files[idx];
+          const jobId = `drop-${Date.now()}-${idx}`;
+          const destPath = `${destBase}/${file.name}`;
+          setGlobalDrops((prev) => [
+            { id: jobId, name: file.name, destPath, size: file.size, sent: 0, status: 'uploading' },
+            ...prev.slice(0, 5),
+          ]);
+          try {
+            if (file.size === 0) {
+              await client.call('files.write_chunk', {
+                path: destPath,
+                offset: 0,
+                dataBase64: '',
+                truncate: true,
+                finish: true,
+              });
+            } else {
+              let offset = 0;
+              while (offset < file.size) {
+                const slice = file.slice(offset, offset + chunkSize);
+                const buf = await slice.arrayBuffer();
+                const nextOffset = offset + slice.size;
+                await client.call('files.write_chunk', {
+                  path: destPath,
+                  offset,
+                  dataBase64: arrayBufferToBase64(buf),
+                  truncate: offset === 0,
+                  finish: nextOffset >= file.size,
+                });
+                offset = nextOffset;
+                setGlobalDrops((prev) =>
+                  prev.map((j) => (j.id === jobId ? { ...j, sent: offset } : j))
+                );
+              }
+            }
+            setGlobalDrops((prev) =>
+              prev.map((j) => (j.id === jobId ? { ...j, status: 'done', sent: file.size } : j))
+            );
+            notify(`Uploaded ${file.name} to Download/`, 'ok');
+
+            if (mode === 'open') {
+              if (file.name.toLowerCase().endsWith('.apk')) {
+                await client.call('apps.install_apk', { path: destPath }).catch(() => {});
+              } else {
+                await client.call('files.open_on_phone', { path: destPath }).catch(() => {});
+              }
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Upload failed';
+            setGlobalDrops((prev) =>
+              prev.map((j) => (j.id === jobId ? { ...j, status: 'error', error: msg } : j))
+            );
+          }
+        }
+        return;
+      }
+
+      const rawUri =
+        e.dataTransfer.getData('text/uri-list') ||
+        e.dataTransfer.getData('text/plain') ||
+        '';
+      const cleanText = rawUri
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .find((l) => l.length > 0 && !l.startsWith('#'));
+      if (!cleanText) return;
+
+      const isDeepLink =
+        /^(https?:\/\/|tel:|mailto:|geo:|market:\/\/|whatsapp:\/\/|tg:\/\/|intent:\/\/|magnet:)/i.test(
+          cleanText
+        );
+      try {
+        await client.call('clipboard.set', { text: cleanText, openUrl: isDeepLink });
+        setClipboardDraft(cleanText);
+        appendClipboardLog({
+          id: `${Date.now()}-drop`,
+          direction: 'out',
+          text: cleanText,
+          ts: Date.now(),
+        });
+        notify(
+          isDeepLink ? 'Opened link on phone' : 'Pushed dropped text to phone clipboard',
+          'ok'
+        );
+      } catch (err) {
+        setErrorBanner(err instanceof Error ? err.message : 'Failed to send dropped link');
+      }
+    },
+    [appendClipboardLog, client, connState, dropTargetMode, notify, rootPath, setClipboardDraft, setErrorBanner]
+  );
+
   return (
     <div
       onMouseMove={touchSessionActivity}
       onKeyDown={touchSessionActivity}
+      onDragEnter={(e) => {
+        if (isSessionLocked) return;
+        e.preventDefault();
+        dragCounterRef.current += 1;
+        setDropActive(true);
+      }}
+      onDragOver={(e) => {
+        if (isSessionLocked) return;
+        e.preventDefault();
+      }}
+      onDragLeave={(e) => {
+        if (isSessionLocked) return;
+        e.preventDefault();
+        dragCounterRef.current = Math.max(0, dragCounterRef.current - 1);
+        if (dragCounterRef.current === 0) {
+          setDropActive(false);
+          setDropTargetMode('save');
+        }
+      }}
+      onDrop={(e) => void handleGlobalDrop(e)}
       className="relative flex-1 w-full min-h-[calc(100dvh-3.5rem)] lg:min-h-0 lg:h-full bg-[#090B0F] overflow-hidden flex flex-col"
     >
       {isSessionLocked && (
@@ -1521,6 +1671,128 @@ export const DeviceLinkPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* GLOBAL DRAG-AND-DROP OVERLAY */}
+      {dropActive && !isSessionLocked && (
+        <div className="fixed inset-0 z-50 bg-[#07080B]/85 backdrop-blur-sm flex items-center justify-center p-6">
+          <div className="w-full max-w-lg rounded-xl border-2 border-dashed border-[#34D399]/70 bg-[#11151C] p-6 text-center space-y-4 shadow-2xl">
+            <div className="w-12 h-12 mx-auto rounded-full bg-[#34D399]/15 border border-[#34D399]/40 flex items-center justify-center text-[#34D399]">
+              <Upload className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <div className="text-sm font-mono font-semibold text-[#E8EDF4]">
+                Drop Files or Links Anywhere to Send to Phone
+              </div>
+              <div className="text-xs font-mono text-[#8C96A6]">
+                Files save to <span className="text-[#45D6FF]">{rootPath}/Download</span> · URLs &amp; deep links open immediately on phone
+              </div>
+            </div>
+            <div
+              onDragEnter={(e) => {
+                e.preventDefault();
+                setDropTargetMode('open');
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDropTargetMode('open');
+              }}
+              onDragLeave={() => setDropTargetMode('save')}
+              onDrop={(e) => void handleGlobalDrop(e, 'open')}
+              className={`rounded-lg border-2 border-dashed px-4 py-3 text-xs font-mono transition-colors ${
+                dropTargetMode === 'open'
+                  ? 'border-[#45D6FF] bg-[#45D6FF]/15 text-[#45D6FF]'
+                  : 'border-[#2C3645] bg-[#0D1015] text-[#8C96A6]'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Link2 className="w-3.5 h-3.5" />
+                <span>Drop here to Upload &amp; Auto-Open / Install APK on Phone</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FLOATING GLOBAL DROP TRANSFER STATUS */}
+      {globalDrops.length > 0 && (
+        <div className="fixed bottom-11 right-4 z-40 w-80 max-w-[calc(100vw-2rem)] space-y-2">
+          {globalDrops.map((job) => {
+            const pct = job.size > 0 ? Math.min(100, Math.round((job.sent / job.size) * 100)) : 100;
+            const isApk = job.name.toLowerCase().endsWith('.apk');
+            return (
+              <div
+                key={job.id}
+                className="rounded-lg border border-[#222B38] bg-[#11151C]/95 backdrop-blur-md p-2.5 shadow-xl space-y-1.5 font-mono"
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-[#E8EDF4] truncate">{job.name}</span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span
+                      className={
+                        job.status === 'done'
+                          ? 'text-[#4ADE80]'
+                          : job.status === 'error'
+                            ? 'text-[#FF8A8A]'
+                            : 'text-[#45D6FF]'
+                      }
+                    >
+                      {job.status === 'done' ? 'Sent' : job.status === 'error' ? 'Failed' : `${pct}%`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setGlobalDrops((prev) => prev.filter((x) => x.id !== job.id))}
+                      className="text-[#8C96A6] hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+                {job.status === 'uploading' && (
+                  <div className="h-1 rounded-full bg-[#07080B] overflow-hidden">
+                    <div className="h-full bg-[#34D399] transition-all" style={{ width: `${pct}%` }} />
+                  </div>
+                )}
+                {job.status === 'error' && job.error && (
+                  <div className="text-[10px] text-[#FF8A8A] truncate">{job.error}</div>
+                )}
+                {job.status === 'done' && client && isAttached && (
+                  <div className="flex items-center gap-1.5 pt-0.5 text-[10px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const rpc = isApk ? 'apps.install_apk' : 'files.open_on_phone';
+                        void client
+                          .call(rpc, { path: job.destPath })
+                          .then(() => notify(isApk ? 'Opened APK installer' : 'Opened on phone', 'ok'))
+                          .catch((err) =>
+                            setErrorBanner(err instanceof Error ? err.message : 'Action failed')
+                          );
+                      }}
+                      className="px-2 py-0.5 rounded bg-[#34D399]/15 border border-[#34D399]/40 text-[#34D399] hover:bg-[#34D399]/25 cursor-pointer"
+                    >
+                      {isApk ? 'Install APK' : 'Open on Phone'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void client
+                          .call('whatsapp.share_file', { path: job.destPath })
+                          .then(() => notify('Opened WhatsApp share sheet', 'ok'))
+                          .catch((err) =>
+                            setErrorBanner(err instanceof Error ? err.message : 'Share failed')
+                          );
+                      }}
+                      className="px-2 py-0.5 rounded bg-[#45D6FF]/15 border border-[#45D6FF]/40 text-[#45D6FF] hover:bg-[#45D6FF]/25 cursor-pointer"
+                    >
+                      WhatsApp
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* INTEGRATED AIRLINK STATUS BAR */}
       <footer className="border-t border-[#222B38] bg-[#11151C] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#8C96A6] shrink-0">
